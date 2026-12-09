@@ -768,8 +768,10 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
         hours_select.on_value_change(lambda _: change_hours())
     await refresh_sightings()
     await refresh()
-    ui.timer(60, refresh_sightings)
-    ui.timer(WIND_CACHE_SECONDS, refresh)
+
+    ui.timer(60, refresh_sightings, active=not compact)
+    ui.timer(WIND_CACHE_SECONDS, refresh, active=not compact)
+
     return located, state["wind"], state["sightings"], state["sighting_counts"]
 
 
