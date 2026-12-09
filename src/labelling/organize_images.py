@@ -5,6 +5,8 @@ Steps:
 2. Sort remaining images by EXIF capture time and rename them to image_XXXXXXX.jpg.
    Numbering continues after the highest number already present in images/.
    Images without an EXIF timestamp stay in data/.
+   Matching camera originals replace email copies under the existing image name;
+   ambiguous matches stay in data/. Superseded files are backed up in logs/.
 3. Update image_file in the detection CSV and rename the matching annotated images
    (<location>_<image_file>) so both stay consistent with the moved files.
 
@@ -29,7 +31,7 @@ from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
 import piexif  # type: ignore[import-untyped]
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 from tqdm import tqdm
 
 try:
@@ -499,6 +501,202 @@ def remove_duplicate_images(groups, dry_run=False):
     return len(plan)
 
 
+def plan_image_versions(valid):
+    """Match incoming versions conservatively, without changing any files."""
+    if not valid:
+        return valid, []
+    incoming = {item[3]: item for item in valid}
+    buckets = defaultdict(list)
+    details = {}
+
+    def add(path, timestamp, location):
+        with Image.open(path) as image:
+            details[path] = timestamp, image.size
+        buckets[(location, timestamp.replace(second=0, microsecond=0))].append(path)
+
+    for timestamp, location, _, path in valid:
+        add(path, timestamp, location)
+    wanted = set(buckets)
+    directories = {
+        IMAGES_DIR / str(timestamp.year) / location
+        for timestamp, location, _, _ in valid
+    }
+    for directory in sorted(directories):
+        for path in sorted(directory.glob("*")):
+            if path.is_symlink() or path.suffix.lower() not in IMAGE_EXTENSIONS:
+                continue
+            try:
+                with Image.open(path) as image:
+                    timestamp = capture_time_from_exif(image.getexif())
+                if (
+                    timestamp is not None
+                    and (
+                        nfc(directory.name),
+                        timestamp.replace(second=0, microsecond=0),
+                    )
+                    in wanted
+                ):
+                    add(path, timestamp, nfc(directory.name))
+            except (OSError, ValueError, Image.DecompressionBombError) as error:
+                print(f"  Version check skipped {path.relative_to(REPO_DIR)}: {error}")
+
+    thumbnails = {}
+
+    def matches(first, second):
+        first_time, (width, height) = details[first]
+        second_time, (other_width, other_height) = details[second]
+        # Filename-derived email timestamps omit seconds; precise times must agree.
+        if first_time.second and second_time.second and first_time != second_time:
+            return False
+        if abs(width * other_height / (height * other_width) - 1) > 0.01:
+            return False
+        for path in (first, second):
+            if path not in thumbnails:
+                with Image.open(path) as image:
+                    # Camera exports and emails have different bottom text overlays.
+                    thumbnails[path] = (
+                        image.convert("RGB").resize((64, 48)).crop((0, 0, 64, 40))
+                    )
+        stats = ImageStat.Stat(
+            ImageChops.difference(thumbnails[first], thumbnails[second])
+        )
+        return max(stats.mean) <= 3 and max(stats.rms) <= 6
+
+    neighbors = defaultdict(set)
+    blocked = set()
+    for paths in buckets.values():
+        for index, first in enumerate(paths):
+            for second in paths[index + 1 :]:
+                if first not in incoming and second not in incoming:
+                    continue
+                try:
+                    if matches(first, second):
+                        neighbors[first].add(second)
+                        neighbors[second].add(first)
+                except (OSError, ValueError, Image.DecompressionBombError) as error:
+                    blocked.update({first, second} & incoming.keys())
+                    print(f"  Version comparison failed; left in data/: {error}")
+
+    labelled = set()
+    if CSV_PATH.exists():
+        _, rows = read_csv(CSV_PATH)
+        labelled = {(nfc(row["location_id"]), row["image_file"]) for row in rows}
+    handled, excluded, actions = set(), set(blocked), []
+    for first in incoming:
+        if first in handled or first not in neighbors:
+            continue
+        component, pending = set(), [first]
+        while pending:
+            path = pending.pop()
+            if path not in component:
+                component.add(path)
+                pending.extend(neighbors[path] - component)
+        handled.update(component)
+        staged = component & incoming.keys()
+        if (
+            len(component) != 2
+            or component & blocked
+            or any((location_of(path), path.name) in labelled for path in staged)
+        ):
+            excluded.update(staged)
+            for path in sorted(staged):
+                print(
+                    f"  Ambiguous or labelled version, left in data/: "
+                    f"{path.relative_to(REPO_DIR)}"
+                )
+            continue
+        existing = component - incoming.keys()
+        if existing:
+            target = next(iter(existing))
+            source = next(iter(staged))
+            excluded.add(source)
+            source_size, target_size = details[source][1], details[target][1]
+            action = (
+                "replace"
+                if source_size[0] * source_size[1] > target_size[0] * target_size[1]
+                else "skip"
+            )
+            actions.append((action, source, target, details[source][0]))
+        else:
+            keeper, redundant = sorted(
+                component,
+                key=lambda path: (
+                    -(details[path][1][0] * details[path][1][1]),
+                    str(path),
+                ),
+            )
+            excluded.add(redundant)
+            actions.append(("skip", redundant, keeper, details[keeper][0]))
+    return [item for item in valid if item[3] not in excluded], actions
+
+
+def apply_image_versions(actions, dry_run):
+    replacements = sum(action == "replace" for action, *_ in actions)
+    print(
+        f"Image versions: {'would replace' if dry_run else 'replacing'} "
+        f"{replacements}; skipping {len(actions) - replacements} lower/equal versions"
+    )
+    for action, source, target, _ in actions:
+        print(
+            f"  {action}: {source.relative_to(REPO_DIR)} -> "
+            f"{target.relative_to(REPO_DIR)}"
+        )
+    if dry_run or not actions:
+        return
+    backup = LOG_DIR / f"image_versions_{datetime.now():%Y%m%d-%H%M%S-%f}"
+    backup.mkdir(parents=True)
+    with (backup / "mapping.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["action", "source_path", "kept_path"])
+        for action, source, target, _ in actions:
+            writer.writerow(
+                [action, source.relative_to(REPO_DIR), target.relative_to(REPO_DIR)]
+            )
+    timestamps = {}
+    for action, source, target, timestamp in actions:
+        superseded = target if action == "replace" else source
+        saved = backup / superseded.relative_to(REPO_DIR)
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        if action == "skip":
+            shutil.move(source, saved)
+            continue
+        shutil.copy2(target, saved)
+        temporary = None
+        try:
+            with NamedTemporaryFile(
+                dir=target.parent, prefix=f".{target.name}.", delete=False
+            ) as stream:
+                temporary = Path(stream.name)
+            shutil.copyfile(source, temporary)
+            os.replace(temporary, target)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+        source.unlink()
+        timestamps[(nfc(target.parent.name), target.name)] = timestamp.isoformat()
+
+    metadata_paths = [
+        REPO_DIR / "labels/image_metadata.csv",
+        *sorted((REPO_DIR / "labels").glob("*/predictions.csv")),
+    ]
+    for path in metadata_paths:
+        if not path.exists() or not timestamps:
+            continue
+        fields, rows = read_csv(path)
+        if "timestamp_exif" not in fields:
+            continue
+        changed = False
+        for row in rows:
+            key = nfc(row["location_id"]), row["image_file"]
+            if key in timestamps and row["timestamp_exif"] != timestamps[key]:
+                row["timestamp_exif"] = timestamps[key]
+                changed = True
+        if changed:
+            backup_csv(path, "organize")
+            rewrite_csv(path, rows, fields)
+    print(f"Image version backups and mapping: {backup.relative_to(REPO_DIR)}")
+
+
 def organize_images(dry_run=False, workers=None, check_duplicates=False):
     if check_duplicates:
         remove_duplicate_images(
@@ -555,6 +753,7 @@ def organize_images(dry_run=False, workers=None, check_duplicates=False):
         print(f"  No timestamp, left in place: {path.relative_to(REPO_DIR)}")
 
     valid.sort(key=lambda item: item[:3])
+    valid, versions = plan_image_versions(valid)
     number = next_free_number()
     plan, renames = [], {}
     for timestamp, location, _, path in valid:
@@ -565,6 +764,13 @@ def organize_images(dry_run=False, workers=None, check_duplicates=False):
         plan.append((path, target))
         renames[(location, path.name)] = new_name
         number += 1
+
+    destinations = dict(plan)
+    versions = [
+        (action, source, destinations.get(target, target), timestamp)
+        for action, source, target, timestamp in versions
+    ]
+    apply_image_versions(versions, dry_run)
 
     if plan:
         print(

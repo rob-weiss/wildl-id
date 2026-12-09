@@ -8,7 +8,7 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 organizer = import_module("src.labelling.organize_images")
 labeler = import_module("src.labelling.label_images")
@@ -96,6 +96,235 @@ class OrganizerFilenameTimestampTests(unittest.TestCase):
             exif = image.getexif()
             exif_ifd = exif.get_ifd(0x8769)
         return exif_ifd.get(0x9003), exif_ifd.get(0x9004), exif.get(0x0132)
+
+    def version_image(self, path, size, timestamp, different=False):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        image = Image.new("RGB", (320, 240), (30, 70, 100))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle(
+            (140 if different else 20, 40, 240 if different else 120, 180),
+            fill=(180, 160, 90),
+        )
+        image.resize(size).save(path, quality=90)
+        organizer.write_exif_capture_time(path, timestamp)
+        return path
+
+    def version_fixture(self):
+        old = self.version_image(
+            self.images_dir / "2026/Grenzweg/image_0000001.jpg",
+            (320, 240),
+            datetime(2026, 10, 27, 19, 20),
+        )
+        new = self.version_image(
+            self.location_dir / "IMAG0580.JPG",
+            (1280, 960),
+            datetime(2026, 10, 27, 19, 20, 11),
+        )
+        return old, new
+
+    def test_camera_original_replaces_email_copy_preserving_labels_and_backup(self):
+        old, new = self.version_fixture()
+        old_bytes, new_bytes = old.read_bytes(), new.read_bytes()
+        self.csv_path.write_text(
+            'location_id,image_file,box,manual_label\n'
+            'Grenzweg,image_0000001.jpg,"[0.1, 0.2, 0.3, 0.4]",fox\n'
+        )
+        labels = self.csv_path.read_bytes()
+
+        organizer.organize_images(workers=1)
+
+        self.assertEqual(old.read_bytes(), new_bytes)
+        self.assertFalse(new.exists())
+        self.assertEqual(list(self.images_dir.rglob("*.jpg")), [old])
+        self.assertEqual(self.csv_path.read_bytes(), labels)
+        backup = next(self.logs_dir.glob("image_versions_*"))
+        self.assertEqual(
+            (backup / old.relative_to(self.root)).read_bytes(), old_bytes
+        )
+
+    def test_later_email_copy_cannot_downgrade_original(self):
+        old, new = self.version_fixture()
+        old.write_bytes(new.read_bytes())
+        new.unlink()
+        original = old.read_bytes()
+        email = self.version_image(
+            self.location_dir / "Aufnahme_261027_1920_CAM1.jpg",
+            (320, 240),
+            datetime(2026, 10, 27, 19, 20),
+        )
+
+        organizer.organize_images(workers=1)
+
+        self.assertEqual(old.read_bytes(), original)
+        self.assertFalse(email.exists())
+        self.assertEqual(list(self.images_dir.rglob("*.jpg")), [old])
+
+    def test_versions_in_same_import_keep_only_original(self):
+        old, new = self.version_fixture()
+        email = self.location_dir / "email.jpg"
+        old.rename(email)
+
+        organizer.organize_images(workers=1)
+
+        paths = list(self.images_dir.rglob("*.jpg"))
+        self.assertEqual(len(paths), 1)
+        with Image.open(paths[0]) as image:
+            self.assertEqual(image.size, (1280, 960))
+        self.assertFalse(email.exists())
+        self.assertFalse(new.exists())
+        backup = next(self.logs_dir.glob("image_versions_*"))
+        with (backup / "mapping.csv").open() as stream:
+            mapping = list(csv.DictReader(stream))
+        self.assertEqual(
+            mapping[0]["kept_path"], "images/2026/Grenzweg/image_0000001.jpg"
+        )
+
+    def test_multiple_possible_versions_stay_in_data(self):
+        old, new = self.version_fixture()
+        other = old.with_name("image_0000002.jpg")
+        other.write_bytes(old.read_bytes())
+
+        organizer.organize_images(workers=1)
+
+        self.assertTrue(new.exists())
+        with Image.open(old) as image:
+            self.assertEqual(image.size, (320, 240))
+        self.assertEqual(len(list(self.images_dir.rglob("*.jpg"))), 2)
+
+    def test_different_photo_in_same_minute_is_not_merged(self):
+        old, new = self.version_fixture()
+        self.version_image(
+            new, (1280, 960), datetime(2026, 10, 27, 19, 20, 11), different=True
+        )
+
+        organizer.organize_images(workers=1)
+
+        self.assertEqual(len(list(self.images_dir.rglob("*.[jJ][pP][gG]"))), 2)
+        with Image.open(old) as image:
+            self.assertEqual(image.size, (320, 240))
+
+    def test_same_photo_at_different_location_is_not_merged(self):
+        old, new = self.version_fixture()
+        destination = self.data_dir / "Other" / new.name
+        destination.parent.mkdir()
+        new.rename(destination)
+
+        organizer.organize_images(workers=1)
+
+        self.assertEqual(len(list(self.images_dir.rglob("*.jpg"))), 2)
+        self.assertTrue(old.exists())
+
+    def test_distinct_precise_capture_times_in_same_minute_are_not_merged(self):
+        old, new = self.version_fixture()
+        organizer.write_exif_capture_time(old, datetime(2026, 10, 27, 19, 20, 5))
+
+        organizer.organize_images(workers=1)
+
+        self.assertEqual(len(list(self.images_dir.rglob("*.jpg"))), 2)
+        self.assertFalse(new.exists())
+
+    def test_different_aspect_ratio_is_not_merged(self):
+        old, new = self.version_fixture()
+        self.version_image(new, (1280, 720), datetime(2026, 10, 27, 19, 20, 11))
+
+        organizer.organize_images(workers=1)
+
+        self.assertEqual(len(list(self.images_dir.rglob("*.jpg"))), 2)
+        with Image.open(old) as image:
+            self.assertEqual(image.size, (320, 240))
+
+    def test_camera_text_overlay_does_not_prevent_replacement(self):
+        old, new = self.version_fixture()
+        with Image.open(old) as image:
+            altered = image.copy()
+        ImageDraw.Draw(altered).rectangle((0, 205, 319, 239), fill="white")
+        altered.save(old)
+        organizer.write_exif_capture_time(old, datetime(2026, 10, 27, 19, 20))
+        original = new.read_bytes()
+
+        organizer.organize_images(workers=1)
+
+        self.assertEqual(old.read_bytes(), original)
+        self.assertEqual(list(self.images_dir.rglob("*.jpg")), [old])
+
+    def test_reimported_original_is_skipped_and_backed_up(self):
+        old, new = self.version_fixture()
+        old.write_bytes(new.read_bytes())
+        original = old.read_bytes()
+
+        organizer.organize_images(workers=1)
+
+        self.assertEqual(list(self.images_dir.rglob("*.jpg")), [old])
+        self.assertEqual(old.read_bytes(), original)
+        backup = next(self.logs_dir.glob("image_versions_*"))
+        self.assertEqual(
+            (backup / new.relative_to(self.root)).read_bytes(), original
+        )
+
+    def test_originals_in_a_burst_are_not_assigned_to_one_email_copy(self):
+        old, new = self.version_fixture()
+        another = self.version_image(
+            self.location_dir / "IMAG0581.JPG",
+            (1280, 960),
+            datetime(2026, 10, 27, 19, 20, 12),
+        )
+
+        organizer.organize_images(workers=1)
+
+        self.assertTrue(new.exists())
+        self.assertTrue(another.exists())
+        self.assertEqual(list(self.images_dir.rglob("*.jpg")), [old])
+
+    def test_labelled_incoming_version_stays_in_data_without_losing_labels(self):
+        old, new = self.version_fixture()
+        self.csv_path.write_text(
+            "location_id,image_file,manual_label\nGrenzweg,IMAG0580.JPG,fox\n"
+        )
+        labels, email = self.csv_path.read_bytes(), old.read_bytes()
+
+        organizer.organize_images(workers=1)
+
+        self.assertTrue(new.exists())
+        self.assertEqual(old.read_bytes(), email)
+        self.assertEqual(self.csv_path.read_bytes(), labels)
+
+    def test_failed_atomic_replacement_preserves_both_versions(self):
+        old, new = self.version_fixture()
+        before = old.read_bytes(), new.read_bytes()
+
+        with patch.object(organizer.os, "replace", side_effect=OSError("disk failure")):
+            with self.assertRaisesRegex(OSError, "disk failure"):
+                organizer.organize_images(workers=1)
+
+        self.assertEqual((old.read_bytes(), new.read_bytes()), before)
+        self.assertEqual(list(old.parent.glob(".*")), [])
+
+    def test_version_dry_run_leaves_images_labels_and_logs_unchanged(self):
+        old, new = self.version_fixture()
+        before = old.read_bytes(), new.read_bytes()
+
+        organizer.organize_images(dry_run=True, workers=1)
+
+        self.assertEqual((old.read_bytes(), new.read_bytes()), before)
+        self.assertFalse(self.logs_dir.exists())
+
+    def test_replacement_updates_capture_metadata_without_losing_predictions(self):
+        self.version_fixture()
+        metadata = self.root / "labels/image_metadata.csv"
+        predictions = self.root / "labels/example/predictions.csv"
+        for path in (metadata, predictions):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                "location_id,image_file,timestamp_exif,confidence\n"
+                "Grenzweg,image_0000001.jpg,2026-10-27T19:20:00,0.9\n"
+            )
+
+        organizer.organize_images(workers=1)
+
+        for path in (metadata, predictions):
+            _, rows = organizer.read_csv(path)
+            self.assertEqual(rows[0]["timestamp_exif"], "2026-10-27T19:20:11")
+            self.assertEqual(rows[0]["confidence"], "0.9")
 
     def test_organizer_writes_standard_time_from_filename_and_labeler_reads_it(self):
         winter, winter_pixels = self.create_image("Aufnahme_260115_1200_CAM1.jpg")

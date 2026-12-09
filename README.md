@@ -259,7 +259,26 @@ ignored by the other tools.
 The labels CSV and annotated images are renamed to match. A mapping of old to new
 paths is written to `logs/`.
 
-Duplicate checking is off by default because it decodes all images. To preview
+Camera/email version matching runs automatically, including after email
+downloads. Keep using email copies until you obtain the camera originals, then
+copy those originals into `data/<location>/` and organise normally. Matching
+uses the same location, capture minute, aspect ratio, and strict visual
+similarity of the scene (excluding the camera's bottom text overlay). When both
+files have non-zero capture seconds, their exact timestamps must agree.
+
+A uniquely matched higher-resolution image replaces the existing image **under
+the same filename**. Human labels, normalized boxes, and predictions are
+preserved; stored capture timestamps are updated to the original's precise
+time. Lower-resolution or equal-resolution matches are skipped, so later email
+downloads never downgrade originals. Versions within the same import are
+handled too. Superseded files and an action mapping are backed up under
+`logs/image_versions_<timestamp>/`. Ambiguous matches, including multiple
+similar burst images or already-labelled incoming versions, stay in `data/`
+with a warning. New, unmatched photos are organised normally. `--dry-run`
+previews these actions without modifying images, metadata, or logs.
+
+The separate full exact-pixel duplicate scan is off by default because it
+decodes all images. To preview
 duplicates in both `data/` and `images/`, run:
 
 ```bash
@@ -288,7 +307,8 @@ existing cache but never creates or updates it. The labels CSV is unchanged by
 cache-only builds. Deleting the cache is safe; the next build recomputes hashes.
 
 Remove `--dry-run` to apply the cleanup and then organise staged images as usual.
-Only exact decoded pixels at the same location count as duplicates; filenames
+For this additional scan, only exact decoded pixels at the same location count
+as duplicates; filenames
 and metadata (including EXIF timestamps) are ignored. Similar photos and photos
 from different locations are kept. Human-reviewed copies are preferred, then
 already organised copies, then labelled copies, then the lowest filename.
