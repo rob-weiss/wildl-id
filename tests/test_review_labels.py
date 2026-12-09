@@ -260,6 +260,7 @@ class RemoveEmptyImagesTests(unittest.TestCase):
                     ["camera1", "dog.jpg", "fox", "dog"],
                     ["camera1", "bird.jpg", "fox", "bird"],
                     ["camera1", "unknown.jpg", "fox", "unknown"],
+                    ["camera1", "squirrel.jpg", "fox", "squirrel"],
                 ]
             )
         app = self.build_app()
@@ -310,13 +311,56 @@ class RemoveEmptyImagesTests(unittest.TestCase):
                 )
                 if confirmed:
                     remove.assert_awaited_once_with(
-                        keep_species=review_app_module.GAME_SPECIES
+                        keep_species=review_app_module.IRRELEVANT_KEEP_SPECIES
                     )
                 else:
                     remove.assert_not_awaited()
             self.assertFalse(app.cleanup_dialog_open)
         self.assertEqual(self.csv_path.read_bytes(), before)
         self.assertTrue(all((self.original_dir / name).exists() for name in self.names))
+
+    def test_gui_cleanup_keeps_squirrels_and_removes_other_irrelevant_images(self):
+        extra_rows = [
+            ["camera1", "squirrel.jpg", "fox", "Squirrel"],
+            ["camera1", "mixed.jpg", "fox", "cat"],
+            ["camera1", "mixed.jpg", "fox", "squirrel"],
+            ["camera1", "cat.jpg", "fox", "cat"],
+        ]
+        with self.csv_path.open("a", newline="", encoding="utf-8") as target:
+            csv.writer(target).writerows(extra_rows)
+        for name in ("squirrel.jpg", "mixed.jpg", "cat.jpg"):
+            (self.original_dir / name).write_bytes(b"original image")
+            (self.annotated_dir / f"camera1_{name}").write_bytes(b"annotation")
+
+        app = self.build_app()
+
+        async def answer():
+            return True
+
+        async def confirm():
+            with app.remove_irrelevant_button.parent_slot.parent:
+                await app.confirm_remove_irrelevant()
+
+        with (
+            patch.object(
+                review_app_module.ui.dialog,
+                "__await__",
+                lambda dialog: answer().__await__(),
+            ),
+            patch.object(review_app_module.ui, "notify"),
+        ):
+            asyncio.run(confirm())
+
+        for name in ("squirrel.jpg", "mixed.jpg"):
+            self.assertTrue((self.original_dir / name).exists())
+            self.assertTrue((self.annotated_dir / f"camera1_{name}").exists())
+        self.assertFalse((self.original_dir / "cat.jpg").exists())
+        self.assertFalse((self.annotated_dir / "camera1_cat.jpg").exists())
+        _, rows = empty_images_module.read_csv(self.csv_path)
+        self.assertEqual(
+            [row["image_file"] for row in rows],
+            ["unseen.jpg", "animal.jpg", "squirrel.jpg", "mixed.jpg", "mixed.jpg"],
+        )
 
     def test_review_buttons_use_emojis_and_one_cleanup_control(self):
         with patch.object(

@@ -495,10 +495,11 @@ uv run src/labelling/remove_empty_images.py
 uv run src/labelling/remove_empty_images.py --include-false-detections
 ```
 
-The Review page's **Remove empty** button asks which of the two to delete and
-shows how many images each choice affects. **Remove unknown** deletes images a
-human labelled `unknown`, whatever the model predicted
-(`uv run src/labelling/remove_empty_images.py --label unknown`).
+The Review page's **Remove irrelevant** button previews human-labelled images
+outside the game-species keep list and asks for confirmation before deleting.
+Unlabelled images, birds, and squirrels are kept; `none` and `unknown` are
+included. Images with any kept label are retained. The CLI can also delete
+human-labelled `unknown` images with `--label unknown`.
 
 The original photos, annotated images, and CSV rows are removed. The CSV is backed up
 first; deleted paths are written to the ignored `logs/` directory.

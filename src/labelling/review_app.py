@@ -27,6 +27,7 @@ from .review_labels import (
 from .species import GAME_SPECIES, LABEL_EMOJIS
 
 IMAGES_DIR = Path(__file__).resolve().parents[2] / "images"
+IRRELEVANT_KEEP_SPECIES = GAME_SPECIES | {"squirrel"}
 
 
 def display_label(label):
@@ -652,7 +653,7 @@ class ReviewApp:
     async def confirm_remove_irrelevant(self):
         if self.cleanup_dialog_open:
             return
-        candidates = non_game_images(self.review.rows, GAME_SPECIES)
+        candidates = non_game_images(self.review.rows, IRRELEVANT_KEEP_SPECIES)
         if not candidates:
             ui.notify("No irrelevant human-labelled images to remove")
             return
@@ -680,7 +681,7 @@ class ReviewApp:
                 pagination={"rowsPerPage": 0},
             ).props("dense flat hide-bottom").classes("w-full max-h-80 overflow-auto")
             ui.label(
-                "Unlabelled images and bird labels are kept. Unknown and none labels are included."
+                "Unlabelled images, bird labels, and squirrel labels are kept. Unknown and none labels are included."
             ).classes("max-w-md")
             ui.label(
                 f"{len(candidates)} original images and their annotations will be permanently deleted. "
@@ -703,7 +704,7 @@ class ReviewApp:
                     ui.spinner()
                     ui.label("Removing irrelevant images...")
                 dialog.open()
-                await self.remove_empty(keep_species=GAME_SPECIES)
+                await self.remove_empty(keep_species=IRRELEVANT_KEEP_SPECIES)
         finally:
             self.cleanup_dialog_open = False
             dialog.delete()
