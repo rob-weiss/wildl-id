@@ -41,7 +41,9 @@ class PublishImagesTests(unittest.TestCase):
         return subprocess.CompletedProcess([], 0, json.dumps(response), "")
 
     def test_sync_command_mirrors_image_prefix_with_deletions_and_checksums(self):
-        command = build_sync_command(Path("/tmp/images"), "image-bucket", False)
+        command = build_sync_command(
+            Path("/tmp/images"), "image-bucket", "upload", True, False
+        )
 
         self.assertEqual(
             command,
@@ -51,21 +53,23 @@ class PublishImagesTests(unittest.TestCase):
                 "sync",
                 "/tmp/images/",
                 "s3://image-bucket/images/",
-                "--delete",
                 "--checksum-algorithm",
                 "SHA256",
+                "--delete",
             ],
         )
 
     def test_sync_command_dry_run_adds_aws_cli_dryrun_flag(self):
-        command = build_sync_command(Path("/tmp/images"), "image-bucket", True)
+        command = build_sync_command(
+            Path("/tmp/images"), "image-bucket", "upload", True, True
+        )
 
         self.assertIn("--dryrun", command)
         self.assertIn("--delete", command)
 
     def test_sync_command_adds_multiline_progress_when_requested(self):
         command = build_sync_command(
-            Path("/tmp/images"), "image-bucket", False, progress=True
+            Path("/tmp/images"), "image-bucket", "upload", False, False, progress=True
         )
 
         self.assertIn("--progress-multiline", command)
@@ -138,6 +142,8 @@ class PublishImagesTests(unittest.TestCase):
                 "wildl-id",
                 "eu-central-1",
                 self.images_directory,
+                direction="upload",
+                delete_extraneous=True,
                 dry_run=True,
                 force_upload=None,
             )
@@ -158,6 +164,8 @@ class PublishImagesTests(unittest.TestCase):
                 "wildl-id",
                 "eu-central-1",
                 self.images_directory,
+                direction="upload",
+                delete_extraneous=True,
                 dry_run=True,
                 force_upload=None,
             )
@@ -177,6 +185,8 @@ class PublishImagesTests(unittest.TestCase):
                 "wildl-id",
                 "eu-central-1",
                 self.images_directory,
+                direction="upload",
+                delete_extraneous=True,
                 dry_run=False,
                 force_upload=None,
             )
@@ -197,6 +207,8 @@ class PublishImagesTests(unittest.TestCase):
             "wildl-id",
             "eu-central-1",
             self.images_directory,
+            direction="upload",
+            delete_extraneous=True,
             dry_run=False,
             force_upload=None,
         )
@@ -228,6 +240,8 @@ class PublishImagesTests(unittest.TestCase):
                 "wildl-id",
                 "eu-central-1",
                 self.images_directory,
+                direction="upload",
+                delete_extraneous=True,
                 dry_run=False,
                 force_upload=None,
                 progress=True,
