@@ -120,8 +120,21 @@ reads the generic password matching service `wildl-id-mail-downloader` and
 account `<username>` from Keychain.
 
 On Linux, install `libsecret-tools` and unlock a Secret Service keyring in the
-user session. Store the mailbox password interactively, replacing
-`YOUR_MAILBOX_USERNAME` with the username in the JSON config:
+user session. On a headless Pi, initialise or unlock the login keyring from a
+terminal before storing the password and after a reboot:
+
+```bash
+systemctl --user stop gnome-keyring-daemon.service gnome-keyring-daemon.socket
+systemd-ask-password 'Keyring passphrase:' | gnome-keyring-daemon --login
+gnome-keyring-daemon --start --components=secrets
+```
+
+Stopping the existing daemon can interrupt applications using the keyring and
+discard session-only secrets. The first run creates a login keyring with the
+entered passphrase; subsequent runs require that same passphrase.
+
+Store the mailbox password interactively, replacing `YOUR_MAILBOX_USERNAME`
+with the username in the JSON config:
 
 ```bash
 secret-tool store --label="wildl-id mail downloader" \
@@ -130,7 +143,6 @@ secret-tool store --label="wildl-id mail downloader" \
 
 Enter the password at the prompt, not in the command. The keyring must be
 unlocked and its user D-Bus session available whenever the downloader runs.
-On a headless Pi, it may need unlocking again after a reboot.
 
 When moving the downloader from a Mac, copy its
 `~/Library/Application Support/wildl-id/mail-downloader/state.json` to the
