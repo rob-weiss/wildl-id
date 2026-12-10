@@ -79,7 +79,8 @@ when the downloaded JPEG has no EXIF time. The organiser writes that capture
 time into EXIF before moving the image. Filename times are interpreted as
 `Europe/Berlin` local time and converted to fixed CET (UTC+01:00), matching the
 timezone-free EXIF convention used by direct camera downloads. Seconds are set
-to `00`; image pixels are not recompressed.
+to `00`; image pixels are not recompressed. Filename times in Berlin's skipped
+or repeated daylight-saving hour are ambiguous and remain staged for review.
 
 Create `~/.config/wildl-id/mail-downloader.json` outside the repository:
 
@@ -347,7 +348,9 @@ uv run --locked python -m src.enrich_weather
 
 The command reports updated and unresolved metadata rows. Unavailable weather
 hours remain blank, and rerunning the command is safe. These are gridded
-weather estimates, not camera-sensor readings.
+weather estimates, not camera-sensor readings. Existing estimates are not
+recomputed automatically when timestamp interpretation changes; rerun the
+command to refresh them.
 
 Fine-tuning keeps all 34 native DeepFaune classes and adds `crow` and `pigeon`.
 The native `bird` output covers birds that are neither crows nor pigeons.

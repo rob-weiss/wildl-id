@@ -244,7 +244,7 @@ class VisitGroupingTests(unittest.TestCase):
         self.assertEqual(result.visits[0].image_count, 2)
         self.assertEqual(len(result.image_visits), 2)
 
-    def test_offsets_use_elapsed_time_and_naive_times_use_berlin(self):
+    def test_offsets_use_elapsed_time_and_naive_times_use_fixed_cet(self):
         rows = [
             detection("first.jpg", "2026-10-25T02:50:00+02:00"),
             detection("next.jpg", "2026-10-25T02:10:00+01:00"),
@@ -259,12 +259,22 @@ class VisitGroupingTests(unittest.TestCase):
             ).utcoffset(),
             timedelta(hours=1),
         )
-        self.assertIsNone(
-            visits.exif_datetime(detection("ambiguous.jpg", "2026-10-25T02:10:00"))
+        for timestamp in (
+            "2026-07-01T18:00:00",
+            "2026-10-25T02:10:00",
+            "2026-03-29T02:10:00",
+        ):
+            self.assertEqual(
+                visits.exif_datetime(detection("camera.jpg", timestamp)).utcoffset(),
+                timedelta(hours=1),
+            )
+
+    def test_summer_cet_timestamp_and_explicit_offset_represent_same_instant(self):
+        naive = visits.exif_datetime(detection("camera.jpg", "2026-07-01T20:24:16"))
+        berlin = visits.exif_datetime(
+            detection("local.jpg", "2026-07-01T21:24:16+02:00")
         )
-        self.assertIsNone(
-            visits.exif_datetime(detection("nonexistent.jpg", "2026-03-29T02:10:00"))
-        )
+        self.assertEqual(naive.astimezone(UTC), berlin.astimezone(UTC))
 
 
 if __name__ == "__main__":

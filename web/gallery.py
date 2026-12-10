@@ -845,24 +845,6 @@ def rows_with_originals(rows, local_images):
             with Image.open(path) as image:
                 metadata = image.getexif()
                 taken = capture_time_from_exif(metadata)
-                exif_ifd = metadata.get_ifd(0x8769)
-                offset_tag = (
-                    0x9011
-                    if exif_ifd.get(0x9003)
-                    else 0x9012
-                    if exif_ifd.get(0x9004)
-                    else 0x9010
-                )
-                offset = exif_ifd.get(offset_tag)
-                if taken is not None and offset:
-                    offset = (
-                        offset.decode("ascii")
-                        if isinstance(offset, bytes)
-                        else str(offset)
-                    )
-                    taken = datetime.fromisoformat(
-                        taken.isoformat() + offset.strip("\x00 ")
-                    )
         except ValueError, SyntaxError:
             taken = None
         except OSError:

@@ -7,11 +7,12 @@ import os
 import re
 import shutil
 import tempfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unicodedata import normalize
 
 REPO_DIR = Path(__file__).resolve().parents[2]
+EXIF_TIMEZONE = timezone(timedelta(hours=1))
 LEGACY_HUMAN_COLUMNS = ("location_id", "image_file", "box", "manual_label")
 REVIEWED_MODEL_COLUMN = "reviewed_model"
 HUMAN_COLUMNS = LEGACY_HUMAN_COLUMNS
@@ -52,6 +53,19 @@ LEGACY_RELATIVE_PATH = (
     "detection_results_MegaDetectorV6_MDV6-yolov10-e_classified.csv"
 )
 DEFAULT_HUMAN_CSV = REPO_DIR / "labels/human_labels.csv"
+
+
+def exif_datetime(row):
+    value = str(row.get("timestamp_exif") or "").strip()
+    if not value:
+        return None
+    try:
+        taken = datetime.fromisoformat(
+            value.removesuffix("Z") + ("+00:00" if value.endswith("Z") else "")
+        )
+    except ValueError:
+        return None
+    return taken if taken.tzinfo is not None else taken.replace(tzinfo=EXIF_TIMEZONE)
 
 
 def _csv_backups(csv_path):

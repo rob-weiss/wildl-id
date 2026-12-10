@@ -559,6 +559,21 @@ class LabelDataTests(unittest.TestCase):
         self.assertEqual(len(set(groups)), 2)
         self.assertNotIn("timestamp_exif", label_data.read_records(self.human)[0])
 
+    def test_training_bursts_compare_cet_and_offset_timestamps_as_instants(self):
+        import pandas as pd
+        from src.labelling import finetune_classifier
+
+        training = pd.DataFrame(
+            [
+                {"location_id": "camera", "timestamp_exif": "2026-07-01T20:30:00"},
+                {"location_id": "camera", "timestamp_exif": "2026-07-01T19:35:00Z"},
+                {"location_id": "camera", "timestamp_exif": "2026-07-01T20:00:00Z"},
+            ]
+        )
+        groups = finetune_classifier.assign_sequence_groups(training)
+        self.assertEqual(groups[0], groups[1])
+        self.assertNotEqual(groups[1], groups[2])
+
     def test_reviewer_saves_only_human_columns_and_keeps_model_predictions(self):
         from src.labelling.review_labels import LabelReview
 

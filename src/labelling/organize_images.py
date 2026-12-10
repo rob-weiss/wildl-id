@@ -25,7 +25,7 @@ import shutil
 import unicodedata
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
@@ -35,10 +35,10 @@ from PIL import Image, ImageChops, ImageStat
 from tqdm import tqdm
 
 try:
-    from .label_data import DEFAULT_HUMAN_CSV, backup_csv
+    from .label_data import DEFAULT_HUMAN_CSV, EXIF_TIMEZONE, backup_csv
     from .pixel_hash import HASH_VERSION, pixel_digest_path, read_pixel_hash_cache
 except ImportError:
-    from label_data import DEFAULT_HUMAN_CSV, backup_csv
+    from label_data import DEFAULT_HUMAN_CSV, EXIF_TIMEZONE, backup_csv
     from pixel_hash import HASH_VERSION, pixel_digest_path, read_pixel_hash_cache
 
 REPO_DIR = Path(__file__).resolve().parents[2]
@@ -67,7 +67,7 @@ CAMERA_FILENAME_PATTERN = re.compile(
     re.IGNORECASE,
 )
 CAMERA_TIMEZONE = ZoneInfo("Europe/Berlin")
-STANDARD_TIMEZONE = timezone(timedelta(hours=1))
+STANDARD_TIMEZONE = EXIF_TIMEZONE
 DUPLICATE_HASH_VERSION = HASH_VERSION
 DUPLICATE_CACHE_FIELDS = ["image_path", "size", "mtime_ns", "hash_version", "sha256"]
 
@@ -89,18 +89,38 @@ def parse_camera_filename_time(path):
         return None
     year, month, day, hour, minute = map(int, match.groups())
     try:
-        local_time = datetime(
-            2000 + year, month, day, hour, minute, tzinfo=CAMERA_TIMEZONE
-        )
+        naive = datetime(2000 + year, month, day, hour, minute)
     except ValueError:
+        return None
+    local_time = naive.replace(tzinfo=CAMERA_TIMEZONE, fold=0)
+    if local_time.utcoffset() != naive.replace(
+        tzinfo=CAMERA_TIMEZONE, fold=1
+    ).utcoffset():
         return None
     return local_time.astimezone(STANDARD_TIMEZONE).replace(tzinfo=None)
 
 
 def capture_time_from_exif(exif):
     exif_ifd = exif.get_ifd(0x8769)
-    raw = exif_ifd.get(0x9003) or exif_ifd.get(0x9004) or exif.get(0x0132)
-    return parse_exif_time(raw) if raw else None
+    if exif_ifd.get(0x9003):
+        raw, offset = exif_ifd[0x9003], exif_ifd.get(0x9011)
+    elif exif_ifd.get(0x9004):
+        raw, offset = exif_ifd[0x9004], exif_ifd.get(0x9012)
+    else:
+        raw, offset = exif.get(0x0132), exif_ifd.get(0x9010)
+    if not raw:
+        return None
+    timestamp = parse_exif_time(raw)
+    if offset:
+        offset = offset.decode("ascii") if isinstance(offset, bytes) else str(offset)
+        timestamp = datetime.fromisoformat(timestamp.isoformat() + offset.strip("\x00 "))
+    return timestamp
+
+
+def standard_capture_time(timestamp):
+    if timestamp.tzinfo is None:
+        return timestamp
+    return timestamp.astimezone(STANDARD_TIMEZONE).replace(tzinfo=None)
 
 
 def write_exif_capture_time(path, timestamp):
@@ -109,6 +129,8 @@ def write_exif_capture_time(path, timestamp):
     exif["0th"][piexif.ImageIFD.DateTime] = value
     exif["Exif"][piexif.ExifIFD.DateTimeOriginal] = value
     exif["Exif"][piexif.ExifIFD.DateTimeDigitized] = value
+    for tag in (0x9010, 0x9011, 0x9012):
+        exif["Exif"].pop(tag, None)
     exif_bytes = piexif.dump(exif)
     temporary = path.with_name(f".{path.name}.exif.tmp")
     try:
@@ -126,9 +148,13 @@ def inspect_image(path):
         with Image.open(path) as img:
             img.load()
             exif = img.getexif()
-        timestamp = capture_time_from_exif(exif)
+        try:
+            timestamp = capture_time_from_exif(exif)
+        except ValueError as error:
+            print(f"  Invalid EXIF timestamp, left in place: {path} ({error})")
+            return path, None, None, False
         if timestamp is not None:
-            return path, timestamp, None, False
+            return path, standard_capture_time(timestamp), None, False
         timestamp = parse_camera_filename_time(path)
         return path, timestamp, None, timestamp is not None
     except Exception as e:
@@ -528,6 +554,8 @@ def plan_image_versions(valid):
             try:
                 with Image.open(path) as image:
                     timestamp = capture_time_from_exif(image.getexif())
+                if timestamp is not None:
+                    timestamp = standard_capture_time(timestamp)
                 if (
                     timestamp is not None
                     and (

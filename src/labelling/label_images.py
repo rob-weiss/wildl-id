@@ -28,10 +28,8 @@ import os
 import time
 import warnings
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime
 from io import StringIO
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 # Suppress pkg_resources deprecation warning from dependencies (must be before imports)
 warnings.filterwarnings("ignore", message=".*pkg_resources.*")
@@ -53,11 +51,11 @@ from tqdm import tqdm
 
 try:
     from . import label_data
-    from .organize_images import image_paths, nfc
+    from .organize_images import capture_time_from_exif, image_paths, nfc
     from .species import normalize_species
 except ImportError:
     import label_data
-    from organize_images import image_paths, nfc
+    from organize_images import capture_time_from_exif, image_paths, nfc
     from species import normalize_species
 
 # Configuration
@@ -228,17 +226,8 @@ def map_classifier_to_wildlife(classifier_name):
     return normalize_species(classifier_name)
 
 
-
-
-
-
-
-
-CAMERA_TIMEZONE = ZoneInfo("Europe/Berlin")
-
-
 def extract_exif_timestamp(image_path):
-    """Read the EXIF capture time as German local wall time.
+    """Read the EXIF capture time, preserving any explicit offset.
 
     Returns "" if the file or timestamp is missing.
     """
@@ -247,12 +236,8 @@ def extract_exif_timestamp(image_path):
     try:
         with Image.open(image_path) as img:
             exif = img.getexif()
-        exif_ifd = exif.get_ifd(0x8769)
-        raw = exif_ifd.get(0x9003) or exif_ifd.get(0x9004) or exif.get(0x0132)
-        if not raw:
-            return ""
-        dt = datetime.strptime(str(raw).strip().rstrip("\x00"), "%Y:%m:%d %H:%M:%S")
-        return dt.isoformat()
+        timestamp = capture_time_from_exif(exif)
+        return timestamp.isoformat() if timestamp is not None else ""
     except Exception as e:
         print(f"    EXIF timestamp error for {image_path}: {e}")
         return ""
@@ -418,13 +403,9 @@ def sort_images_newest_first(images, metadata_rows=()):
         for value in (saved, None):
             if value is None:
                 value = extract_exif_timestamp(image["path"])
-            try:
-                taken = datetime.fromisoformat(value)
-            except ValueError, TypeError:
-                continue
-            if taken.tzinfo is None:
-                taken = taken.replace(tzinfo=CAMERA_TIMEZONE)
-            return (0, -taken.timestamp(), *key)
+            taken = label_data.exif_datetime({"timestamp_exif": value})
+            if taken is not None:
+                return (0, -taken.timestamp(), *key)
         return (1, 0, *key)
 
     images.sort(key=sort_key)

@@ -94,8 +94,9 @@ Rows that disagree on species or capture time for the same image have no visit
 until the conflict is resolved. This is a one-label-per-image view, not support
 for multiple species detections in one photo.
 
-Naive EXIF times use `Europe/Berlin`; explicit offsets determine elapsed time.
-Naive times within ambiguous or skipped daylight-saving hours remain ungrouped.
+Timezone-free camera EXIF times use fixed CET (UTC+01:00); explicit offsets
+determine elapsed time. Gallery dates and displayed times use `Europe/Berlin`,
+including daylight saving time.
 The observed span is the last detection minus the first, not proven dwell time.
 A single-photo visit has an observed span of zero. New images and label changes
 recompute visits; visit IDs identify the current derived dataset, not immutable
@@ -184,6 +185,8 @@ for independent visits instead of the existing image-count timeline. Each visit
 counts once at its start time. Date and other filters apply to that first photo,
 so a visit beginning before the selected interval does not become a new visit
 inside it. Capture times throughout these reports use EXIF only.
+Hourly plots use fixed CET (UTC+01:00) for both detections and solar lines, so
+the lines remain continuous across Berlin's daylight-saving transitions.
 
 Visit charts offer **Visits CSV** and **Member images CSV** downloads. The first
 contains site, species, UTC start/end, observed span in seconds, image count and

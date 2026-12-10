@@ -36,6 +36,24 @@ class PushAlertTests(unittest.TestCase):
         self.published = []
         self.factory_calls = 0
 
+    def test_capture_time_respects_explicit_exif_offset(self):
+        import piexif
+
+        path = self.images / "offset.jpg"
+        path.parent.mkdir(parents=True)
+        exif = piexif.dump(
+            {"Exif": {
+                piexif.ExifIFD.DateTimeOriginal: b"2026:07:01 21:00:00",
+                piexif.ExifIFD.OffsetTimeOriginal: b"+02:00",
+            }}
+        )
+        Image.new("RGB", (8, 8)).save(path, exif=exif)
+
+        self.assertEqual(
+            alerts._capture_time(path).astimezone(UTC),
+            datetime(2026, 7, 1, 19, tzinfo=UTC),
+        )
+
     def image(self, name, captured, location="Wendeplatte", result=("wild boar",)):
         path = self.images / "2026" / location / name
         path.parent.mkdir(parents=True, exist_ok=True)

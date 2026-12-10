@@ -7,7 +7,7 @@ import math
 import os
 import sys
 import tempfile
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -180,12 +180,10 @@ def capture_order(rows):
 
     def key(item):
         index, row = item
-        stamp = str(row.get("timestamp_exif") or "").strip()
-        try:
-            taken = datetime.fromisoformat(stamp).replace(tzinfo=None)
-        except ValueError:
+        taken = label_data.exif_datetime(row)
+        if taken is None:
             return (1, datetime.min, "", index)
-        return (0, taken, row["image_file"], index)
+        return (0, taken.astimezone(UTC).replace(tzinfo=None), row["image_file"], index)
 
     ordered = sorted(enumerate(rows), key=key)
     return {index: rank for rank, (index, _) in enumerate(ordered)}

@@ -119,6 +119,7 @@ class EnrichTemperaturesTests(unittest.TestCase):
             self.metadata_row("camera1", "invalid-time.jpg", "not a timestamp"),
             self.metadata_row("camera1", "missing-time.jpg", ""),
             self.metadata_row("camera1", "dst-fold.jpg", "2025-10-26T02:30:00"),
+            self.metadata_row("camera1", "summer.jpg", "2025-07-01T20:30:00"),
         ]
         label_data.write_records(
             self.metadata_path,
@@ -173,13 +174,17 @@ class EnrichTemperaturesTests(unittest.TestCase):
     def fake_fetch(self, latitude, longitude, start_date, end_date):
         self.assertEqual((latitude, longitude), (48.65, 8.98))
         self.assertEqual(
-            (start_date, end_date), (date(2025, 1, 1), date(2025, 1, 2))
+            (start_date, end_date), (date(2025, 1, 1), date(2025, 10, 26))
         )
         return {
             datetime(2025, 1, 1, tzinfo=UTC): 8.5,
             datetime(2025, 1, 1, 1, tzinfo=UTC): 10.5,
             datetime(2025, 1, 1, 23, tzinfo=UTC): 8.0,
             datetime(2025, 1, 2, tzinfo=UTC): 10.0,
+            datetime(2025, 7, 1, 19, tzinfo=UTC): 25.0,
+            datetime(2025, 7, 1, 20, tzinfo=UTC): 27.0,
+            datetime(2025, 10, 26, 1, tzinfo=UTC): 20.0,
+            datetime(2025, 10, 26, 2, tzinfo=UTC): 22.0,
         }
 
     @staticmethod
@@ -200,12 +205,12 @@ class EnrichTemperaturesTests(unittest.TestCase):
         ) as fetch:
             updated_count, unresolved_count = enrich_temperatures(self.repo_dir)
 
-        self.assertEqual((updated_count, unresolved_count), (3, 5))
+        self.assertEqual((updated_count, unresolved_count), (5, 4))
         fetch.assert_called_once()
         metadata = label_data.read_records(self.metadata_path)
         self.assertEqual(
             [row["temperature_celsius"] for row in metadata],
-            ["10.0", "9.0", "9.0", "", "", "", "", ""],
+            ["10.0", "9.0", "9.0", "", "", "", "", "21.0", "26.0"],
         )
         self.assertEqual(
             self.non_temperature_fields(metadata),
@@ -237,7 +242,7 @@ class EnrichTemperaturesTests(unittest.TestCase):
         ):
             counts = enrich_temperatures(self.repo_dir, dry_run=True)
 
-        self.assertEqual(counts, (3, 5))
+        self.assertEqual(counts, (5, 4))
         self.assertEqual(
             {path: path.read_bytes() for path in originals},
             originals,

@@ -16,6 +16,20 @@ wildl_id = import_module("wildl_id")
 
 
 class AutomaticLabelTests(unittest.TestCase):
+    def test_processing_order_uses_cet_for_naive_and_respects_explicit_offsets(self):
+        images = [
+            {"location_id": "a", "name": "naive.jpg", "path": Path("naive.jpg")},
+            {"location_id": "a", "name": "utc.jpg", "path": Path("utc.jpg")},
+        ]
+        metadata = [
+            {"location_id": "a", "image_file": "naive.jpg", "timestamp_exif": "2026-07-01T20:30:00"},
+            {"location_id": "a", "image_file": "utc.jpg", "timestamp_exif": "2026-07-01T19:00:00Z"},
+        ]
+
+        label_images.sort_images_newest_first(images, metadata)
+
+        self.assertEqual([image["name"] for image in images], ["naive.jpg", "utc.jpg"])
+
     def test_processing_order_uses_capture_time_and_keeps_undated_last(self):
         images = [
             {"location_id": "a", "name": "first.jpg", "path": Path("first.jpg")},

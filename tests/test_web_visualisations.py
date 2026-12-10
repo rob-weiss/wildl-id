@@ -3,7 +3,7 @@ import csv
 import tempfile
 import threading
 import unittest
-from datetime import date
+from datetime import date, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -114,11 +114,10 @@ class VisualisationRunStoreTests(unittest.IsolatedAsyncioTestCase):
 class FilteredPlotTests(unittest.TestCase):
     def test_summer_capture_at_sunset_has_zero_solar_offset(self):
         from astral.sun import sun
-        from src.visits import CAMERA_TIMEZONE
 
         sunset = (
             sun(visualisations.SUN_LOCATION.observer, date=date(2026, 7, 1))["sunset"]
-            .astimezone(CAMERA_TIMEZONE)
+            .astimezone(timezone(timedelta(hours=1)))
             .replace(tzinfo=None)
         )
         frame = visualisations.pd.DataFrame([{"timestamp": sunset, "species": "fox"}])
@@ -126,6 +125,18 @@ class FilteredPlotTests(unittest.TestCase):
         solar = visualisations._add_solar_activity(frame)
 
         self.assertAlmostEqual(solar["hours_from_sunset"].iloc[0], 0)
+
+    def test_solar_lines_are_continuous_across_both_clock_changes(self):
+        for before, after in (
+            (date(2026, 3, 28), date(2026, 3, 29)),
+            (date(2026, 10, 24), date(2026, 10, 25)),
+        ):
+            for first, second in zip(
+                visualisations._sunrise_sunset(before),
+                visualisations._sunrise_sunset(after),
+            ):
+                difference = (second - first).total_seconds() - 24 * 3600
+                self.assertLess(abs(difference), 10 * 60)
 
     def setUp(self):
         temporary_directory = tempfile.TemporaryDirectory()
@@ -166,6 +177,22 @@ class FilteredPlotTests(unittest.TestCase):
                         8,
                     ]
                 )
+
+    def test_filtered_plot_uses_fixed_cet_for_naive_and_offset_timestamps(self):
+        with self.csv_path.open("a", newline="", encoding="utf-8") as target:
+            writer = csv.writer(target)
+            for name, stamp in (
+                ("camera.jpg", "2026-07-01T20:24:16"),
+                ("offset.jpg", "2026-07-01T21:24:16+02:00"),
+            ):
+                writer.writerow(["camera1", name, stamp, stamp, "fox", "", "bright", 8])
+
+        frame = visualisations.filtered_activity_frame(self.csv_path, "foxes in 2026")
+
+        self.assertEqual(
+            frame["timestamp"].dt.strftime("%Y-%m-%d %H:%M:%S").tolist(),
+            ["2026-07-01 20:24:16", "2026-07-01 20:24:16"],
+        )
 
     def test_visit_timeline_groups_before_filters_and_exports_members(self):
         with self.csv_path.open("a", newline="", encoding="utf-8") as target:

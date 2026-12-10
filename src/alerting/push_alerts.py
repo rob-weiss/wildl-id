@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
@@ -19,7 +19,7 @@ from PIL import Image
 try:
     from ..labelling import label_data
     from ..labelling.label_data import format_datetime
-    from ..labelling.organize_images import IMAGES_DIR, image_paths
+    from ..labelling.organize_images import IMAGES_DIR, capture_time_from_exif, image_paths
     from ..labelling.species import (
         RECENT_SPECIES,
         pluralize_species,
@@ -30,7 +30,7 @@ except ImportError:
     from alerting import notification_log
     from labelling import label_data
     from labelling.label_data import format_datetime
-    from labelling.organize_images import IMAGES_DIR, image_paths
+    from labelling.organize_images import IMAGES_DIR, capture_time_from_exif, image_paths
     from labelling.species import (
         RECENT_SPECIES,
         pluralize_species,
@@ -54,7 +54,7 @@ DEFAULTS = {
 }
 DETECTION_THRESHOLD = 0.6
 # Organised EXIF times are timezone-free fixed CET.
-CAMERA_TIME = timezone(timedelta(hours=1))
+CAMERA_TIME = label_data.EXIF_TIMEZONE
 LOCAL_TIME = ZoneInfo("Europe/Berlin")
 PUBLISH_TIMEOUT_SECONDS = 30
 TAGS = {"wild boar": "boar", "raccoon": "raccoon"}
@@ -164,15 +164,11 @@ def _capture_time(path):
     try:
         with Image.open(path) as image:
             exif = image.getexif()
-        exif_ifd = exif.get_ifd(0x8769)
-        raw = exif_ifd.get(0x9003) or exif_ifd.get(0x9004) or exif.get(0x0132)
-        if not raw:
-            return None
-        captured = datetime.strptime(
-            str(raw).strip().rstrip("\x00"), "%Y:%m:%d %H:%M:%S"
-        )
+        captured = capture_time_from_exif(exif)
     except OSError, ValueError:
         return None
+    if captured is None or captured.tzinfo is not None:
+        return captured
     return captured.replace(tzinfo=CAMERA_TIME)
 
 

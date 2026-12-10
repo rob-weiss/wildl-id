@@ -8,29 +8,10 @@ from pathlib import Path
 from unicodedata import normalize
 from zoneinfo import ZoneInfo
 
-from src.labelling.label_data import image_key, write_records
+from src.labelling.label_data import exif_datetime, image_key, write_records
 
 CAMERA_TIMEZONE = ZoneInfo("Europe/Berlin")
 INDEPENDENCE_GAP = timedelta(minutes=30)
-
-
-def exif_datetime(row):
-    value = str(row.get("timestamp_exif") or "").strip()
-    if not value:
-        return None
-    try:
-        taken = datetime.fromisoformat(
-            value.removesuffix("Z") + ("+00:00" if value.endswith("Z") else "")
-        )
-    except ValueError:
-        return None
-    if taken.tzinfo is not None:
-        return taken
-    first = taken.replace(tzinfo=CAMERA_TIMEZONE, fold=0)
-    second = taken.replace(tzinfo=CAMERA_TIMEZONE, fold=1)
-    if first.utcoffset() != second.utcoffset():
-        return None
-    return first
 
 
 @dataclass(frozen=True)

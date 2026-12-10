@@ -69,6 +69,13 @@ class RemoveEmptyImagesTests(unittest.TestCase):
         patches.start()
         self.addCleanup(patches.stop)
 
+    def test_capture_order_compares_explicit_offsets_as_instants(self):
+        rows = [
+            {"image_file": "naive.jpg", "timestamp_exif": "2026-07-01T20:30:00"},
+            {"image_file": "utc.jpg", "timestamp_exif": "2026-07-01T19:45:00Z"},
+        ]
+        self.assertEqual(review_module.capture_order(rows), {0: 0, 1: 1})
+
     def build_app(self):
         app = review_app_module.ReviewApp(self.csv_path, self.annotated_dir)
         image_patch = patch.object(app, "image_path_for", return_value=None)

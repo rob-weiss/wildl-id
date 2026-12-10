@@ -355,6 +355,60 @@ class OrganizerFilenameTimestampTests(unittest.TestCase):
         with Image.open(summer_target) as image:
             self.assertEqual(image.convert("RGB").tobytes(), summer_pixels)
 
+    def test_explicit_exif_offset_is_preserved_and_organised_in_cet(self):
+        import piexif
+
+        path = self.location_dir / "offset.jpg"
+        exif = piexif.dump(
+            {
+                "Exif": {
+                    piexif.ExifIFD.DateTimeOriginal: b"2026:07:01 21:00:00",
+                    piexif.ExifIFD.OffsetTimeOriginal: b"+02:00",
+                }
+            }
+        )
+        Image.new("RGB", (16, 12)).save(path, exif=exif)
+
+        _, timestamp, error, _ = organizer.inspect_image(path)
+
+        self.assertIsNone(error)
+        self.assertEqual(timestamp, datetime(2026, 7, 1, 20))
+        self.assertEqual(
+            labeler.extract_exif_timestamp(path), "2026-07-01T21:00:00+02:00"
+        )
+
+    def test_filename_fallback_clears_orphaned_exif_offsets(self):
+        import piexif
+
+        path = self.location_dir / "Aufnahme_260715_1200_CAM1.jpg"
+        exif = piexif.dump(
+            {"Exif": {piexif.ExifIFD.OffsetTimeOriginal: b"+02:00"}}
+        )
+        Image.new("RGB", (16, 12)).save(path, exif=exif)
+
+        organizer.organize_images(workers=1)
+
+        target = self.images_dir / "2026/Grenzweg/image_0000001.jpg"
+        self.assertEqual(labeler.extract_exif_timestamp(target), "2026-07-15T11:00:00")
+        self.assertEqual(organizer.inspect_image(target)[1], datetime(2026, 7, 15, 11))
+
+    def test_invalid_exif_offset_leaves_image_staged(self):
+        import piexif
+
+        path = self.location_dir / "invalid-offset.jpg"
+        exif = piexif.dump(
+            {"Exif": {
+                piexif.ExifIFD.DateTimeOriginal: b"2026:07:01 21:00:00",
+                piexif.ExifIFD.OffsetTimeOriginal: b"invalid",
+            }}
+        )
+        Image.new("RGB", (16, 12)).save(path, exif=exif)
+
+        organizer.organize_images(workers=1)
+
+        self.assertTrue(path.exists())
+        self.assertFalse(any(self.images_dir.rglob("*.jpg")))
+
     def test_dry_run_uses_filename_timestamp_without_modifying_metadata(self):
         source, _ = self.create_image("Aufnahme_260715_1200_CAM1.jpg")
 
@@ -363,6 +417,13 @@ class OrganizerFilenameTimestampTests(unittest.TestCase):
         self.assertTrue(source.exists())
         self.assertEqual(self.exif_capture_time(source), (None, None, None))
         self.assertFalse((self.images_dir / "2026" / "Grenzweg").exists())
+
+    def test_ambiguous_and_nonexistent_email_times_are_not_guessed(self):
+        for filename in (
+            "Aufnahme_260329_0230_CAM1.jpg",
+            "Aufnahme_261025_0230_CAM1.jpg",
+        ):
+            self.assertIsNone(organizer.parse_camera_filename_time(Path(filename)))
 
     def test_unrecognized_filename_without_exif_stays_in_data(self):
         source, _ = self.create_image("camera-export.jpg")

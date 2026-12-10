@@ -34,14 +34,29 @@ from astral.sun import sun
 try:
     from ..labelling import label_data
     from ..labelling.species import RECENT_SPECIES
-    from ..visits import CAMERA_TIMEZONE, exif_datetime
+    from ..visits import exif_datetime
 except ImportError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from src.labelling import label_data
     from src.labelling.species import RECENT_SPECIES
-    from src.visits import CAMERA_TIMEZONE, exif_datetime
+    from src.visits import exif_datetime
+
+SUN_LOCATION = LocationInfo(
+    "Camera Location", "Germany", "Europe/Berlin", 48.7667, 8.9333
+)
+
+
+def sunrise_sunset(day):
+    try:
+        solar_times = sun(SUN_LOCATION.observer, date=day)
+        return tuple(
+            solar_times[key].astimezone(label_data.EXIF_TIMEZONE).replace(tzinfo=None)
+            for key in ("sunrise", "sunset")
+        )
+    except ValueError:
+        return None, None
 
 
 def _apply_manual_labels(dataframe: pd.DataFrame) -> pd.DataFrame:
@@ -111,9 +126,8 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
 
     # Location for sunrise/sunset calculations
     # Renningen, Baden-Württemberg, Germany
-    LATITUDE = 48.7667
-    LONGITUDE = 8.9333
-    TIMEZONE = "Europe/Berlin"
+    LATITUDE = SUN_LOCATION.latitude
+    LONGITUDE = SUN_LOCATION.longitude
 
     # Load the data
     if not csv_path.exists():
@@ -175,7 +189,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
 
     df["timestamp"] = pd.to_datetime(
         [
-            taken.astimezone(CAMERA_TIMEZONE).replace(tzinfo=None)
+            taken.astimezone(label_data.EXIF_TIMEZONE).replace(tzinfo=None)
             if (taken := exif_datetime(row)) is not None
             else None
             for row in df.fillna("").to_dict("records")
@@ -343,7 +357,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
         ax.set_title(
             f"{species.capitalize()} (n={len(species_data)})", fontweight="bold"
         )
-        ax.set_xlabel("Hour")
+        ax.set_xlabel("Hour (CET, UTC+01:00)")
         ax.set_ylabel("Count")
         ax.set_xticks([0, 6, 12, 18, 23])
         ax.set_xticklabels(["00", "06", "12", "18", "23"])
@@ -611,30 +625,14 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
 
     if len(df_valid) > 0:
         # Set up location for sunrise/sunset calculations
-        location = LocationInfo(
-            "Camera Location", "Germany", TIMEZONE, LATITUDE, LONGITUDE
-        )
-
         # Calculate sunrise and sunset for each date
         print(
             f"\nCalculating sunrise/sunset times for location: {LATITUDE}°N, {LONGITUDE}°E"
         )
 
-        def get_sun_times(date):
-            """Get sunrise and sunset in the camera's local time."""
-            try:
-                s = sun(location.observer, date=date)
-                sunrise_standard = s["sunrise"].astimezone(CAMERA_TIMEZONE)
-                sunset_standard = s["sunset"].astimezone(CAMERA_TIMEZONE)
-                return sunrise_standard.replace(tzinfo=None), sunset_standard.replace(
-                    tzinfo=None
-                )
-            except Exception:
-                return None, None
-
         # Add sunrise/sunset times to dataframe
-        df_valid["sunrise"] = df_valid["date"].apply(lambda d: get_sun_times(d)[0])
-        df_valid["sunset"] = df_valid["date"].apply(lambda d: get_sun_times(d)[1])
+        df_valid["sunrise"] = df_valid["date"].apply(lambda d: sunrise_sunset(d)[0])
+        df_valid["sunset"] = df_valid["date"].apply(lambda d: sunrise_sunset(d)[1])
 
         # Filter out rows where sunrise/sunset calculation failed
         df_valid = df_valid[
@@ -727,7 +725,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                     )
 
                     ax_main.set_title(
-                        f"{species.capitalize()} Activity Relative to Sunset (n={len(species_data)})\nNote: Times in standard time (may be ~1h off during DST)",
+                        f"{species.capitalize()} Activity Relative to Sunset (n={len(species_data)})",
                         fontsize=13,
                         fontweight="bold",
                     )
@@ -862,7 +860,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                 )
 
                 ax_main.set_title(
-                    f"{species.capitalize()} Activity Relative to Sunrise (n={len(species_data)})\nNote: Times in standard time (may be ~1h off during DST)",
+                    f"{species.capitalize()} Activity Relative to Sunrise (n={len(species_data)})",
                     fontsize=13,
                     fontweight="bold",
                 )
@@ -1114,7 +1112,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
 
                 for date in all_dates:
                     date_obj = pd.Timestamp(date).date()
-                    sunset_sunrise = get_sun_times(date_obj)
+                    sunset_sunrise = sunrise_sunset(date_obj)
                     if sunset_sunrise[0] is not None and sunset_sunrise[1] is not None:
                         sunrise_time, sunset_time = sunset_sunrise
                         sunset_hour = sunset_time.hour + sunset_time.minute / 60
@@ -1252,7 +1250,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                 ax_right.grid(True, alpha=0.3, axis="x")
 
                 # Main plot settings
-                ax_main.set_xlabel("Hour of Day", fontsize=12)
+                ax_main.set_xlabel("Hour of Day (CET, UTC+01:00)", fontsize=12)
                 ax_main.set_ylabel("Date", fontsize=12)
                 ax_main.set_xlim(0, 24)
                 ax_main.set_xticks(range(0, 25, 2))

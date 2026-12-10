@@ -4,7 +4,6 @@ import re
 import shutil
 import tempfile
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 
 import matplotlib
@@ -15,11 +14,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.ticker import FuncFormatter
-from astral import LocationInfo
-from astral.sun import sun
 from nicegui import run
-from src.labelling.label_data import format_date, image_key
-from src.visits import CAMERA_TIMEZONE, VisitGrouping, export_visits, group_visits
+from src.labelling.label_data import EXIF_TIMEZONE, format_date, image_key
+from src.visits import VisitGrouping, export_visits, group_visits
 from src.visualisation import evaluate_labels
 from web.gallery import (
     filter_rows,
@@ -36,9 +33,8 @@ FILTERED_PLOT_TYPES = {
     "individual-timelines": "Individual species timelines",
     "visit-timelines": "Individual species timelines (visits)",
 }
-SUN_LOCATION = LocationInfo(
-    "Camera Location", "Germany", "Europe/Berlin", 48.7667, 8.9333
-)
+SUN_LOCATION = evaluate_labels.SUN_LOCATION
+_sunrise_sunset = evaluate_labels.sunrise_sunset
 
 
 def filtered_activity_frame(
@@ -69,7 +65,7 @@ def filtered_activity_frame(
         timestamp = row_datetime(row)
         if timestamp is not None:
             record = {
-                "timestamp": timestamp.astimezone(CAMERA_TIMEZONE).replace(tzinfo=None),
+                "timestamp": timestamp.astimezone(EXIF_TIMEZONE).replace(tzinfo=None),
                 "species": row_label(row),
             }
             if grouping is not None:
@@ -95,17 +91,6 @@ def filtered_activity_frame(
             grouping.excluded_count,
         )
     return frame
-
-
-def _sunrise_sunset(day: date):
-    try:
-        solar_times = sun(SUN_LOCATION.observer, date=day)
-        return tuple(
-            solar_times[key].astimezone(CAMERA_TIMEZONE).replace(tzinfo=None)
-            for key in ("sunrise", "sunset")
-        )
-    except Exception:
-        return None, None
 
 
 def _add_solar_activity(frame: pd.DataFrame) -> pd.DataFrame:
@@ -266,7 +251,7 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
     ax_right.tick_params(labelleft=False)
     ax_right.grid(True, alpha=0.3, axis="x")
 
-    ax_main.set_xlabel("Hour of Day")
+    ax_main.set_xlabel("Hour of Day (CET, UTC+01:00)")
     ax_main.set_ylabel("Date")
     ax_main.set_xlim(0, 24)
     ax_main.set_xticks(range(0, 25, 2), [f"{hour:02d}:00" for hour in range(0, 25, 2)])

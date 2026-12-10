@@ -180,9 +180,15 @@ def load_labelled_rows():
 
 def assign_sequence_groups(df):
     """Group bursts of images so near-duplicates never straddle train and val."""
-    time = pd.to_datetime(
-        df["timestamp_exif"],
-        errors="coerce",
+    time = pd.Series(
+        pd.to_datetime(
+            [
+                label_data.exif_datetime({"timestamp_exif": value})
+                for value in df["timestamp_exif"]
+            ],
+            utc=True,
+        ),
+        index=df.index,
     )
     order = np.lexsort(
         (
