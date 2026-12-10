@@ -128,6 +128,11 @@ The app uses the default dataset:
 The container can write human annotations and their `.before-review.bak` backup.
 Readers join human annotations with metadata and the latest completed model's
 predictions; missing automatic predictions never fall back to an older model.
+On the Status page, **Label all pending with latest model** starts a manual
+host-side run for missing predictions, including previously labelled images.
+Automatic mail jobs only label images without any prior human label or model
+prediction. The manual run shares the mail job lock and delays scheduled
+downloads until it finishes.
 Original and annotated images are writable so the Review page's **Remove empty**
 action can run after explicit confirmation. It asks whether to remove only
 images with no detection (human and model both `none`) or also false detections

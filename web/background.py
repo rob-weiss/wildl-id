@@ -20,6 +20,10 @@ EVENT_PREFIXES = (
     "Downloaded ",
     "Moving ",
     "Automatically labelling ",
+    "Current model backfill completed",
+    "Automatic labelling failed",
+    "✗ Labelling failed",
+    "✓ Labelling completed",
     "No new images require",
     "Sent ",
     "✗",
@@ -134,3 +138,27 @@ def run_now(
             start_new_session=True,
         )
     return "Mail job started"
+
+
+def run_labelling_now(
+    plist_path=LAUNCH_AGENTS_DIR / f"{MAIL_AGENT}.plist",
+    lock_path=job_control.LOCK_PATH,
+    popen=subprocess.Popen,
+):
+    """Start an all-pending manual labelling run using the mail job environment."""
+    if job_control.running_pid(lock_path) is not None:
+        return "Mail job is already running"
+    plist = _plist(plist_path)
+    if plist is None:
+        return "Mail job is not installed on this machine"
+    stdout_path, stderr_path = _log_paths(plist)
+    with stdout_path.open("a") as stdout, stderr_path.open("a") as stderr:
+        popen(
+            [*plist["ProgramArguments"][:2], "--label"],
+            cwd=plist.get("WorkingDirectory"),
+            stdin=subprocess.DEVNULL,
+            stdout=stdout,
+            stderr=stderr,
+            start_new_session=True,
+        )
+    return "Labelling started"

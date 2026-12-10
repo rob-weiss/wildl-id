@@ -46,6 +46,7 @@ from background.job_control import exclusive_run, is_paused
 
 # Keeps each scheduled mail run short; older backlog continues on later runs.
 MAX_LABELS_PER_RUN = 100
+BACKFILL_MODEL_PATH = Path(__file__).parent / "logs" / "automatic-label-backfill-model"
 
 
 def print_header():
@@ -138,11 +139,22 @@ def send_alerts():
 def label_new_images(camera=None):
     try:
         completed = set()
+        separated = DEFAULT_CSV.name == "human_labels.csv"
         active_csv = (
             label_data.predictions_path(DEFAULT_CSV.parent.parent)
-            if DEFAULT_CSV.name == "human_labels.csv"
+            if separated
             else DEFAULT_CSV
         )
+        backfill = False
+        if separated and BACKFILL_MODEL_PATH.exists():
+            backfill_model = BACKFILL_MODEL_PATH.read_text(encoding="utf-8").strip()
+            active_model = active_csv.parent.name.removeprefix("labels_")
+            if backfill_model != active_model:
+                raise ValueError(
+                    f"Backfill for {backfill_model} is incomplete, but the latest "
+                    f"model is {active_model}; resolve the model change before continuing"
+                )
+            backfill = True
         if active_csv.exists():
             with active_csv.open(newline="", encoding="utf-8") as source:
                 for row in csv.DictReader(source):
@@ -151,9 +163,26 @@ def label_new_images(camera=None):
                     inferred = (row.get("classifier_model") or "").strip()
                     if manual or (
                         automatic
-                        and (inferred or automatic not in {"unknown", "animal"})
+                        and (
+                            separated
+                            or inferred
+                            or automatic not in {"unknown", "animal"}
+                        )
                     ):
                         completed.add((nfc(row["location_id"]), row["image_file"]))
+        if separated and not backfill:
+            if DEFAULT_CSV.exists():
+                with DEFAULT_CSV.open(newline="", encoding="utf-8") as source:
+                    for row in csv.DictReader(source):
+                        if (row.get("manual_label") or "").strip():
+                            completed.add((nfc(row["location_id"]), row["image_file"]))
+            for prediction_csv in DEFAULT_CSV.parent.glob("labels_*/predictions.csv"):
+                if prediction_csv == active_csv:
+                    continue
+                with prediction_csv.open(newline="", encoding="utf-8") as source:
+                    for row in csv.DictReader(source):
+                        if (row.get("class") or "").strip():
+                            completed.add((nfc(row["location_id"]), row["image_file"]))
         pending = {
             key: path
             for key, path in image_paths().items()
@@ -161,6 +190,9 @@ def label_new_images(camera=None):
             and key not in completed
         }
         if not pending:
+            if backfill:
+                BACKFILL_MODEL_PATH.unlink()
+                print("Current model backfill completed.")
             print("No new images require automatic labelling.")
             return True
         # images/<year>/<location>/image_<capture-order>.jpg: newest first.
@@ -429,15 +461,15 @@ def main():
         # Command-line mode: run specified actions
         print_header()
 
-        if not args.download:
+        if not (args.download or args.label or args.all):
             return run_actions(args)
-        if is_paused(MAIL_PAUSE_PATH) and not args.manual:
+        if args.download and is_paused(MAIL_PAUSE_PATH) and not args.manual:
             print("Automatic mail job is paused; skipping this run.")
             return 0
         with exclusive_run(MAIL_LOCK_PATH) as acquired:
             if not acquired:
                 print("Mail job already running; skipping this run.")
-                return 0
+                return 0 if args.download and not args.label and not args.all else 1
             return run_actions(args)
     else:
         # Interactive menu mode

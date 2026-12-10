@@ -124,6 +124,23 @@ class BackgroundStatusTests(unittest.TestCase):
 
         self.assertEqual(message, "Mail job is already running")
 
+    def test_manual_relabelling_starts_label_command_without_download(self):
+        calls = []
+
+        def popen(arguments, **kwargs):
+            calls.append((arguments, kwargs))
+
+        message = background.run_labelling_now(self.plist, self.lock, popen=popen)
+
+        self.assertEqual(message, "Labelling started")
+        self.assertEqual(calls[0][0], ["/env/python", "/repo/wildl_id.py", "--label"])
+        self.assertTrue(calls[0][1]["start_new_session"])
+
+    def test_manual_relabelling_refuses_while_mail_job_runs(self):
+        with job_control.exclusive_run(self.lock):
+            message = background.run_labelling_now(self.plist, self.lock)
+        self.assertIn("already running", message)
+
     def test_agent_status_reads_launchd_state(self):
         output = "gui/501/x = {\n\tstate = running\n\truns = 3\n\tpid = 4242\n}\n"
 

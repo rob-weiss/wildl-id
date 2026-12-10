@@ -125,9 +125,10 @@ Run a one-time download with:
 uv run --locked python wildl_id.py --download
 ```
 
-After downloading and organising, this command automatically labels new or
-unclassified originals and saves the predictions and bounding boxes to the
-active web/review CSV. Completed and manually labelled photos are skipped.
+After downloading and organising, this command automatically labels images
+without a human label or a prediction from any model, saving predictions and
+bounding boxes for the latest model. Previously labelled images are not
+automatically re-labelled when a new model is trained.
 An empty scan does not load the models. The same step runs in the scheduled
 mail job before push alerts; labelling failures return a non-zero exit status
 and pending images are retried on the next run. Existing manual labels are
@@ -147,10 +148,17 @@ It reloads automatically when files under `web/` or `src/` change. Logs are in
 
 The web app's **Status** page shows whether the mail job is running, its
 labelling progress, the latest run's events, and the state of both agents.
-Its switch pauses or resumes the automatic runs (the setting persists across
+its switch pauses or resumes the automatic runs (the setting persists across
 reboots; a run in progress finishes normally), and **Run now** starts one run
-even while paused. Runs never overlap: a run that finds another one active
-exits immediately.
+even while paused. **Label all pending with latest model** manually generates
+the latest model's missing predictions, including for previously labelled
+images. This can take a long time and holds the mail job lock, so scheduled
+downloads wait until it finishes. Runs never overlap.
+
+An explicitly retained in-progress backfill is recorded in
+`logs/automatic-label-backfill-model` until its model has no pending images.
+Do not introduce a newer model before that backfill completes: automatic
+labelling stops with an error rather than silently switching models.
 
 Remove both agents with:
 
@@ -384,10 +392,9 @@ Readers join by location and filename, with human labels and reviewed boxes
 taking precedence. The app, training, reports, and email workflow automatically
 select the newest completed model with weights. If its predictions are missing,
 readers leave the automatic fields empty rather than borrowing an older model's
-output. Running labelling generates and saves the missing predictions, including
-for images already reviewed by a person. Downloaded images are automatically
-labelled by `uv run wildl_id.py --download`; the app's **Auto-label unseen**
-action reuses the same model-specific predictions.
+output. Manual labelling generates and saves the missing predictions, including
+for images already reviewed by a person. Downloaded images without prior labels
+or predictions are automatically labelled by `uv run wildl_id.py --download`.
 
 To migrate an older checkout, stop active labelling and review processes, then run:
 

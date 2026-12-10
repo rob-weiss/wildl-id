@@ -402,6 +402,16 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
 
         run_now.assert_called_once_with()
 
+    async def test_status_relabelling_button_starts_manual_job(self):
+        with patch.object(
+            background, "run_labelling_now", return_value="Labelling started"
+        ) as start:
+            async with self.app_user("/status") as user:
+                user.find(marker="relabel-now").click()
+                await user.should_see("Labelling started")
+
+        start.assert_called_once_with()
+
     async def test_navigation_header_keeps_height_and_shows_one_logo_per_state(self):
         async with self.app_user("/") as user:
             header = next(iter(user.find(marker="navigation-header").elements))

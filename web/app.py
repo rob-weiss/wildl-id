@@ -434,6 +434,11 @@ def status_page() -> None:
                 ui.button("Run now", icon="play_arrow", on_click=start_mail_job).props(
                     "no-caps"
                 ).mark("run-now")
+            ui.button(
+                "Label all pending with latest model",
+                icon="model_training",
+                on_click=start_labelling_job,
+            ).props("no-caps").mark("relabel-now")
             mail_job_details()
         with ui.card().classes("w-full gap-1"):
             ui.label("Services").classes("font-medium")
@@ -445,6 +450,11 @@ def status_page() -> None:
 
 def start_mail_job() -> None:
     ui.notify(background.run_now())
+    mail_job_details.refresh()
+
+
+def start_labelling_job() -> None:
+    ui.notify(background.run_labelling_now())
     mail_job_details.refresh()
 
 

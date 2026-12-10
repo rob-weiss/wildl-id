@@ -375,6 +375,120 @@ class WildlifeCommandLineTests(unittest.TestCase):
 
 
 class IncrementalMailLabellingTests(unittest.TestCase):
+    def test_existing_human_and_other_model_labels_are_not_relabelled(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            human = root / "labels" / "human_labels.csv"
+            human.parent.mkdir()
+            human.write_text(
+                "location_id,image_file,manual_label\ncamera1,human.jpg,fox\n",
+                encoding="utf-8",
+            )
+            previous = root / "labels" / "labels_previous" / "predictions.csv"
+            previous.parent.mkdir()
+            previous.write_text(
+                "location_id,image_file,class\ncamera1,previous.jpg,unknown\n",
+                encoding="utf-8",
+            )
+            active = root / "labels" / "labels_latest" / "predictions.csv"
+            paths = {
+                ("camera1", name): root / "2026" / "camera1" / name
+                for name in ("human.jpg", "previous.jpg", "new.jpg")
+            }
+            with (
+                patch.object(wildl_id, "DEFAULT_CSV", human),
+                patch.object(
+                    wildl_id, "BACKFILL_MODEL_PATH", root / "backfill", create=True
+                ),
+                patch.object(
+                    wildl_id.label_data, "predictions_path", return_value=active
+                ),
+                patch.object(wildl_id, "image_paths", return_value=paths),
+                patch.object(
+                    wildl_id, "process_images_with_pytorch_wildlife"
+                ) as process,
+            ):
+                self.assertTrue(wildl_id.label_new_images())
+            self.assertEqual(
+                process.call_args.kwargs["image_keys"], {("camera1", "new.jpg")}
+            )
+
+    def test_approved_backfill_continues_then_retires_when_complete(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            human = root / "labels" / "human_labels.csv"
+            human.parent.mkdir()
+            human.write_text(
+                "location_id,image_file,manual_label\ncamera1,old.jpg,fox\n",
+                encoding="utf-8",
+            )
+            active = root / "labels" / "labels_latest" / "predictions.csv"
+            marker = root / "backfill"
+            marker.write_text("latest\n", encoding="utf-8")
+            paths = {("camera1", "old.jpg"): root / "2025" / "camera1" / "old.jpg"}
+            with (
+                patch.object(wildl_id, "DEFAULT_CSV", human),
+                patch.object(wildl_id, "BACKFILL_MODEL_PATH", marker, create=True),
+                patch.object(
+                    wildl_id.label_data, "predictions_path", return_value=active
+                ),
+                patch.object(wildl_id, "image_paths", return_value=paths),
+                patch.object(
+                    wildl_id, "process_images_with_pytorch_wildlife"
+                ) as process,
+            ):
+                self.assertTrue(wildl_id.label_new_images())
+                self.assertEqual(
+                    process.call_args.kwargs["image_keys"], {("camera1", "old.jpg")}
+                )
+                self.assertTrue(marker.exists())
+                active.parent.mkdir()
+                active.write_text(
+                    "location_id,image_file,class,classifier_model\n"
+                    "camera1,old.jpg,fox,latest\n",
+                    encoding="utf-8",
+                )
+                self.assertTrue(wildl_id.label_new_images())
+                self.assertFalse(marker.exists())
+                self.assertEqual(process.call_count, 1)
+
+    def test_manual_labelling_does_not_run_while_mail_job_holds_lock(self):
+        job_control = import_module("src.background.job_control")
+        with tempfile.TemporaryDirectory() as temporary:
+            lock = Path(temporary) / "job.lock"
+            with (
+                patch.object(wildl_id, "MAIL_LOCK_PATH", lock),
+                job_control.exclusive_run(lock),
+                patch.object(sys, "argv", ["wildl_id.py", "--label"]),
+                patch.object(wildl_id, "label_images") as label,
+                redirect_stdout(StringIO()),
+            ):
+                self.assertNotEqual(wildl_id.main(), 0)
+                label.assert_not_called()
+
+    def test_backfill_does_not_switch_silently_to_a_new_model(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            human = root / "labels" / "human_labels.csv"
+            marker = root / "backfill"
+            marker.write_text("previous\n", encoding="utf-8")
+            active = root / "labels" / "labels_latest" / "predictions.csv"
+            with (
+                patch.object(wildl_id, "DEFAULT_CSV", human),
+                patch.object(wildl_id, "BACKFILL_MODEL_PATH", marker, create=True),
+                patch.object(
+                    wildl_id.label_data, "predictions_path", return_value=active
+                ),
+                patch.object(
+                    wildl_id, "process_images_with_pytorch_wildlife"
+                ) as process,
+                redirect_stdout(StringIO()) as output,
+            ):
+                self.assertFalse(wildl_id.label_new_images())
+                self.assertTrue(marker.exists())
+                process.assert_not_called()
+                self.assertIn("previous", output.getvalue())
+
     def test_saved_unknown_prediction_is_not_labelled_again(self):
         with tempfile.TemporaryDirectory() as temporary:
             csv_path = Path(temporary) / "labels.csv"
