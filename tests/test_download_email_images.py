@@ -299,6 +299,32 @@ class EmailImageDownloadTests(unittest.TestCase):
             self.assertEqual(result.failures, (), result.failures)
         return result, server
 
+    def test_hash_index_is_persisted_before_opening_imap_connection(self):
+        events = []
+        server = FakeIMAP4({"INBOX": {}, "Trash": {}})
+
+        def index_images(state):
+            events.append("indexed")
+            state["files"]["cached-image"] = {"sha256": "digest"}
+            return {}, {}
+
+        def connect(host, port):
+            events.append("connected")
+            saved = json.loads(self.state_path.read_text(encoding="utf-8"))
+            self.assertIn("cached-image", saved["files"])
+            return server
+
+        with patch.object(downloader, "_image_index", side_effect=index_images):
+            result = downloader.download_email_images(
+                config_path=self.config_path,
+                state_path=self.state_path,
+                imap_factory=connect,
+                keychain_reader=lambda service, account: "test-password",
+            )
+
+        self.assertEqual(result.failures, ())
+        self.assertEqual(events, ["indexed", "connected"])
+
     def test_default_state_migrates_mailbox_checkpoint_from_legacy_path(self):
         legacy = self.root / "legacy" / "state.json"
         legacy.parent.mkdir()

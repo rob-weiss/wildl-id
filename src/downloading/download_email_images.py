@@ -567,6 +567,9 @@ def download_email_images(
         password = password_reader(KEYCHAIN_SERVICE, config["username"])
         if not password:
             raise RuntimeError("mail password is missing from macOS Keychain")
+        by_location, by_hash = _image_index(state)
+        _write_state(state_path, state)
+
         connection: IMAP4
         if imap_factory is None:
             connection = imaplib.IMAP4_SSL(
@@ -582,7 +585,6 @@ def download_email_images(
             raise RuntimeError("IMAP authentication failed")
         inbox, trash = _mailboxes(connection, config)
         capabilities = _capabilities(connection)
-        by_location, by_hash = _image_index(state)
 
         snapshots = {}
         for mailbox in dict.fromkeys((inbox, trash)):
