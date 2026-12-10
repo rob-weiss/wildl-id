@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the wildl-id mail job every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+
+[Install]
+WantedBy=timers.target

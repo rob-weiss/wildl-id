@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
@@ -81,22 +82,27 @@ class AlertResult:
 
 
 def _read_keychain_secret(service, account):
+    if sys.platform.startswith("linux"):
+        command = ["secret-tool", "lookup", "service", service, "account", account]
+    else:
+        command = [
+            "/usr/bin/security",
+            "find-generic-password",
+            "-w",
+            "-s",
+            service,
+            "-a",
+            account,
+        ]
     try:
         result = subprocess.run(
-            [
-                "/usr/bin/security",
-                "find-generic-password",
-                "-w",
-                "-s",
-                service,
-                "-a",
-                account,
-            ],
+            command,
             check=True,
             capture_output=True,
             text=True,
+            timeout=15,
         )
-    except OSError, subprocess.CalledProcessError:
+    except OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired:
         return ""
     return result.stdout.rstrip("\r\n")
 

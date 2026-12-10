@@ -155,6 +155,25 @@ calendar months; mailbox checkpoints and undated entries are retained.
 The LaunchAgent scheduler and web status controls below are macOS-specific;
 they do not start or control a Linux mail job.
 
+On Linux, store the ntfy topic in the same keyring (enter it at the prompt):
+
+```bash
+secret-tool store --label="wildl-id ntfy topic" service wildl-id-ntfy account topic
+```
+
+Run download and push alerts every minute with a systemd user timer. After a
+reboot, unlock the keyring first (see above); until then runs fail quickly.
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp linux/systemd/wildl-id-mail-downloader.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now wildl-id-mail-downloader.timer
+```
+
+Pause with `systemctl --user stop wildl-id-mail-downloader.timer`; follow logs
+with `journalctl --user -u wildl-id-mail-downloader`.
+
 Run a one-time download with:
 
 ```bash

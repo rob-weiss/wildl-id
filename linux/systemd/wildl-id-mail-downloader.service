@@ -1,0 +1,7 @@
+[Unit]
+Description=wildl-id mail download and push alerts
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/repos/wildl-id
+ExecStart=%h/repos/wildl-id/.venv/bin/python wildl_id.py --download --notify

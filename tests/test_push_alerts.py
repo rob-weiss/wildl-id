@@ -1,5 +1,6 @@
 import csv
 import json
+import subprocess
 import tempfile
 import unittest
 from datetime import UTC, datetime, timedelta, timezone
@@ -710,3 +711,29 @@ class DailySummaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinuxSecretTests(unittest.TestCase):
+    def test_linux_reads_topic_from_secret_service(self):
+        done = subprocess.CompletedProcess([], 0, stdout="topic-x\n")
+        with (
+            patch("sys.platform", "linux"),
+            patch.object(alerts.subprocess, "run", return_value=done) as run,
+        ):
+            topic = alerts._read_keychain_secret("wildl-id-ntfy", "topic")
+        self.assertEqual(topic, "topic-x")
+        self.assertEqual(
+            run.call_args.args[0],
+            ["secret-tool", "lookup", "service", "wildl-id-ntfy", "account", "topic"],
+        )
+
+    def test_linux_locked_keyring_returns_empty_instead_of_hanging(self):
+        with (
+            patch("sys.platform", "linux"),
+            patch.object(
+                alerts.subprocess,
+                "run",
+                side_effect=subprocess.TimeoutExpired("secret-tool", 15),
+            ),
+        ):
+            self.assertEqual(alerts._read_keychain_secret("s", "a"), "")
