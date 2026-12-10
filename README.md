@@ -166,13 +166,41 @@ reboot, unlock the keyring first (see above); until then runs fail quickly.
 
 ```bash
 mkdir -p ~/.config/systemd/user
+mkdir -p logs/mail-job
 cp linux/systemd/wildl-id-mail-downloader.* ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now wildl-id-mail-downloader.timer
 ```
 
 Pause with `systemctl --user stop wildl-id-mail-downloader.timer`; follow logs
-with `journalctl --user -u wildl-id-mail-downloader`.
+with `tail -f logs/mail-job/stdout.log logs/mail-job/stderr.log`.
+Systemd start/finish and failure messages are available with
+`journalctl --user-unit wildl-id-mail-downloader.service`.
+The timer waits one minute after each completed run, so long jobs do not overlap.
+
+For the container's Status page on the Pi, install the read-only host status
+publisher as well:
+
+```bash
+cp linux/systemd/wildl-id-service-status.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now wildl-id-service-status.timer
+```
+
+Add these non-secret settings to the repository-root `.env` file, then rebuild
+with the usual Docker Compose command:
+
+```dotenv
+WILDL_ID_HOST_STATUS=/app/logs/state/service-status.json
+WILDL_ID_MAIL_LOG_DIR=/app/logs/mail-job
+```
+
+The publisher refreshes systemd scheduler and job status every 15 seconds.
+Snapshots older than 45 seconds show an explicit unavailable state. The web
+entry reports the running process serving the page, not Docker's healthcheck.
+No credentials, Docker socket, or systemd control socket are mounted.
+The automatic-run pause switch uses the existing shared pause file; manual
+download and labelling commands must be run in the Pi terminal.
 
 Run a one-time download with:
 

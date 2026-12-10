@@ -468,6 +468,8 @@ def mail_job_details() -> None:
     if status.paused:
         state += " · automatic runs paused"
     ui.label(state).classes("text-sm")
+    if status.service_state:
+        ui.label(status.service_state).classes("text-sm")
     if status.progress:
         done, total, remaining = status.progress
         ui.linear_progress(value=done / total, show_value=False)

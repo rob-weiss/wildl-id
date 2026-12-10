@@ -1,9 +1,13 @@
 import plistlib
+import json
+import time
 import tempfile
 import unittest
 from importlib import import_module
+from datetime import UTC
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from web import background
 
@@ -80,6 +84,7 @@ class BackgroundStatusTests(unittest.TestCase):
             ],
         )
         self.assertIsNotNone(status.last_activity)
+        self.assertEqual(status.last_activity.tzinfo, UTC)
 
     def test_running_status_reports_labelling_progress(self):
         job_control.set_paused(True, self.pause)
@@ -165,6 +170,59 @@ class BackgroundStatusTests(unittest.TestCase):
     def test_agent_labels_match_installer(self):
         self.assertEqual(background.MAIL_AGENT, installer.LABEL)
         self.assertEqual(background.WEB_AGENT, installer.WEB_LABEL)
+
+    def test_container_reports_host_scheduler_and_its_own_web_process(self):
+        snapshot = self.root / "services.json"
+        snapshot.write_text(json.dumps({
+            "checked": time.time(),
+            "scheduler": "active (waiting)",
+            "mail_job": "idle; last result: success (exit 0)",
+        }))
+        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
+            self.assertEqual(background.agent_status(background.MAIL_AGENT), "active (waiting)")
+            self.assertEqual(background.agent_status(background.WEB_AGENT), "running")
+
+    def test_container_does_not_report_old_or_missing_snapshot_as_active(self):
+        snapshot = self.root / "services.json"
+        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
+            self.assertIn("missing", background.agent_status(background.MAIL_AGENT))
+            snapshot.write_text(json.dumps({"checked": time.time() - 120, "scheduler": "active"}))
+            self.assertIn("stale", background.agent_status(background.MAIL_AGENT))
+            snapshot.write_text("{")
+            self.assertIn("invalid", background.agent_status(background.MAIL_AGENT))
+
+    def test_container_reads_linux_mail_logs_and_last_service_result(self):
+        snapshot = self.root / "services.json"
+        snapshot.write_text(json.dumps({
+            "checked": time.time(),
+            "scheduler": "active (waiting)",
+            "mail_job": "failed; last result: exit-code (exit 1)",
+        }))
+        with patch.dict("os.environ", {
+            "WILDL_ID_HOST_STATUS": str(snapshot),
+            "WILDL_ID_MAIL_LOG_DIR": str(self.root),
+        }):
+            status = self.status()
+        self.assertIn("Downloaded 2 images; skipped 1 duplicates", status.events)
+        self.assertEqual(status.service_state, "failed; last result: exit-code (exit 1)")
+
+    def test_host_snapshot_reports_running_and_failed_jobs(self):
+        publisher = import_module("src.background.service_status")
+        output = (
+            "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-mail-downloader.service\nActiveState=activating\n"
+            "MainPID=123\nResult=success\nExecMainStatus=0\n"
+        )
+        with patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)):
+            status = publisher.collect_status()
+        self.assertEqual(status["scheduler"], "active (waiting)")
+        self.assertEqual(status["mail_job"], "running (pid 123)")
+        output = output.replace("ActiveState=activating", "ActiveState=failed").replace(
+            "MainPID=123\nResult=success\nExecMainStatus=0",
+            "MainPID=0\nResult=exit-code\nExecMainStatus=1",
+        )
+        with patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)):
+            self.assertEqual(publisher.collect_status()["mail_job"], "failed; last result: exit-code (exit 1)")
 
 
 if __name__ == "__main__":

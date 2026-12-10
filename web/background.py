@@ -1,11 +1,13 @@
 """Status and control of the background mail, labelling, and web jobs."""
 
 import os
+import json
 import plistlib
 import re
 import subprocess
+import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from src.background import job_control
@@ -40,6 +42,7 @@ class MailJobStatus:
     progress: tuple[int, int, str] | None
     events: list[str] = field(default_factory=list)
     last_activity: datetime | None = None
+    service_state: str | None = None
 
 
 def _plist(plist_path):
@@ -60,6 +63,8 @@ def _tail(path):
 
 
 def _log_paths(plist):
+    if directory := os.environ.get("WILDL_ID_MAIL_LOG_DIR"):
+        return Path(directory) / "stdout.log", Path(directory) / "stderr.log"
     plist = plist or {}
     return (
         Path(plist.get("StandardOutPath", DEFAULT_LOG_DIR / "stdout.log")),
@@ -95,11 +100,34 @@ def mail_job_status(
         paused=job_control.is_paused(pause_path),
         progress=progress,
         events=events,
-        last_activity=datetime.fromtimestamp(max(modified)) if modified else None,
+        last_activity=datetime.fromtimestamp(max(modified), UTC) if modified else None,
+        service_state=_host_status("mail_job") if os.environ.get("WILDL_ID_HOST_STATUS") else None,
     )
 
 
+def _host_status(key):
+    path = Path(os.environ["WILDL_ID_HOST_STATUS"])
+    try:
+        snapshot = json.loads(path.read_text(encoding="utf-8"))
+        checked = snapshot["checked"]
+        if not isinstance(checked, int | float) or not isinstance(snapshot[key], str):
+            raise ValueError("invalid status fields")
+        age = time.time() - checked
+        if age < -5 or age > 45:
+            return "unavailable (host status stale)"
+        return snapshot[key]
+    except FileNotFoundError:
+        return "unavailable (host status missing)"
+    except (ValueError, KeyError, TypeError, OSError) as error:
+        return f"unavailable (host status invalid: {error})"
+
+
 def agent_status(label, runner=subprocess.run):
+    if os.environ.get("WILDL_ID_HOST_STATUS"):
+        if label == WEB_AGENT:
+            return "running"
+        if label == MAIL_AGENT:
+            return _host_status("scheduler")
     try:
         result = runner(
             ["/bin/launchctl", "print", f"gui/{os.getuid()}/{label}"],
@@ -124,6 +152,8 @@ def run_now(
     """Start one manual mail run with the installed agent's command and logs."""
     if job_control.running_pid(lock_path) is not None:
         return "Mail job is already running"
+    if os.environ.get("WILDL_ID_HOST_STATUS"):
+        return "Run on the Pi: systemctl --user start wildl-id-mail-downloader.service"
     plist = _plist(plist_path)
     if plist is None:
         return "Mail job is not installed on this machine"
@@ -148,6 +178,8 @@ def run_labelling_now(
     """Start an all-pending manual labelling run using the mail job environment."""
     if job_control.running_pid(lock_path) is not None:
         return "Mail job is already running"
+    if os.environ.get("WILDL_ID_HOST_STATUS"):
+        return "Run on the Pi: .venv/bin/python wildl_id.py --label"
     plist = _plist(plist_path)
     if plist is None:
         return "Mail job is not installed on this machine"

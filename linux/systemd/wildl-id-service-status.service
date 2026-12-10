@@ -1,0 +1,7 @@
+[Unit]
+Description=Publish wildl-id service status for the web container
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/repos/wildl-id
+ExecStart=%h/repos/wildl-id/.venv/bin/python -m src.background.service_status

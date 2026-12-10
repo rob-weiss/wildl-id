@@ -5,3 +5,7 @@ Description=wildl-id mail download and push alerts
 Type=oneshot
 WorkingDirectory=%h/repos/wildl-id
 ExecStart=%h/repos/wildl-id/.venv/bin/python wildl_id.py --download --notify
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/usr/bin/mkdir -p %h/repos/wildl-id/logs/mail-job
+StandardOutput=append:%h/repos/wildl-id/logs/mail-job/stdout.log
+StandardError=append:%h/repos/wildl-id/logs/mail-job/stderr.log

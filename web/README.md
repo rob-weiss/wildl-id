@@ -143,6 +143,14 @@ Model files remain read-only. The app does not mount `data/`, credentials, or th
 Docker socket. Browser review offers only **Unseen**, **Latest model incorrect**, and
 **Latest model correct**.
 
+On the Pi, Status reads a host-published systemd snapshot and the mail job's
+shared logs. Install the status publisher and set the two non-secret Compose
+environment settings as described in the root README. It shows scheduler
+state, the mail job's last result, and the serving web process. Missing or stale
+snapshots are reported explicitly; the container cannot control host services.
+The pause switch still works through the shared pause file. Run manual download
+or labelling commands from the Pi terminal.
+
 ## Run Locally
 
 From the repository root, start the container with your Mac user IDs:

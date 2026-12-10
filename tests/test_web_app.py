@@ -330,12 +330,14 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             progress=(24, 100, "02:26"),
             events=["Downloaded 2 images; skipped 1 duplicates"],
             last_activity=datetime(2026, 11, 1, 16, 45),
+            service_state="idle; last result: success (exit 0)",
         )
         async with self.app_user("/status") as user:
             await user.should_see("Background jobs")
             await user.should_see("Running (pid 4242)")
             await user.should_see("Labelling 24 / 100 images · about 02:26 left")
             await user.should_see("Downloaded 2 images; skipped 1 duplicates")
+            await user.should_see("idle; last result: success (exit 0)")
             await user.should_see("Last activity 🕒 1. Nov 26 16:45")
             await user.should_see("Web app: running (pid 7)")
             switch = next(iter(user.find(marker="automatic-runs").elements))

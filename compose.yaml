@@ -10,6 +10,8 @@ services:
     environment:
       PYTHONPATH: /app
       WILDL_ID_IMAGE_BASE_URL: ${WILDL_ID_IMAGE_BASE_URL:-}
+      WILDL_ID_HOST_STATUS: ${WILDL_ID_HOST_STATUS:-}
+      WILDL_ID_MAIL_LOG_DIR: ${WILDL_ID_MAIL_LOG_DIR:-}
     volumes:
       - ./src:/app/src:ro
       - ./labels:/app/labels:rw
