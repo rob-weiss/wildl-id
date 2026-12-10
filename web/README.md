@@ -309,5 +309,6 @@ Hour filters use an exact rolling window ending now, shared with the home
 gallery. They exclude undated and future images and do not limit the image
 count. “Latest 24” still selects the newest 24 images regardless of age.
 
-On a Pi, `localhost` means the Pi; open the app in a browser on the Pi itself.
-Pi hardware and cross-architecture execution have not been verified.
+On a remote Pi, forward port 8080 to your local machine using the VS Code
+Ports view, then open the forwarded local address in your browser. Keep the
+forwarded port private: the app has no login.

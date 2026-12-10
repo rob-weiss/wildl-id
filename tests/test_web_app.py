@@ -1,3 +1,4 @@
+import asyncio
 import csv
 import os
 import tempfile
@@ -2923,6 +2924,16 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
 
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json(), {"status": "ok"})
+
+    async def test_home_page_loads_when_camera_data_takes_over_three_seconds(self):
+        async def slow_camera_data(_csv_path):
+            await asyncio.sleep(3.2)
+
+        with patch.object(web_app, "build_best_seats", slow_camera_data):
+            async with self.http_client() as client:
+                response = await client.get("/")
+
+        self.assertEqual(response.status_code, 200)
 
     async def test_brand_logo_and_tab_icon_are_served(self):
         async with self.http_client() as client:

@@ -266,7 +266,7 @@ def build_home_job_progress():
     return job_progress.refresh
 
 
-@ui.page("/")
+@ui.page("/", response_timeout=60)
 async def home_page() -> None:
     add_navigation("/")
     with ui.column().classes("w-full max-w-3xl mx-auto p-4 sm:p-6 gap-6"):
