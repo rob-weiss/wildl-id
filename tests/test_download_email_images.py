@@ -6,7 +6,7 @@ import os
 import subprocess
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import UTC, datetime
 from email.header import Header
 from email.message import EmailMessage
 from importlib import import_module
@@ -298,6 +298,66 @@ class EmailImageDownloadTests(unittest.TestCase):
         if not allow_failures:
             self.assertEqual(result.failures, (), result.failures)
         return result, server
+
+    def test_default_state_migrates_mailbox_checkpoint_from_legacy_path(self):
+        legacy = self.root / "legacy" / "state.json"
+        legacy.parent.mkdir()
+        legacy.write_text(
+            json.dumps({
+                "mailboxes": {"INBOX": {"uidvalidity": "812", "last_uid": 5}},
+                "files": {},
+            }),
+            encoding="utf-8",
+        )
+        new_state = self.root / "logs" / "state" / "mail-downloader.json"
+        server = FakeIMAP4({"INBOX": {}, "Trash": {}})
+        with (
+            patch.object(downloader, "STATE_PATH", new_state),
+            patch.object(downloader, "LEGACY_STATE_PATH", legacy, create=True),
+        ):
+            result = downloader.download_email_images(
+                config_path=self.config_path,
+                imap_factory=lambda host, port: server,
+                keychain_reader=lambda service, account: "test-password",
+            )
+        self.assertEqual(result.failures, ())
+        self.assertEqual(json.loads(new_state.read_text())["mailboxes"]["INBOX"]["last_uid"], 5)
+        self.assertTrue(legacy.exists())
+
+    def test_old_hash_cache_moves_out_of_state_and_remains_reusable(self):
+        now = datetime(2026, 12, 31, 12, tzinfo=UTC)
+        old = int(datetime(2026, 10, 30, 12, tzinfo=UTC).timestamp() * 1_000_000_000)
+        boundary = int(datetime(2026, 10, 31, 12, tzinfo=UTC).timestamp() * 1_000_000_000)
+        state = {
+            "mailboxes": {"INBOX": {"uidvalidity": 812, "last_uid": 5}},
+            "files": {
+                "/old.jpg": {"mtime_ns": old, "sha256": "old"},
+                "/boundary.jpg": {"mtime_ns": boundary, "sha256": "recent"},
+                "/unknown.jpg": {"sha256": "unknown"},
+            },
+        }
+        downloader._write_state(self.state_path, state, now=now)
+        stored = json.loads(self.state_path.read_text())
+        self.assertEqual(set(stored["files"]), {"/boundary.jpg", "/unknown.jpg"})
+        self.assertEqual(stored["mailboxes"], state["mailboxes"])
+        self.assertEqual(downloader._load_state(self.state_path)["files"], state["files"])
+
+    def test_archived_file_hash_is_reused_on_next_scan(self):
+        image = self.images_dir / "2026" / "Grenzweg" / "old.jpg"
+        image.parent.mkdir(parents=True)
+        Image.new("RGB", (8, 8), "green").save(image)
+        stamp = datetime(2026, 8, 1, tzinfo=UTC).timestamp()
+        os.utime(image, (stamp, stamp))
+        state = {"mailboxes": {}, "files": {}}
+        downloader._image_index(state)
+        downloader._write_state(
+            self.state_path, state, now=datetime(2026, 12, 31, tzinfo=UTC)
+        )
+        self.assertFalse(json.loads(self.state_path.read_text())["files"])
+
+        with patch.object(downloader, "_sha256", side_effect=AssertionError("rehash")):
+            by_location, _ = downloader._image_index(downloader._load_state(self.state_path))
+        self.assertIn("Grenzweg", by_location)
 
     def test_scans_read_and_unread_messages_and_parses_variable_camera_numbers(self):
         first = b"first camera image"

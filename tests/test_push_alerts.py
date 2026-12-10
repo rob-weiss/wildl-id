@@ -197,6 +197,61 @@ class PushAlertTests(unittest.TestCase):
         self.assertEqual(result.sent, 0)
         self.assertEqual(self.analysed, [])
 
+    def test_old_seen_images_are_archived_without_duplicate_alerts(self):
+        self.image("old.jpg", NOW - timedelta(days=70))
+        self.image("recent.jpg", NOW - timedelta(days=30))
+        self.image("boundary.jpg", datetime(2026, 8, 30, 21, tzinfo=CET))
+        self.state.write_text(
+            json.dumps({
+                "seen": {"Wendeplatte": ["old.jpg", "recent.jpg", "boundary.jpg", "missing.jpg"]},
+                "last_alerts": {
+                    "old": (NOW - timedelta(days=70)).isoformat(),
+                    "recent": (NOW - timedelta(days=1)).isoformat(),
+                    "unknown": "invalid",
+                },
+            }),
+            encoding="utf-8",
+        )
+
+        self.run_alerts()
+        stored = json.loads(self.state.read_text())
+        self.assertEqual(
+            set(stored["seen"]["Wendeplatte"]),
+            {"recent.jpg", "boundary.jpg", "missing.jpg"},
+        )
+        self.assertEqual(alerts._load_state(self.state)["archive"]["Wendeplatte"], {"old.jpg"})
+        self.assertEqual(set(stored["last_alerts"]), {"recent", "unknown"})
+
+        self.assertEqual(self.run_alerts().sent, 0)
+        self.assertEqual(self.analysed, [])
+
+    def test_default_alert_state_migrates_existing_seen_history(self):
+        legacy = self.state.parent / "legacy" / "state.json"
+        legacy.parent.mkdir()
+        legacy.write_text(
+            json.dumps({"seen": {"Wendeplatte": ["existing.jpg"]}, "last_alerts": {}}),
+            encoding="utf-8",
+        )
+        self.image("existing.jpg", NOW)
+        self.image("new.jpg", NOW)
+        new_state = self.state.parent / "logs" / "state" / "push-alerts.json"
+        with (
+            patch.object(alerts, "STATE_PATH", new_state),
+            patch.object(alerts, "LEGACY_STATE_PATH", legacy, create=True),
+        ):
+            result = alerts._send_species_alerts(
+                self.config,
+                images_dir=self.images,
+                keychain_reader=lambda service, account: "topic-x",
+                analyser_factory=self.analyser_factory,
+                publisher=lambda *args: self.published.append(args),
+                now=NOW,
+            )
+        self.assertEqual(result.sent, 1)
+        self.assertEqual(self.analysed, ["new.jpg"])
+        self.assertTrue(new_state.exists())
+        self.assertTrue(legacy.exists())
+
     def test_image_is_attached_by_default(self):
         self.run_alerts()
         path = self.image("image_0000002.jpg", NOW)
@@ -334,6 +389,27 @@ class DailySummaryTests(unittest.TestCase):
             ),
             **kwargs,
         )
+
+    def test_default_summary_state_migrates_without_sending_twice(self):
+        legacy = self.state.parent / "legacy" / "daily-summary.json"
+        legacy.parent.mkdir()
+        legacy.write_text('{"last_sent":"2026-10-31"}\n', encoding="utf-8")
+        target = self.state.parent / "logs" / "daily-summary.json"
+        with (
+            patch.object(alerts, "SUMMARY_STATE_PATH", target),
+            patch.object(alerts, "LEGACY_SUMMARY_STATE_PATH", legacy),
+        ):
+            result = alerts.send_daily_summary(
+                self.config,
+                csv_path=self.labels,
+                now=self.now,
+                keychain_reader=lambda *args: "topic-x",
+                publisher=lambda request: self.published.append(request),
+            )
+        self.assertEqual(result.sent, 0)
+        self.assertEqual(self.published, [])
+        self.assertTrue(target.exists())
+        self.assertTrue(legacy.exists())
 
     def test_digest_reads_human_labels_joined_with_metadata_and_predictions(self):
         label_data = import_module("src.labelling.label_data")

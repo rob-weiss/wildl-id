@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from PIL import Image
 
 try:
+    from ..background import state_storage
     from ..labelling import label_data
     from ..labelling.label_data import format_datetime
     from ..labelling.organize_images import IMAGES_DIR, capture_time_from_exif, image_paths
@@ -28,6 +29,7 @@ try:
     from . import notification_log
 except ImportError:
     from alerting import notification_log
+    from background import state_storage
     from labelling import label_data
     from labelling.label_data import format_datetime
     from labelling.organize_images import IMAGES_DIR, capture_time_from_exif, image_paths
@@ -38,7 +40,9 @@ except ImportError:
     )
 
 CONFIG_PATH = Path.home() / ".config/wildl-id/push-alerts.json"
-STATE_PATH = Path.home() / "Library/Application Support/wildl-id/push-alerts/state.json"
+LEGACY_STATE_PATH = Path.home() / "Library/Application Support/wildl-id/push-alerts/state.json"
+LEGACY_SUMMARY_STATE_PATH = LEGACY_STATE_PATH.with_name("daily-summary.json")
+STATE_PATH = Path(__file__).resolve().parents[2] / "logs/state/push-alerts/state.json"
 SUMMARY_STATE_PATH = STATE_PATH.with_name("daily-summary.json")
 KEYCHAIN_SERVICE = "wildl-id-ntfy"
 KEYCHAIN_ACCOUNT = "topic"
@@ -140,24 +144,61 @@ def _load_state(path):
     last_alerts = state.get("last_alerts", {})
     if not isinstance(seen, dict) or not isinstance(last_alerts, dict):
         raise ValueError("push alert state has an invalid structure")
+    archive_path = state_storage.archive_path(path)
+    archive = json.loads(archive_path.read_text(encoding="utf-8")) if archive_path.exists() else {}
+    if not isinstance(archive, dict):
+        raise ValueError("push alert archive must be a JSON object")
     return {
         "seen": {location: set(names) for location, names in seen.items()},
+        "archive": {location: set(names) for location, names in archive.items()},
         "last_alerts": last_alerts,
     }
 
 
 def _write_state(path, state):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
     serialisable = {
         "seen": {location: sorted(names) for location, names in state["seen"].items()},
         "last_alerts": state["last_alerts"],
     }
-    temporary.write_text(
-        json.dumps(serialisable, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-        encoding="utf-8",
+    state_storage.write_json_atomic(
+        state_storage.archive_path(path),
+        {location: sorted(names) for location, names in state.get("archive", {}).items()},
     )
-    os.replace(temporary, path)
+    state_storage.write_json_atomic(path, serialisable)
+
+
+def _archive_old_seen(state, images, now):
+    cutoff = state_storage.two_month_cutoff(now)
+    archive = state.setdefault("archive", {})
+    changed = False
+    for location, names in state["seen"].items():
+        for name in names.copy():
+            path = images.get((location, name))
+            if path is None:
+                continue
+            captured = _capture_time(path)
+            if captured is not None and captured < cutoff:
+                archive.setdefault(location, set()).add(name)
+                names.remove(name)
+                changed = True
+    return changed
+
+
+def _prune_old_cooldowns(state, now, config):
+    cutoff = min(
+        state_storage.two_month_cutoff(now),
+        now - timedelta(minutes=config["max_age_minutes"] + config["cooldown_minutes"]),
+    )
+    changed = False
+    for key, value in list(state["last_alerts"].items()):
+        try:
+            captured = datetime.fromisoformat(value)
+        except (TypeError, ValueError):
+            continue
+        if captured.tzinfo is not None and captured < cutoff:
+            del state["last_alerts"][key]
+            changed = True
+    return changed
 
 
 def _capture_time(path):
@@ -267,6 +308,7 @@ def _send_species_alerts(
     now: datetime | None = None,
 ) -> AlertResult:
     config_path = Path(config_path or CONFIG_PATH).expanduser()
+    use_default_state = state_path is None
     state_path = Path(state_path or STATE_PATH).expanduser()
     if not config_path.exists():
         return AlertResult(False, 0, ())
@@ -278,19 +320,25 @@ def _send_species_alerts(
         if not topic:
             raise RuntimeError("ntfy topic is missing from macOS Keychain")
         images = image_paths(Path(images_dir or IMAGES_DIR))
+        if use_default_state:
+            state_storage.migrate_legacy_state(LEGACY_STATE_PATH, state_path)
         state = _load_state(state_path)
         if state is None:
             # First run: existing images are history, not news.
             state = {"seen": {}, "last_alerts": {}}
             for location, name in images:
                 state["seen"].setdefault(location, set()).add(name)
+            _archive_old_seen(state, images, now or datetime.now(UTC))
             _write_state(state_path, state)
             return AlertResult(True, 0, ())
     except Exception as error:
         return AlertResult(True, 0, (f"{type(error).__name__}: {error}",))
 
     now = now or datetime.now(UTC)
+    archived = _archive_old_seen(state, images, now)
+    archived |= _prune_old_cooldowns(state, now, config)
     oldest = now - timedelta(minutes=config["max_age_minutes"])
+    cutoff = state_storage.two_month_cutoff(now)
     cooldown = timedelta(minutes=config["cooldown_minutes"])
     publish = publisher or _publish
     analyse = None
@@ -300,13 +348,14 @@ def _send_species_alerts(
     pending = []
     skipped = False
     for (location, name), path in images.items():
-        if name in state["seen"].get(location, ()):
+        if name in state["seen"].get(location, ()) or name in state["archive"].get(location, ()):
             continue
         captured = None
         if path.suffix.lower() in {".jpg", ".jpeg", ".png"}:
             captured = _capture_time(path)
         if captured is None or captured < oldest:
-            state["seen"].setdefault(location, set()).add(name)
+            destination = state["archive"] if captured is not None and captured < cutoff else state["seen"]
+            destination.setdefault(location, set()).add(name)
             skipped = True
             continue
         pending.append((captured, location, name, path))
@@ -340,7 +389,7 @@ def _send_species_alerts(
         finally:
             _write_state(state_path, state)
 
-    if skipped and not pending:
+    if (skipped or archived) and not pending:
         _write_state(state_path, state)
     return AlertResult(True, sent, tuple(failures))
 
@@ -366,7 +415,10 @@ def send_daily_summary(
         if local_now < scheduled:
             return AlertResult(True, 0, ())
         day = scheduled.date().isoformat()
+        use_default_state = state_path is None
         state_path = Path(state_path or SUMMARY_STATE_PATH).expanduser()
+        if use_default_state:
+            state_storage.migrate_legacy_state(LEGACY_SUMMARY_STATE_PATH, state_path)
         if state_path.exists():
             state = json.loads(state_path.read_text(encoding="utf-8"))
             if state.get("last_sent", "") >= day:

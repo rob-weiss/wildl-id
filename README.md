@@ -144,10 +144,14 @@ secret-tool store --label="wildl-id mail downloader" \
 Enter the password at the prompt, not in the command. The keyring must be
 unlocked and its user D-Bus session available whenever the downloader runs.
 
-When moving the downloader from a Mac, copy its
-`~/Library/Application Support/wildl-id/mail-downloader/state.json` to the
-same path on the Pi before the first run. This preserves mailbox checkpoints
-and avoids rescanning old messages and potentially reimporting deleted images.
+Mail state lives in `logs/state/mail-downloader/state.json` on both macOS and
+Linux. If this file is absent, the old
+`~/Library/Application Support/wildl-id/mail-downloader/state.json` is copied
+there automatically. When moving to another machine, copy the state directory
+before the first run to preserve mailbox checkpoints and avoid rescanning old
+messages and potentially reimporting deleted images. These files are ignored by
+Git. Old image-hash entries move to a separate `.archive.json` cache after two
+calendar months; mailbox checkpoints and undated entries are retained.
 The LaunchAgent scheduler and web status controls below are macOS-specific;
 they do not start or control a Linux mail job.
 
@@ -238,7 +242,10 @@ classify only unseen images captured within `max_age_minutes`, using the
 labelling models. They send at most one alert per site and species per
 cooldown. Failed sends are retried on the next run. Photos on public ntfy.sh
 expire after 3 hours; later, the app shows the alert text only. State lives in
-`~/Library/Application Support/wildl-id/push-alerts/state.json`.
+`logs/state/push-alerts/state.json` and migrates from the old Mac path when
+needed. Seen photos older than two calendar months move to a separate
+`.archive.json` cache; undated or missing photos remain in the state. Keep the
+archive when transferring state so previously seen photos do not alert again.
 
 Run once by hand with:
 
@@ -267,7 +274,7 @@ Empty days are reported too.
 Undated images and invalid timestamps are excluded. A missed morning is sent
 after waking that day; previous days are not backfilled. Failed sends retry
 on the next run. Successful-send state is stored separately in
-`~/Library/Application Support/wildl-id/push-alerts/daily-summary.json`.
+`logs/state/push-alerts/daily-summary.json`, with the same automatic migration.
 
 Both notification species lists live in `~/.config/wildl-id/push-alerts.json`:
 

@@ -19,11 +19,13 @@ from pathlib import Path
 from PIL import Image
 
 try:
+    from ..background import state_storage
     from ..labelling.pixel_hash import (
         pixel_digest_bytes,
         read_pixel_hash_cache,
     )
 except ImportError:
+    from background import state_storage
     from labelling.pixel_hash import (
         pixel_digest_bytes,
         read_pixel_hash_cache,
@@ -33,9 +35,10 @@ REPO_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_DIR / "data"
 IMAGES_DIR = REPO_DIR / "images"
 CONFIG_PATH = Path.home() / ".config/wildl-id/mail-downloader.json"
-STATE_PATH = (
+LEGACY_STATE_PATH = (
     Path.home() / "Library/Application Support/wildl-id/mail-downloader/state.json"
 )
+STATE_PATH = REPO_DIR / "logs/state/mail-downloader/state.json"
 KEYCHAIN_SERVICE = "wildl-id-mail-downloader"
 SENDER_ADDRESS = "info@supersim.camera"
 RECIPIENT_ADDRESS = "wildlife@robinweiss.de"
@@ -128,26 +131,32 @@ def _read_config(path):
 
 
 def _load_state(path):
-    if not path.exists():
-        return {"mailboxes": {}, "files": {}}
-    state = json.loads(path.read_text(encoding="utf-8"))
+    state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     if not isinstance(state, dict):
         raise ValueError("mail downloader state must be a JSON object")
     state.setdefault("mailboxes", {})
     state.setdefault("files", {})
     if not isinstance(state["mailboxes"], dict) or not isinstance(state["files"], dict):
         raise ValueError("mail downloader state has an invalid structure")
+    archive_path = state_storage.archive_path(path)
+    if archive_path.exists():
+        archived = json.loads(archive_path.read_text(encoding="utf-8"))
+        if not isinstance(archived, dict):
+            raise ValueError("mail image hash archive must be a JSON object")
+        state["files"] = {**archived, **state["files"]}
     return state
 
 
-def _write_state(path, state):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(
-        json.dumps(state, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    os.replace(temporary, path)
+def _write_state(path, state, *, now=None):
+    cutoff_ns = int(state_storage.two_month_cutoff(now).timestamp() * 1_000_000_000)
+    recent = {}
+    archived = {}
+    for name, entry in state["files"].items():
+        mtime = entry.get("mtime_ns") if isinstance(entry, dict) else None
+        destination = archived if isinstance(mtime, int) and mtime < cutoff_ns else recent
+        destination[name] = entry
+    state_storage.write_json_atomic(state_storage.archive_path(path), archived)
+    state_storage.write_json_atomic(path, {**state, "files": recent})
 
 
 def _status_ok(status):
@@ -547,8 +556,11 @@ def download_email_images(
     keychain_reader: Callable[[str, str], str] | None = None,
 ) -> DownloadResult:
     config_path = Path(config_path or CONFIG_PATH).expanduser()
+    use_default_state = state_path is None
     state_path = Path(state_path or STATE_PATH).expanduser()
     try:
+        if use_default_state:
+            state_storage.migrate_legacy_state(LEGACY_STATE_PATH, state_path)
         config = _read_config(config_path)
         state = _load_state(state_path)
         password_reader = keychain_reader or _read_keychain_password
