@@ -329,7 +329,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             paused=False,
             progress=(24, 100, "02:26"),
             events=["Downloaded 2 images; skipped 1 duplicates"],
-            last_activity=datetime(2026, 11, 1, 16, 45),
+            last_activity=datetime(2026, 11, 1, 15, 45, tzinfo=UTC),
             service_state="idle; last result: success (exit 0)",
         )
         async with self.app_user("/status") as user:

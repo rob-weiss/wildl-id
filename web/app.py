@@ -481,7 +481,8 @@ def mail_job_details() -> None:
         for event in status.events:
             ui.label(event).classes("text-sm text-gray-700")
     if status.last_activity:
-        ui.label(f"Last activity {format_datetime(status.last_activity)}").classes(
+        activity = status.last_activity.astimezone(LOCAL_TIMEZONE)
+        ui.label(f"Last activity {format_datetime(activity)}").classes(
             "text-xs text-gray-600"
         )
 
