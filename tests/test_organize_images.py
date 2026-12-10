@@ -1,5 +1,6 @@
 import csv
 import os
+import sys
 import tempfile
 import unittest
 from datetime import datetime
@@ -122,25 +123,39 @@ class OrganizerFilenameTimestampTests(unittest.TestCase):
         )
         return old, new
 
-    def test_camera_original_replaces_email_copy_preserving_labels_and_backup(self):
+    def test_camera_original_replaces_email_copy_clearing_box_and_backing_up(self):
         old, new = self.version_fixture()
         old_bytes, new_bytes = old.read_bytes(), new.read_bytes()
         self.csv_path.write_text(
             'location_id,image_file,box,manual_label\n'
             'Grenzweg,image_0000001.jpg,"[0.1, 0.2, 0.3, 0.4]",fox\n'
         )
-        labels = self.csv_path.read_bytes()
-
         organizer.organize_images(workers=1)
 
         self.assertEqual(old.read_bytes(), new_bytes)
         self.assertFalse(new.exists())
         self.assertEqual(list(self.images_dir.rglob("*.jpg")), [old])
-        self.assertEqual(self.csv_path.read_bytes(), labels)
+        _, rows = organizer.read_csv(self.csv_path)
+        self.assertEqual(rows[0]["box"], "")
+        self.assertEqual(rows[0]["manual_label"], "fox")
         backup = next(self.logs_dir.glob("image_versions_*"))
         self.assertEqual(
             (backup / old.relative_to(self.root)).read_bytes(), old_bytes
         )
+
+    def test_standalone_organizer_refuses_to_overlap_labelling(self):
+        job_control = import_module("src.background.job_control")
+        lock = self.logs_dir / "mail-job.lock"
+        with (
+            job_control.exclusive_run(lock),
+            patch.object(organizer, "MAIL_LOCK_PATH", lock, create=True),
+            patch.object(sys, "argv", ["organize_images.py"]),
+            patch.object(organizer, "organize_images") as organize,
+            self.assertRaises(SystemExit) as result,
+        ):
+            organizer.main()
+        self.assertNotEqual(result.exception.code, 0)
+        organize.assert_not_called()
 
     def test_later_email_copy_cannot_downgrade_original(self):
         old, new = self.version_fixture()
@@ -299,6 +314,35 @@ class OrganizerFilenameTimestampTests(unittest.TestCase):
         self.assertEqual((old.read_bytes(), new.read_bytes()), before)
         self.assertEqual(list(old.parent.glob(".*")), [])
 
+    def test_failed_replacement_preserves_existing_annotations(self):
+        old, new = self.version_fixture()
+        self.csv_path.write_text(
+            "location_id,image_file,box,manual_label\n"
+            "Grenzweg,image_0000001.jpg,human-box,fox\n",
+            encoding="utf-8",
+        )
+        prediction = self.root / "labels/labels_model/predictions.csv"
+        prediction.parent.mkdir(parents=True)
+        prediction.write_text(
+            "location_id,image_file,class,box\n"
+            "Grenzweg,image_0000001.jpg,fox,model-box\n",
+            encoding="utf-8",
+        )
+        before = self.csv_path.read_bytes(), prediction.read_bytes()
+        replace = organizer.os.replace
+
+        def fail_image_replace(source, target):
+            if Path(target) == old:
+                raise OSError("image replacement failed")
+            return replace(source, target)
+
+        with patch.object(organizer.os, "replace", side_effect=fail_image_replace):
+            with self.assertRaisesRegex(OSError, "image replacement failed"):
+                organizer.organize_images(workers=1)
+
+        self.assertEqual((self.csv_path.read_bytes(), prediction.read_bytes()), before)
+        self.assertTrue(new.exists())
+
     def test_version_dry_run_leaves_images_labels_and_logs_unchanged(self):
         old, new = self.version_fixture()
         before = old.read_bytes(), new.read_bytes()
@@ -308,7 +352,7 @@ class OrganizerFilenameTimestampTests(unittest.TestCase):
         self.assertEqual((old.read_bytes(), new.read_bytes()), before)
         self.assertFalse(self.logs_dir.exists())
 
-    def test_replacement_updates_capture_metadata_without_losing_predictions(self):
+    def test_replacement_updates_metadata_and_removes_stale_predictions(self):
         self.version_fixture()
         metadata = self.root / "labels/image_metadata.csv"
         predictions = self.root / "labels/example/predictions.csv"
@@ -321,10 +365,10 @@ class OrganizerFilenameTimestampTests(unittest.TestCase):
 
         organizer.organize_images(workers=1)
 
-        for path in (metadata, predictions):
-            _, rows = organizer.read_csv(path)
-            self.assertEqual(rows[0]["timestamp_exif"], "2026-10-27T19:20:11")
-            self.assertEqual(rows[0]["confidence"], "0.9")
+        _, rows = organizer.read_csv(metadata)
+        self.assertEqual(rows[0]["timestamp_exif"], "2026-10-27T19:20:11")
+        self.assertEqual(rows[0]["confidence"], "0.9")
+        self.assertEqual(organizer.read_csv(predictions)[1], [])
 
     def test_organizer_writes_standard_time_from_filename_and_labeler_reads_it(self):
         winter, winter_pixels = self.create_image("Aufnahme_260115_1200_CAM1.jpg")

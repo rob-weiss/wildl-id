@@ -171,11 +171,6 @@ def label_new_images(camera=None):
                     ):
                         completed.add((nfc(row["location_id"]), row["image_file"]))
         if separated and not backfill:
-            if DEFAULT_CSV.exists():
-                with DEFAULT_CSV.open(newline="", encoding="utf-8") as source:
-                    for row in csv.DictReader(source):
-                        if (row.get("manual_label") or "").strip():
-                            completed.add((nfc(row["location_id"]), row["image_file"]))
             for prediction_csv in DEFAULT_CSV.parent.glob("labels_*/predictions.csv"):
                 if prediction_csv == active_csv:
                     continue
@@ -461,7 +456,7 @@ def main():
         # Command-line mode: run specified actions
         print_header()
 
-        if not (args.download or args.label or args.all):
+        if not (args.download or args.organize or args.label or args.all):
             return run_actions(args)
         if args.download and is_paused(MAIL_PAUSE_PATH) and not args.manual:
             print("Automatic mail job is paused; skipping this run.")
@@ -482,14 +477,19 @@ def main():
             try:
                 choice = input("\nEnter your choice (1-5): ").strip()
 
-                if choice == "1":
-                    success = organize_images()
-                elif choice == "2":
-                    success = label_images()
+                if choice in {"1", "2", "4"}:
+                    with exclusive_run(MAIL_LOCK_PATH) as acquired:
+                        if not acquired:
+                            print("Mail job already running; skipping this action.")
+                            success = False
+                        elif choice == "1":
+                            success = organize_images()
+                        elif choice == "2":
+                            success = label_images()
+                        else:
+                            success = run_all()
                 elif choice == "3":
                     success = generate_visualizations()
-                elif choice == "4":
-                    success = run_all()
                 elif choice == "5":
                     success = download_images()
                 elif choice == "6":

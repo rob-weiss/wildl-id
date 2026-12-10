@@ -19,9 +19,11 @@ Usage:
 
 import argparse
 import csv
+import io
 import os
 import re
 import shutil
+import sys
 import unicodedata
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -33,6 +35,15 @@ from zoneinfo import ZoneInfo
 import piexif  # type: ignore[import-untyped]
 from PIL import Image, ImageChops, ImageStat
 from tqdm import tqdm
+
+try:
+    from ..background.job_control import LOCK_PATH as MAIL_LOCK_PATH
+    from ..background.job_control import exclusive_run
+except ImportError:
+    if not __package__:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from background.job_control import LOCK_PATH as MAIL_LOCK_PATH
+    from background.job_control import exclusive_run
 
 try:
     from .label_data import DEFAULT_HUMAN_CSV, EXIF_TIMEZONE, backup_csv
@@ -658,6 +669,67 @@ def plan_image_versions(valid):
     return [item for item in valid if item[3] not in excluded], actions
 
 
+def restore_invalidated_predictions(snapshots):
+    for path, (_, changed) in snapshots.items():
+        if path.read_bytes() != changed:
+            raise RuntimeError(f"Cannot restore {path}: it changed during replacement")
+    for path, (original, _) in snapshots.items():
+        temporary = None
+        try:
+            with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+                temporary = Path(stream.name)
+                stream.write(original)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+
+def invalidate_replaced_predictions(keys):
+    """Remove obsolete predictions and boxes while preserving human species labels."""
+    snapshots = {}
+
+    def read_snapshot(path):
+        original = path.read_bytes()
+        reader = csv.DictReader(io.StringIO(original.decode("utf-8"), newline=""))
+        return original, reader.fieldnames, list(reader)
+
+    def save(path, original, rows, fields):
+        backup_csv(path, "organize")
+        if path.read_bytes() != original:
+            raise RuntimeError(f"Cannot update {path}: it changed during replacement")
+        rewrite_csv(path, rows, fields)
+        snapshots[path] = (original, path.read_bytes())
+
+    try:
+        if CSV_PATH.exists():
+            original, fields, rows = read_snapshot(CSV_PATH)
+            changed = False
+            for row in rows:
+                key = (nfc(row["location_id"]), row["image_file"])
+                if key in keys and row.get("box"):
+                    row["box"] = ""
+                    changed = True
+            if changed:
+                save(CSV_PATH, original, rows, fields)
+
+        for path in sorted((REPO_DIR / "labels").glob("*/predictions.csv")):
+            original, fields, rows = read_snapshot(path)
+            kept = [
+                row
+                for row in rows
+                if (nfc(row["location_id"]), row["image_file"]) not in keys
+            ]
+            if len(kept) != len(rows):
+                save(path, original, kept, fields)
+    except Exception:
+        restore_invalidated_predictions(snapshots)
+        raise
+    return snapshots
+
+
 def apply_image_versions(actions, dry_run):
     replacements = sum(action == "replace" for action, *_ in actions)
     print(
@@ -696,17 +768,21 @@ def apply_image_versions(actions, dry_run):
             ) as stream:
                 temporary = Path(stream.name)
             shutil.copyfile(source, temporary)
-            os.replace(temporary, target)
+            snapshots = invalidate_replaced_predictions(
+                {(nfc(target.parent.name), target.name)}
+            )
+            try:
+                os.replace(temporary, target)
+            except Exception:
+                restore_invalidated_predictions(snapshots)
+                raise
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
         source.unlink()
         timestamps[(nfc(target.parent.name), target.name)] = timestamp.isoformat()
 
-    metadata_paths = [
-        REPO_DIR / "labels/image_metadata.csv",
-        *sorted((REPO_DIR / "labels").glob("*/predictions.csv")),
-    ]
+    metadata_paths = [REPO_DIR / "labels/image_metadata.csv"]
     for path in metadata_paths:
         if not path.exists() or not timestamps:
             continue
@@ -863,7 +939,13 @@ def main():
             parser.error("--build-hash-cache writes a cache; omit --dry-run")
         find_duplicate_images(workers=args.workers)
         return
-    organize_images(args.dry_run, args.workers, args.check_duplicates)
+    if args.dry_run:
+        organize_images(True, args.workers, args.check_duplicates)
+        return
+    with exclusive_run(MAIL_LOCK_PATH) as acquired:
+        if not acquired:
+            parser.exit(1, "Mail or labelling job already running; try again later.\n")
+        organize_images(False, args.workers, args.check_duplicates)
 
 
 if __name__ == "__main__":

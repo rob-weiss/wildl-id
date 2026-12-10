@@ -422,12 +422,8 @@ class LabelReview:
                 ):
                     continue
                 annotation = dict(row)
-                if (
-                    previous is not None
-                    and not changed_box
-                    and row.get("manual_label", "") == previous.get("manual_label", "")
-                ):
-                    annotation["box"] = previous.get("box", "")
+                if not changed_box:
+                    annotation["box"] = previous.get("box", "") if previous else ""
                 annotations.append(annotation)
             projected = [
                 {column: row.get(column, "") for column in label_data.HUMAN_COLUMNS}

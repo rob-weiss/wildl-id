@@ -69,6 +69,29 @@ class WildlifeCommandLineTests(unittest.TestCase):
         download.assert_not_called()
         self.assertIn("already running", output.getvalue())
 
+    def test_organize_does_not_run_while_labelling_holds_lock(self):
+        job_control = import_module("src.background.job_control")
+        with (
+            job_control.exclusive_run(self.lock_path),
+            patch.object(sys, "argv", ["wildl_id.py", "--organize"]),
+            patch.object(wildl_id, "organize_images") as organize,
+            redirect_stdout(StringIO()),
+        ):
+            self.assertNotEqual(wildl_id.main(), 0)
+            organize.assert_not_called()
+
+    def test_interactive_organize_does_not_overlap_labelling(self):
+        job_control = import_module("src.background.job_control")
+        with (
+            job_control.exclusive_run(self.lock_path),
+            patch.object(sys, "argv", ["wildl_id.py"]),
+            patch("builtins.input", side_effect=["1", "6"]),
+            patch.object(wildl_id, "organize_images") as organize,
+            redirect_stdout(StringIO()),
+        ):
+            self.assertNotEqual(wildl_id.main(), 0)
+            organize.assert_not_called()
+
     def test_download_option_is_accepted(self):
         with patch.object(sys, "argv", ["wildl_id.py", "--download"]):
             args = wildl_id.parse_arguments()
@@ -375,7 +398,50 @@ class WildlifeCommandLineTests(unittest.TestCase):
 
 
 class IncrementalMailLabellingTests(unittest.TestCase):
-    def test_existing_human_and_other_model_labels_are_not_relabelled(self):
+    def test_human_labelled_image_without_model_prediction_is_labelled(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            human = root / "labels" / "human_labels.csv"
+            human.parent.mkdir()
+            human.write_text(
+                "location_id,image_file,box,manual_label\ncamera1,old.jpg,,fox\n",
+                encoding="utf-8",
+            )
+            previous = root / "labels" / "labels_previous" / "predictions.csv"
+            active = root / "labels" / "labels_latest" / "predictions.csv"
+            for path in (previous, active):
+                path.parent.mkdir()
+                path.write_text(
+                    "location_id,image_file,class,box\n",
+                    encoding="utf-8",
+                )
+            image = root / "images" / "2025" / "camera1" / "old.jpg"
+            image.parent.mkdir(parents=True)
+            image.touch()
+
+            def infer(**kwargs):
+                self.assertEqual(kwargs["image_keys"], {("camera1", "old.jpg")})
+                self.assertEqual(wildl_id.label_data.read_records(previous), [])
+                self.assertEqual(wildl_id.label_data.read_records(active), [])
+                active.write_text(
+                    "location_id,image_file,class,box\ncamera1,old.jpg,fox,new-box\n",
+                    encoding="utf-8",
+                )
+
+            with (
+                patch.object(wildl_id, "DEFAULT_CSV", human),
+                patch.object(wildl_id, "BACKFILL_MODEL_PATH", root / "backfill", create=True),
+                patch.object(wildl_id.label_data, "predictions_path", return_value=active),
+                patch.object(wildl_id, "image_paths", return_value={("camera1", "old.jpg"): image}),
+                patch.object(
+                    wildl_id, "process_images_with_pytorch_wildlife", side_effect=infer
+                ) as process,
+            ):
+                self.assertTrue(wildl_id.label_new_images())
+                process.assert_called_once()
+            self.assertEqual(wildl_id.label_data.read_records(human)[0]["manual_label"], "fox")
+
+    def test_other_model_predictions_are_not_relabelled(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             human = root / "labels" / "human_labels.csv"
@@ -387,7 +453,8 @@ class IncrementalMailLabellingTests(unittest.TestCase):
             previous = root / "labels" / "labels_previous" / "predictions.csv"
             previous.parent.mkdir()
             previous.write_text(
-                "location_id,image_file,class\ncamera1,previous.jpg,unknown\n",
+                "location_id,image_file,class\ncamera1,previous.jpg,unknown\n"
+                "camera1,human.jpg,fox\n",
                 encoding="utf-8",
             )
             active = root / "labels" / "labels_latest" / "predictions.csv"

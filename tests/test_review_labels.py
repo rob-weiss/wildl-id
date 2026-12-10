@@ -756,6 +756,35 @@ class LabelReviewTests(unittest.TestCase):
         review.set_mode("Latest model incorrect")
         self.assertEqual(review.pending, [])
 
+    def test_saving_species_does_not_copy_model_box_to_human_csv(self):
+        root = Path(self.temp_dir.name)
+        human = root / "labels" / "human_labels.csv"
+        data = review_module.label_data
+        data.write_records(
+            human,
+            [{"location_id": "camera1", "image_file": "old.jpg", "manual_label": "hare"}],
+            data.HUMAN_COLUMNS,
+        )
+        data.write_records(
+            data.predictions_path(root),
+            [
+                {"location_id": "camera1", "image_file": name, "class": "fox", "box": "model-box"}
+                for name in ("old.jpg", "new.jpg")
+            ],
+            data.PREDICTION_COLUMNS,
+        )
+        with patch.object(review_module, "image_paths", return_value={}):
+            review = LabelReview(human)
+        for row in review.rows:
+            row["manual_label"] = "fox"
+        review.save()
+
+        saved = {row["image_file"]: row for row in data.read_records(human)}
+        self.assertEqual(saved["old.jpg"]["box"], "")
+        self.assertEqual(saved["new.jpg"]["box"], "")
+        self.assertEqual(saved["old.jpg"]["manual_label"], "fox")
+        self.assertEqual(saved["new.jpg"]["manual_label"], "fox")
+
     def test_reviewed_model_persists_and_new_run_starts_fresh(self):
         human_csv = Path(self.temp_dir.name) / "labels" / "human_labels.csv"
         human_csv.parent.mkdir()

@@ -126,9 +126,9 @@ uv run --locked python wildl_id.py --download
 ```
 
 After downloading and organising, this command automatically labels images
-without a human label or a prediction from any model, saving predictions and
-bounding boxes for the latest model. Previously labelled images are not
-automatically re-labelled when a new model is trained.
+without a prediction from any model, saving predictions and bounding boxes for
+the latest model. Human species labels are retained. Images with earlier model
+predictions are not automatically re-labelled when a new model is trained.
 An empty scan does not load the models. The same step runs in the scheduled
 mail job before push alerts; labelling failures return a non-zero exit status
 and pending images are retried on the next run. Existing manual labels are
@@ -276,9 +276,11 @@ similarity of the scene (excluding the camera's bottom text overlay). When both
 files have non-zero capture seconds, their exact timestamps must agree.
 
 A uniquely matched higher-resolution image replaces the existing image **under
-the same filename**. Human labels, normalized boxes, and predictions are
-preserved; stored capture timestamps are updated to the original's precise
-time. Lower-resolution or equal-resolution matches are skipped, so later email
+the same filename**. Human species labels are preserved, but human boxes and
+all model predictions for that image are cleared because the framing can differ.
+CSV backups are retained, and the next automatic mail job re-labels it. Stored
+capture timestamps are updated to the original's precise time. Lower-resolution
+or equal-resolution matches are skipped, so later email
 downloads never downgrade originals. Versions within the same import are
 handled too. Superseded files and an action mapping are backed up under
 `logs/image_versions_<timestamp>/`. Ambiguous matches, including multiple
@@ -393,8 +395,9 @@ taking precedence. The app, training, reports, and email workflow automatically
 select the newest completed model with weights. If its predictions are missing,
 readers leave the automatic fields empty rather than borrowing an older model's
 output. Manual labelling generates and saves the missing predictions, including
-for images already reviewed by a person. Downloaded images without prior labels
-or predictions are automatically labelled by `uv run wildl_id.py --download`.
+for images already reviewed by a person. Images without a model prediction are
+automatically labelled by `uv run wildl_id.py --download`, even when a human
+species label already exists.
 
 To migrate an older checkout, stop active labelling and review processes, then run:
 
