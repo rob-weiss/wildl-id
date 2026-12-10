@@ -7,6 +7,7 @@ import mimetypes
 import os
 import re
 import subprocess
+import sys
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -71,6 +72,25 @@ class MessageProcessingError(RuntimeError):
 
 
 def _read_keychain_password(service, account):
+    if sys.platform.startswith("linux"):
+        try:
+            result = subprocess.run(
+                ["secret-tool", "lookup", "service", service, "account", account],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        except FileNotFoundError as error:
+            raise RuntimeError("secret-tool is not installed") from error
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            raise RuntimeError(
+                "Secret Service password not found or keyring unavailable or locked"
+            ) from error
+        password = result.stdout.rstrip("\r\n")
+        if not password:
+            raise RuntimeError("mail password is missing from Secret Service")
+        return password
     try:
         result = subprocess.run(
             [

@@ -3,6 +3,7 @@ import hashlib
 import imaplib
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime
@@ -11,7 +12,7 @@ from email.message import EmailMessage
 from importlib import import_module
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -805,6 +806,65 @@ class EmailImageDownloadTests(unittest.TestCase):
         self.assertIn("Keychain", " ".join(result.failures))
         self.assertNotIn("test-password", " ".join(result.failures))
         self.assertEqual(server.mailboxes["INBOX"], {})
+
+    def test_linux_download_uses_secret_service_password(self):
+        server = FakeIMAP4({"INBOX": {}, "Trash": {}})
+        with (
+            patch("sys.platform", "linux"),
+            patch.object(
+                downloader.subprocess,
+                "run",
+                return_value=Mock(stdout="test-password\n"),
+            ) as lookup,
+        ):
+            result = downloader.download_email_images(
+                config_path=self.config_path,
+                state_path=self.state_path,
+                imap_factory=lambda host, port: server,
+            )
+        self.assertEqual(result.failures, ())
+        self.assertEqual(
+            lookup.call_args.args[0],
+            [
+                "secret-tool", "lookup", "service", "wildl-id-mail-downloader",
+                "account", "camera@example.test",
+            ],
+        )
+
+    def test_linux_secret_service_failure_is_reported_without_password(self):
+        server = FakeIMAP4({"INBOX": {}, "Trash": {}})
+        with (
+            patch("sys.platform", "linux"),
+            patch.object(
+                downloader.subprocess,
+                "run",
+                side_effect=subprocess.CalledProcessError(
+                    1, "secret-tool", stderr="sensitive detail"
+                ),
+            ),
+        ):
+            result = downloader.download_email_images(
+                config_path=self.config_path,
+                state_path=self.state_path,
+                imap_factory=lambda host, port: server,
+            )
+        self.assertIn("Secret Service", " ".join(result.failures))
+        self.assertNotIn("sensitive detail", " ".join(result.failures))
+        self.assertFalse(self.state_path.exists())
+
+    def test_linux_missing_secret_tool_is_reported(self):
+        server = FakeIMAP4({"INBOX": {}, "Trash": {}})
+        with (
+            patch("sys.platform", "linux"),
+            patch.object(downloader.subprocess, "run", side_effect=FileNotFoundError),
+        ):
+            result = downloader.download_email_images(
+                config_path=self.config_path,
+                state_path=self.state_path,
+                imap_factory=lambda host, port: server,
+            )
+        self.assertIn("secret-tool is not installed", " ".join(result.failures))
+        self.assertFalse(self.state_path.exists())
 
 
 if __name__ == "__main__":

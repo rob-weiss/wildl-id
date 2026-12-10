@@ -119,6 +119,26 @@ append the password to the command or put it in the config file. The downloader
 reads the generic password matching service `wildl-id-mail-downloader` and
 account `<username>` from Keychain.
 
+On Linux, install `libsecret-tools` and unlock a Secret Service keyring in the
+user session. Store the mailbox password interactively, replacing
+`YOUR_MAILBOX_USERNAME` with the username in the JSON config:
+
+```bash
+secret-tool store --label="wildl-id mail downloader" \
+  service wildl-id-mail-downloader account YOUR_MAILBOX_USERNAME
+```
+
+Enter the password at the prompt, not in the command. The keyring must be
+unlocked and its user D-Bus session available whenever the downloader runs.
+On a headless Pi, it may need unlocking again after a reboot.
+
+When moving the downloader from a Mac, copy its
+`~/Library/Application Support/wildl-id/mail-downloader/state.json` to the
+same path on the Pi before the first run. This preserves mailbox checkpoints
+and avoids rescanning old messages and potentially reimporting deleted images.
+The LaunchAgent scheduler and web status controls below are macOS-specific;
+they do not start or control a Linux mail job.
+
 Run a one-time download with:
 
 ```bash
