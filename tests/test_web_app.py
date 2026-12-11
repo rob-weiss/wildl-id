@@ -406,6 +406,50 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("/review", links)
                 self.assertNotIn("/status", links)
 
+    async def test_visitor_home_hides_review_link(self):
+        with patch.object(web_app, "VISITOR_MODE", True):
+            async with self.app_user("/") as user:
+                await user.should_not_see(marker="recent-review-labels")
+                await user.should_see(marker="recent-full-gallery")
+
+    async def test_home_notification_setup_displays_configured_topic(self):
+        topic_file = self.root / "ntfy-topic"
+        topic_file.write_text("test-topic-123\n", encoding="utf-8")
+        with patch.object(web_app, "NOTIFICATION_TOPIC_FILE", topic_file, create=True):
+            async with self.app_user("/") as user:
+                menu = next(iter(user.find(marker="notification-setup-menu").elements))
+                labels = [
+                    element.text
+                    for element in menu.descendants()
+                    if isinstance(element, ui.label)
+                ]
+                self.assertIn("test-topic-123", labels)
+                links = [
+                    element
+                    for element in menu.descendants()
+                    if isinstance(element, ui.link)
+                ]
+                self.assertTrue(
+                    any("apps.apple.com" in link.props.get("href", "") for link in links)
+                )
+                tooltip = next(
+                    iter(user.find(marker="notification-setup-tooltip").elements)
+                )
+                self.assertIn("test-topic-123", tooltip.text)
+
+    async def test_home_notification_setup_reports_missing_topic(self):
+        with patch.object(
+            web_app, "NOTIFICATION_TOPIC_FILE", self.root / "missing", create=True
+        ):
+            async with self.app_user("/") as user:
+                menu = next(iter(user.find(marker="notification-setup-menu").elements))
+                labels = [
+                    element.text
+                    for element in menu.descendants()
+                    if isinstance(element, ui.label)
+                ]
+                self.assertIn("Notification topic is not configured.", labels)
+
     async def test_status_page_shows_running_job_progress_and_services(self):
         self.job_status = background.MailJobStatus(
             running_pid=4242,

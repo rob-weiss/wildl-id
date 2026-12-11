@@ -1201,7 +1201,7 @@ def build_image_viewer(items, boxes, compact=False):
 
 
 def build_recent_gallery(
-    csv_path, images_dir=None, image_base_url=None, after_heading=None
+    csv_path, images_dir=None, image_base_url=None, after_heading=None, show_review=True
 ):
     images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
     all_items = []
@@ -1227,7 +1227,8 @@ def build_recent_gallery(
             boxes.button("recent-boxes").props("dense")
         with ui.row().classes("items-center gap-4"):
             ui.link("View full gallery", "/gallery").mark("recent-full-gallery")
-            ui.link("Review labels", "/review").mark("recent-review-labels")
+            if show_review:
+                ui.link("Review labels", "/review").mark("recent-review-labels")
         status = ui.label().classes("text-sm text-gray-600")
         grid = ui.grid(
             columns="repeat(auto-fit, minmax(min(100%, 220px), 1fr))"

@@ -187,5 +187,6 @@ labels/**
 labels/labels_*/validation_predictions/
 labels/deleted_images.csv
 logs/
+/config/ntfy-topic
 .worktrees/
 .DS_Store
