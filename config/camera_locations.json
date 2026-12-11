@@ -8,32 +8,32 @@
             "view_direction": 195
         },
         {
-            "latitude": 48.658451,
+            "latitude": 48.6582316,
             "location_id": "Eichelesgarten",
-            "longitude": 9.011667,
-            "view_angle": 45,
-            "view_direction": 240
+            "longitude": 9.0114237,
+            "view_angle": 180,
+            "view_direction": 0
         },
         {
-            "latitude": 48.660187,
+            "latitude": 48.6606482,
             "location_id": "Grenzweg",
-            "longitude": 9.013911,
-            "view_angle": 45,
-            "view_direction": 325
+            "longitude": 9.0134524,
+            "view_angle": 90,
+            "view_direction": 135
         },
         {
-            "latitude": 48.65536,
+            "latitude": 48.6553151,
             "location_id": "Madenhäule",
-            "longitude": 8.990417,
-            "view_angle": 60,
-            "view_direction": 300
+            "longitude": 8.9905745,
+            "view_angle": 135,
+            "view_direction": 315
         },
         {
-            "latitude": 48.65531,
+            "latitude": 48.6552387,
             "location_id": "Sauloch hinten",
-            "longitude": 8.996769,
-            "view_angle": 45,
-            "view_direction": 100
+            "longitude": 8.9963963,
+            "view_angle": 90,
+            "view_direction": 90
         },
         {
             "latitude": 48.651722,
@@ -43,18 +43,18 @@
             "view_direction": 20
         },
         {
-            "latitude": 48.656261,
+            "latitude": 48.656185,
             "location_id": "Schelmentor",
-            "longitude": 8.999148,
-            "view_angle": 45,
-            "view_direction": 145
+            "longitude": 8.9999388,
+            "view_angle": 90,
+            "view_direction": 225
         },
         {
-            "latitude": 48.653756,
+            "latitude": 48.6540805,
             "location_id": "Wendeplatte",
-            "longitude": 8.990552,
-            "view_angle": 110,
-            "view_direction": 145
+            "longitude": 8.9904572,
+            "view_angle": 180,
+            "view_direction": 135
         }
     ]
 }
