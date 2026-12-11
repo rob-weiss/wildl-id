@@ -196,7 +196,8 @@ action can run after explicit confirmation. It asks whether to remove only
 images with no detection (human and model both `none`) or also false detections
 (human `none`, model an animal or no prediction yet), backs up the annotation CSV, logs deleted paths under the writable `logs/`
 mount, and records removals in `labels/deleted_images.csv` so old predictions
-do not reappear when inference refreshes image metadata.
+do not reappear when inference refreshes image metadata. The organizer reserves
+deleted image numbers so new photos cannot inherit those records.
 Model files remain read-only. The app does not mount `data/`, credentials, or the
 Docker socket. Browser review offers only **Unseen**, **Latest model incorrect**, and
 **Latest model correct**.

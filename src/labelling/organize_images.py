@@ -3,7 +3,7 @@
 Steps:
 1. Delete videos and images that cannot be decoded from data/.
 2. Sort remaining images by EXIF capture time and rename them to image_XXXXXXX.jpg.
-   Numbering continues after the highest number already present in images/.
+   Numbering continues after the highest existing or deleted image number.
    Images without an EXIF timestamp stay in data/.
    Matching camera originals replace email copies under the existing image name;
    ambiguous matches stay in data/. Superseded files are backed up in logs/.
@@ -46,10 +46,10 @@ except ImportError:
     from background.job_control import exclusive_run
 
 try:
-    from .label_data import DEFAULT_HUMAN_CSV, EXIF_TIMEZONE, backup_csv
+    from .label_data import DEFAULT_HUMAN_CSV, EXIF_TIMEZONE, backup_csv, read_records
     from .pixel_hash import HASH_VERSION, pixel_digest_path, read_pixel_hash_cache
 except ImportError:
-    from label_data import DEFAULT_HUMAN_CSV, EXIF_TIMEZONE, backup_csv
+    from label_data import DEFAULT_HUMAN_CSV, EXIF_TIMEZONE, backup_csv, read_records
     from pixel_hash import HASH_VERSION, pixel_digest_path, read_pixel_hash_cache
 
 REPO_DIR = Path(__file__).resolve().parents[2]
@@ -182,6 +182,11 @@ def next_free_number():
         for path in IMAGES_DIR.rglob("image_*")
         if (match := NAME_PATTERN.match(path.name))
     ]
+    numbers.extend(
+        int(match.group(1))
+        for row in read_records(REPO_DIR / "labels/deleted_images.csv")
+        if (match := NAME_PATTERN.match(row["image_file"]))
+    )
     return max(numbers, default=0) + 1
 
 

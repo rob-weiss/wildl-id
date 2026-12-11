@@ -92,6 +92,21 @@ class OrganizerFilenameTimestampTests(unittest.TestCase):
         with Image.open(path) as image:
             return path, image.convert("RGB").tobytes()
 
+    def test_organizer_does_not_reuse_deleted_image_number(self):
+        deleted = self.root / "labels/deleted_images.csv"
+        deleted.parent.mkdir()
+        deleted.write_text(
+            "location_id,image_file\nOther camera,image_0000007.png\n",
+            encoding="utf-8",
+        )
+        self.create_image("Aufnahme_261211_1756_NX6GQ.jpg")
+
+        organizer.organize_images(workers=1)
+
+        self.assertTrue(
+            (self.images_dir / "2026/Grenzweg/image_0000008.jpg").is_file()
+        )
+
     def exif_capture_time(self, path):
         with Image.open(path) as image:
             exif = image.getexif()
