@@ -1,17 +1,47 @@
+x-web-base: &web-base
+  build:
+    context: .
+    dockerfile: web/Dockerfile
+  image: wildl-id-web
+  user: "${HOST_UID:?Set HOST_UID to your numeric uid}:${HOST_GID:?Set HOST_GID to your numeric gid}"
+  working_dir: /app
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)
+    interval: 30s
+    timeout: 3s
+    retries: 3
+    start_period: 5s
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-web-environment: &web-environment
+  PYTHONPATH: /app
+  WILDL_ID_IMAGE_BASE_URL: ${WILDL_ID_IMAGE_BASE_URL:-}
+  WILDL_ID_HOST_STATUS: ${WILDL_ID_HOST_STATUS:-}
+  WILDL_ID_MAIL_LOG_DIR: ${WILDL_ID_MAIL_LOG_DIR:-}
+
 services:
   web:
-    build:
-      context: .
-      dockerfile: web/Dockerfile
-    user: "${HOST_UID:?Set HOST_UID to your numeric uid}:${HOST_GID:?Set HOST_GID to your numeric gid}"
+    <<: *web-base
     ports:
       - "127.0.0.1:8080:8080"
-    working_dir: /app
     environment:
-      PYTHONPATH: /app
-      WILDL_ID_IMAGE_BASE_URL: ${WILDL_ID_IMAGE_BASE_URL:-}
-      WILDL_ID_HOST_STATUS: ${WILDL_ID_HOST_STATUS:-}
-      WILDL_ID_MAIL_LOG_DIR: ${WILDL_ID_MAIL_LOG_DIR:-}
+      <<: *web-environment
     volumes:
       - ./src:/app/src:ro
       - ./labels:/app/labels:rw
@@ -20,26 +50,48 @@ services:
       - ./logs:/app/logs:rw
       - ./models:/app/models:ro
       - ./config:/app/config:ro
+
+  visitor:
+    <<: *web-base
+    profiles: ["visitor", "tunnel"]
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      <<: *web-environment
+      WILDL_ID_VISITOR_MODE: "1"
+    volumes:
+      - ./src:/app/src:ro
+      - ./labels:/app/labels:ro
+      - ./labels/labels_MegaDetectorV6_MDV6-yolov10-e_classified/images:/app/labels/labels_MegaDetectorV6_MDV6-yolov10-e_classified/images:ro
+      - ./images:/app/images:ro
+      - ./logs:/app/logs:ro
+      - ./models:/app/models:ro
+      - ./config:/app/config:ro
+    networks:
+      - visitor
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.0@sha256:b94b96edf2c9c4360f8879c8580cfaa99077f19c849ec595ca2f711b27d4f344
+    profiles: ["tunnel"]
+    user: "${HOST_UID:?Set HOST_UID to your numeric uid}:${HOST_GID:?Set HOST_GID to your numeric gid}"
+    command: ["tunnel", "--no-autoupdate", "--disable-path-normalization=false", "run", "--token-file", "/run/secrets/tunnel_token"]
     restart: unless-stopped
     read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)
-      interval: 30s
-      timeout: 3s
-      retries: 3
-      start_period: 5s
-    logging:
-      driver: local
-      options:
-        max-size: "10m"
-        max-file: "3"
+    secrets:
+      - tunnel_token
+    depends_on:
+      visitor:
+        condition: service_healthy
+    networks:
+      - visitor
+
+secrets:
+  tunnel_token:
+    file: ${CLOUDFLARED_TOKEN_FILE:-${HOME}/.config/wildl-id/cloudflared-token}
+
+networks:
+  visitor:

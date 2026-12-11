@@ -106,6 +106,56 @@ can still create false visits.
 The app binds only to localhost; it is not available from the
 LAN or internet. There is no login, so other local processes may access it.
 
+## Visitor Instance
+
+The optional visitor instance runs the same application image without the
+Review and Status pages. Dataset and log mounts are read-only, and it has a
+separate Docker network from the administrator instance. Its generated plots
+are stored in its temporary filesystem. Start it for local testing with:
+
+```bash
+HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose --profile visitor up --build -d visitor
+```
+
+The visitor instance listens at <http://127.0.0.1:8081>; the administrator
+instance remains at <http://127.0.0.1:8080>. Neither instance has its own
+authentication. **Do not expose either port directly to the LAN or internet.**
+The visitor instance is not ready for internet access until an authentication
+gateway has been configured and tested.
+
+For the intended Cloudflare deployment, create an Access application covering
+all paths on `wildlife.robinweiss.de` with a deny-by-default policy allowing
+only approved identities. Connect a dedicated Cloudflare Tunnel to the visitor
+instance only, enable **Protect with Access** for the tunnel route to validate
+Access tokens, and keep the administrator instance out of the tunnel. Configure
+the desired login methods, MFA, session duration and revocation in Cloudflare;
+a tunnel alone does not provide authentication. Restrict access to the tunnel
+credentials and the Cloudflare administration account. No router port forwarding
+is needed.
+
+The optional `tunnel` Compose service shares only the visitor network and
+reads its token from `~/.config/wildl-id/cloudflared-token`, a host file that
+must be readable by the configured host UID and inaccessible to other users.
+Set `CLOUDFLARED_TOKEN_FILE` to use another file. Keep the token out of Git,
+shell history and chat. Once the remote tunnel is configured and the token is
+in place, start the connector with:
+
+```bash
+HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose --profile tunnel up -d tunnel
+```
+
+Configure its only published application to reach `http://visitor:8080` and
+enable **Protect with Access** for the application's Access audience. Do not
+add private-network routes. The connector image is pinned; update and test it
+regularly for security fixes.
+
+Before enabling public DNS, test anonymous and unapproved access, token
+validation, WebSocket connections, session expiry and revocation, direct origin
+access, and access to Review, Status, other host ports and other devices.
+Review the images and camera locations that approved visitors can see. Keep
+backups: a read-only visitor container does not protect against a compromised
+host, administrator account, or an exposed administrator service.
+
 ## Requirements
 
 - macOS with OrbStack or Docker Desktop and Docker Compose.

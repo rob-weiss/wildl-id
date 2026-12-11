@@ -27,6 +27,11 @@ from web.visualisations import (
     VisualisationRunStore,
 )
 
+_visitor_mode = os.environ.get("WILDL_ID_VISITOR_MODE", "0")
+if _visitor_mode not in {"0", "1"}:
+    raise RuntimeError("WILDL_ID_VISITOR_MODE must be 0 or 1")
+VISITOR_MODE = _visitor_mode == "1"
+
 app = FastAPI()
 visualisation_runs = VisualisationRunStore()
 filtered_plot_runs = FilteredPlotRunStore()
@@ -160,6 +165,8 @@ def add_navigation(current_path: str) -> None:
                     "Background downloads, labelling, and services.",
                 ),
             ):
+                if VISITOR_MODE and target in {"/review", "/status"}:
+                    continue
                 with (
                     ui.item()
                     .props(f'href="{target}" clickable aria-label="{title}"')
@@ -383,6 +390,8 @@ def build_recent_notifications() -> None:
 
 @ui.page("/review")
 def review_page() -> None:
+    if VISITOR_MODE:
+        raise HTTPException(status_code=404)
     add_navigation("/review")
     build_default_review_page()
 
@@ -419,6 +428,8 @@ async def ballistics_page() -> None:
 
 @ui.page("/status")
 def status_page() -> None:
+    if VISITOR_MODE:
+        raise HTTPException(status_code=404)
     add_navigation("/status")
     add_brand_logo()
     with ui.column().classes("w-full max-w-3xl mx-auto p-4 gap-4"):

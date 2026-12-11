@@ -1,6 +1,9 @@
 import asyncio
 import csv
+import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import asynccontextmanager
@@ -20,6 +23,65 @@ from web import background, gallery
 
 review_module = import_module("src.labelling.review_app")
 notification_log = import_module("src.alerting.notification_log")
+
+
+class VisitorComposeTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("docker"), "Docker Compose is required")
+    def test_visitor_is_separate_and_has_no_writable_bind_mounts(self):
+        root = Path(__file__).resolve().parents[1]
+        environment = os.environ | {
+            "HOST_UID": str(os.getuid()),
+            "HOST_GID": str(os.getgid()),
+        }
+        result = subprocess.run(
+            ["docker", "compose", "--profile", "visitor", "config", "--format", "json"],
+            cwd=root,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        services = json.loads(result.stdout)["services"]
+        self.assertIn("visitor", services)
+        visitor = services["visitor"]
+        self.assertEqual(visitor["environment"]["WILDL_ID_VISITOR_MODE"], "1")
+        self.assertTrue(all(volume["read_only"] for volume in visitor["volumes"]))
+        self.assertTrue(
+            set(visitor["networks"]).isdisjoint(services["web"]["networks"])
+        )
+        self.assertEqual(
+            [(port["host_ip"], str(port["published"])) for port in visitor["ports"]],
+            [("127.0.0.1", "8081")],
+        )
+
+    @unittest.skipUnless(shutil.which("docker"), "Docker Compose is required")
+    def test_tunnel_reaches_visitor_but_not_admin_and_exposes_no_ports(self):
+        root = Path(__file__).resolve().parents[1]
+        environment = os.environ | {
+            "HOST_UID": str(os.getuid()),
+            "HOST_GID": str(os.getgid()),
+        }
+        result = subprocess.run(
+            [
+                "docker", "compose", "--profile", "tunnel",
+                "config", "--format", "json",
+            ],
+            cwd=root,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        services = json.loads(result.stdout)["services"]
+        self.assertIn("tunnel", services)
+        tunnel = services["tunnel"]
+        self.assertTrue(set(tunnel["networks"]) & set(services["visitor"]["networks"]))
+        self.assertTrue(set(tunnel["networks"]).isdisjoint(services["web"]["networks"]))
+        self.assertFalse(tunnel.get("ports"))
+        self.assertTrue(tunnel["read_only"])
+        self.assertNotIn("TUNNEL_TOKEN", tunnel.get("environment", {}))
+        self.assertIn("--token-file", tunnel["command"])
+        self.assertTrue(tunnel.get("secrets"))
 
 
 def call_cloud_image_url(image_path, images_root, base_url):
@@ -322,6 +384,27 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     self.assertFalse(drawer.props.get("mini"))
                     user.find(marker="navigation-toggle").click()
                     self.assertTrue(drawer.props.get("mini"))
+
+    async def test_visitor_cannot_open_admin_pages(self):
+        with patch.object(web_app, "VISITOR_MODE", True, create=True):
+            async with self.http_client() as client:
+                for path in ("/review", "/status"):
+                    with self.subTest(path=path):
+                        response = await client.get(path)
+                        self.assertEqual(response.status_code, 404)
+
+    async def test_visitor_navigation_excludes_admin_pages(self):
+        with patch.object(web_app, "VISITOR_MODE", True, create=True):
+            async with self.app_user("/gallery") as user:
+                drawer = next(iter(user.find(kind=ui.left_drawer).elements))
+                links = {
+                    item.props["href"]
+                    for item in drawer.descendants()
+                    if isinstance(item, ui.item) and "href" in item.props
+                }
+                self.assertIn("/gallery", links)
+                self.assertNotIn("/review", links)
+                self.assertNotIn("/status", links)
 
     async def test_status_page_shows_running_job_progress_and_services(self):
         self.job_status = background.MailJobStatus(
