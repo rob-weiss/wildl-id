@@ -1,8 +1,8 @@
 title: Wildlife Identification and Analysis
 description: A comprehensive wildlife identification and analysis platform
 theme: jekyll-theme-minimal
-baseurl: ""
-url: "https://wildlife.robinweiss.de"
+baseurl: "/wildlife"
+url: "https://robinweiss.de"
 
 # GitHub repository
 github:
