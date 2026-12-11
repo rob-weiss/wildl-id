@@ -4,8 +4,8 @@
             "latitude": 48.654479,
             "location_id": "Douglasien",
             "longitude": 8.987757,
-            "view_angle": 60,
-            "view_direction": 195
+            "view_angle": 0,
+            "view_direction": 0
         },
         {
             "latitude": 48.6582316,
@@ -39,8 +39,8 @@
             "latitude": 48.651722,
             "location_id": "Sauloch vorne",
             "longitude": 8.993599,
-            "view_angle": 75,
-            "view_direction": 20
+            "view_angle": 0,
+            "view_direction": 0
         },
         {
             "latitude": 48.656185,

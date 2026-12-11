@@ -307,7 +307,8 @@ Forecasts are cached for 15 minutes. The map needs internet access for tiles
 and wind.
 
 Optional `view_direction` (compass degrees) and `view_angle` (opening, degrees)
-draw each camera's view sector. The sector is red when the wind arc overlaps it,
+draw each camera's view sector; a zero-degree opening has no visible sector.
+The sector is red when the wind arc overlaps it,
 yellow when the smallest angular gap is up to 30°, and green when it is larger.
 The list ranks cameras for the selected window by that gap, smallest first.
 

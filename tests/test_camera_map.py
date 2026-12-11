@@ -75,6 +75,16 @@ class CameraMapTests(unittest.TestCase):
         self.assertEqual([camera.located for camera in cameras], [True, False])
         self.assertEqual(cameras[0].longitude, 9.0)
 
+    def test_accepts_zero_degree_view_angle(self):
+        path = self.write_locations(
+            [{"location_id": "A", "view_direction": 0, "view_angle": 0}]
+        )
+
+        camera = camera_map.read_camera_locations(path)[0]
+
+        self.assertEqual(camera.view_direction, 0)
+        self.assertEqual(camera.view_angle, 0)
+
     def test_rejects_invalid_coordinates(self):
         for entry in (
             {"location_id": "A", "latitude": 91, "longitude": 9},
@@ -83,7 +93,6 @@ class CameraMapTests(unittest.TestCase):
             {"location_id": "A", "latitude": True, "longitude": 9},
             {"location_id": "A", "view_direction": 90},
             {"location_id": "A", "view_direction": -10, "view_angle": 60},
-            {"location_id": "A", "view_direction": 10, "view_angle": 0},
         ):
             with self.subTest(entry=entry), self.assertRaises((TypeError, ValueError)):
                 camera_map.read_camera_locations(self.write_locations([entry]))

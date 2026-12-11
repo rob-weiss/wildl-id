@@ -203,7 +203,7 @@ def read_camera_locations(path: Path) -> list[Camera]:
         view_angle = _coordinate(entry.get("view_angle"), 360)
         if (view_direction is None) != (view_angle is None):
             raise ValueError(f"{location_id}: set both view_direction and view_angle")
-        if view_direction is not None and (view_direction < 0 or view_angle <= 0):
+        if view_direction is not None and (view_direction < 0 or view_angle < 0):
             raise ValueError(f"{location_id}: view angles out of range")
         cameras.append(
             Camera(location_id.strip(), latitude, longitude, view_direction, view_angle)
