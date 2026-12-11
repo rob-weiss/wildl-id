@@ -283,7 +283,7 @@ async def home_page() -> None:
             add_brand_logo()
             ui.label("Wildlife analysis").classes("text-2xl font-semibold")
             ui.label(
-                "Recent sightings, image review, and activity across your cameras."
+                "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics."
             ).classes("text-base text-gray-700 max-w-xl")
         progress_refresh = build_recent_gallery(
             DEFAULT_CSV,

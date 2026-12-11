@@ -411,6 +411,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             async with self.app_user("/") as user:
                 await user.should_not_see(marker="recent-review-labels")
                 await user.should_see(marker="recent-full-gallery")
+                await user.should_see(
+                    "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics."
+                )
 
     async def test_home_notification_setup_displays_configured_topic(self):
         topic_file = self.root / "ntfy-topic"
@@ -587,7 +590,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
     async def test_home_centres_summary_and_moves_page_descriptions_to_navigation(self):
         async with self.app_user("/") as user:
             await user.should_see(
-                "Recent sightings, image review, and activity across your cameras."
+                "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics."
             )
             logo = next(
                 image

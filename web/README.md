@@ -1,8 +1,8 @@
 # Local Web App
 
 The home page at <http://127.0.0.1:8080> centres the logo and the summary
-"Explore wildlife sightings, review detections, browse camera images, and view
-activity across your cameras." above recent sightings. The side navigation on
+"Explore wildlife sightings, camera images, activity trends, forecasts, maps,
+and ballistics." above recent sightings. The side navigation on
 the other pages links to Review, Gallery, Visualisations, Predictions, and
 Camera map. It starts collapsed to icons; hover for a page name and summary, or
 expand it to show the navigation labels.
