@@ -1,5 +1,7 @@
 """Publish host systemd status for the web container without exposing host control."""
 
+import json
+from pathlib import Path
 import subprocess
 import time
 
@@ -7,6 +9,84 @@ from .job_control import LOG_DIR
 from .state_storage import write_json_atomic
 
 MAIL_UNIT = "wildl-id-mail-downloader"
+
+
+def _secret_metadata(*arguments):
+    result = subprocess.run(
+        ["busctl", "--user", "--json=short", *arguments],
+        check=True, capture_output=True, text=True, timeout=3,
+    )
+    metadata = json.loads(result.stdout)
+    if not isinstance(metadata, dict):
+        raise ValueError("invalid Secret Service metadata")
+    return metadata
+
+
+def _credential_present(service, account):
+    result = _secret_metadata(
+        "call", "org.freedesktop.secrets", "/org/freedesktop/secrets",
+        "org.freedesktop.Secret.Service", "SearchItems", "a{ss}", "2",
+        "service", service, "account", account,
+    )
+    data = result["data"]
+    if (
+        result.get("type") != "aoao" or not isinstance(data, list) or len(data) != 2
+        or any(not isinstance(items, list) for items in data)
+        or any(not isinstance(item, str) for items in data for item in items)
+    ):
+        raise ValueError("invalid credential metadata")
+    return bool(data[0])
+
+
+def collect_mail_readiness(config_path=None, alerts_config_path=None):
+    """Check keyring and item metadata without retrieving secrets or prompting."""
+    try:
+        result = _secret_metadata(
+            "get-property", "org.freedesktop.secrets",
+            "/org/freedesktop/secrets/collection/login",
+            "org.freedesktop.Secret.Collection", "Locked",
+        )
+        if result.get("type") != "b" or not isinstance(result["data"], bool):
+            raise ValueError("invalid keyring metadata")
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return {
+            "keyring": "unavailable",
+            "mail_readiness": "not ready (keyring unavailable)",
+        }
+    if result["data"]:
+        return {"keyring": "locked", "mail_readiness": "not ready (keyring locked)"}
+    try:
+        path = Path(config_path or Path.home() / ".config/wildl-id/mail-downloader.json")
+        config = json.loads(path.read_text(encoding="utf-8"))
+        username = config["username"]
+        if not isinstance(username, str) or not username.strip():
+            raise ValueError("invalid mailbox username")
+    except (OSError, ValueError, KeyError, TypeError):
+        return {
+            "keyring": "unlocked",
+            "mail_readiness": "not ready (mail configuration missing or invalid)",
+        }
+    try:
+        missing = []
+        if not _credential_present("wildl-id-mail-downloader", username):
+            missing.append("mailbox password missing")
+        alerts_path = Path(
+            alerts_config_path or Path.home() / ".config/wildl-id/push-alerts.json"
+        )
+        if alerts_path.exists() and not _credential_present("wildl-id-ntfy", "topic"):
+            missing.append("ntfy topic missing")
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return {
+            "keyring": "unlocked",
+            "mail_readiness": "not ready (credential metadata unavailable)",
+        }
+    return {
+        "keyring": "unlocked",
+        "mail_readiness": (
+            f"not ready ({'; '.join(missing)})" if missing
+            else "ready (required credentials present)"
+        ),
+    }
 
 
 def collect_status():
@@ -39,7 +119,10 @@ def collect_status():
             f"{state}; last result: {service.get('Result', 'unknown')} "
             f"(exit {service.get('ExecMainStatus', 'unknown')})"
         )
-    return {"checked": time.time(), "scheduler": scheduler, "mail_job": mail_job}
+    return {
+        "checked": time.time(), "scheduler": scheduler, "mail_job": mail_job,
+        **collect_mail_readiness(),
+    }
 
 
 if __name__ == "__main__":

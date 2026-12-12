@@ -122,6 +122,18 @@ def _host_status(key):
         return f"unavailable (host status invalid: {error})"
 
 
+def mail_readiness():
+    if os.environ.get("WILDL_ID_HOST_STATUS"):
+        return _host_status("mail_readiness")
+    return "unavailable (host readiness not configured)"
+
+
+def keyring_status():
+    if os.environ.get("WILDL_ID_HOST_STATUS"):
+        return _host_status("keyring")
+    return "unavailable (host readiness not configured)"
+
+
 def agent_status(label, runner=subprocess.run):
     if os.environ.get("WILDL_ID_HOST_STATUS"):
         if label == WEB_AGENT:

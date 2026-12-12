@@ -195,6 +195,11 @@ systemctl --user daemon-reload
 systemctl --user enable --now wildl-id-service-status.timer
 ```
 
+The publisher refreshes every 15 seconds. Status shows keyring lock state and
+required credential presence separately from the last mail result and web
+health. It queries only Secret Service metadata, never passwords or the ntfy
+topic. Readiness does not prove remote authentication or successful delivery.
+
 Add these non-secret settings to the repository-root `.env` file, then rebuild
 with the usual Docker Compose command:
 

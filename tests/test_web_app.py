@@ -588,6 +588,17 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             switch = next(iter(user.find(marker="automatic-runs").elements))
             self.assertTrue(switch.value)
 
+    async def test_status_shows_mail_readiness_separate_from_web_health(self):
+        with (
+            patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(self.root / "host.json")}),
+            patch.object(background, "mail_readiness", return_value="not ready (keyring locked)"),
+            patch.object(background, "keyring_status", return_value="locked"),
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("Mail readiness: not ready (keyring locked)")
+                await user.should_see("Keyring: locked")
+                await user.should_see("Web app: running (pid 7)")
+
     async def test_status_counts_recent_sends_when_latest_poll_sent_zero(self):
         log_path = self.root / "logs" / "push_alerts.csv"
         now = datetime.now(UTC)

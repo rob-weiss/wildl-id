@@ -230,6 +230,15 @@ shared logs. Install the status publisher and set the two non-secret Compose
 environment settings as described in the root README. It shows scheduler
 state, the mail job's last result, and the serving web process. Missing or stale
 snapshots are reported explicitly; the container cannot control host services.
+Every 15 seconds, the host also publishes login-keyring lock state and mail
+readiness. Readiness checks only Secret Service item metadata: the mailbox
+password must be present and unlocked, and the ntfy topic is required when
+push alerts are configured. No passwords, topics, usernames, or keyring access
+are exposed to containers. Missing configuration, credentials, or an unavailable
+keyring report "not ready". This does not test remote authentication or delivery;
+the last mail result remains separate. Docker's web health check remains an
+independent HTTP liveness check, so a locked host keyring does not mark a working
+web container unhealthy.
 The pause switch still works through the shared pause file. Run manual download
 or labelling commands from the Pi terminal.
 

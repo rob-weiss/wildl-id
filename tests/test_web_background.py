@@ -1,5 +1,6 @@
 import plistlib
 import json
+import subprocess
 import time
 import tempfile
 import unittest
@@ -213,7 +214,10 @@ class BackgroundStatusTests(unittest.TestCase):
             "Id=wildl-id-mail-downloader.service\nActiveState=activating\n"
             "MainPID=123\nResult=success\nExecMainStatus=0\n"
         )
-        with patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)):
+        with (
+            patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
+        ):
             status = publisher.collect_status()
         self.assertEqual(status["scheduler"], "active (waiting)")
         self.assertEqual(status["mail_job"], "running (pid 123)")
@@ -221,8 +225,116 @@ class BackgroundStatusTests(unittest.TestCase):
             "MainPID=123\nResult=success\nExecMainStatus=0",
             "MainPID=0\nResult=exit-code\nExecMainStatus=1",
         )
-        with patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)):
+        with (
+            patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
+        ):
             self.assertEqual(publisher.collect_status()["mail_job"], "failed; last result: exit-code (exit 1)")
+
+    def test_readiness_checks_metadata_without_reading_secrets(self):
+        publisher = import_module("src.background.service_status")
+        config = self.root / "mail.json"
+        config.write_text('{"username":"private-account"}')
+        alerts_config = self.root / "push.json"
+        alerts_config.write_text("{}")
+        calls = []
+
+        def run(command, **kwargs):
+            calls.append(command)
+            if "get-property" in command:
+                return SimpleNamespace(stdout='{"type":"b","data":false}')
+            return SimpleNamespace(stdout=json.dumps({
+                "type": "aoao",
+                "data": [["/private/item"], []],
+            }))
+
+        with patch.object(publisher.subprocess, "run", side_effect=run):
+            result = publisher.collect_mail_readiness(config, alerts_config)
+        self.assertEqual(result["keyring"], "unlocked")
+        self.assertEqual(result["mail_readiness"], "ready (required credentials present)")
+        self.assertNotIn("private", json.dumps(result))
+        self.assertTrue(all("GetSecret" not in command for command in calls))
+
+    def test_locked_keyring_does_not_search_or_prompt(self):
+        publisher = import_module("src.background.service_status")
+        with patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(
+            stdout='{"type":"b","data":true}',
+        )) as run:
+            result = publisher.collect_mail_readiness(self.root / "missing.json")
+        self.assertEqual(result["keyring"], "locked")
+        self.assertIn("not ready", result["mail_readiness"])
+        self.assertEqual(run.call_count, 1)
+
+    def test_missing_credentials_and_unavailable_keyring_are_not_ready(self):
+        publisher = import_module("src.background.service_status")
+        config = self.root / "mail.json"
+        config.write_text('{"username":"private-account"}')
+        alerts_config = self.root / "push.json"
+        alerts_config.write_text("{}")
+        with patch.object(publisher.subprocess, "run", side_effect=[
+            SimpleNamespace(stdout='{"type":"b","data":false}'),
+            SimpleNamespace(stdout='{"type":"aoao","data":[[],[]]}'),
+            SimpleNamespace(stdout='{"type":"aoao","data":[[],[]]}'),
+        ]):
+            result = publisher.collect_mail_readiness(config, alerts_config)
+        self.assertIn("mailbox password missing", result["mail_readiness"])
+        self.assertIn("ntfy topic missing", result["mail_readiness"])
+        with patch.object(publisher.subprocess, "run", side_effect=FileNotFoundError()):
+            result = publisher.collect_mail_readiness(config)
+        self.assertIn("unavailable", result["keyring"])
+        self.assertIn("not ready", result["mail_readiness"])
+
+    def test_disabled_notifications_do_not_require_topic(self):
+        publisher = import_module("src.background.service_status")
+        config = self.root / "mail.json"
+        config.write_text('{"username":"private-account"}')
+        with patch.object(publisher.subprocess, "run", side_effect=[
+            SimpleNamespace(stdout='{"type":"b","data":false}'),
+            SimpleNamespace(stdout='{"type":"aoao","data":[["/item"],[]]}'),
+        ]):
+            result = publisher.collect_mail_readiness(config, self.root / "absent.json")
+        self.assertEqual(result["mail_readiness"], "ready (required credentials present)")
+
+    def test_invalid_config_and_metadata_do_not_report_ready(self):
+        publisher = import_module("src.background.service_status")
+        config = self.root / "mail.json"
+        config.write_text("{}")
+        with patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(
+            stdout='{"type":"b","data":false}',
+        )):
+            result = publisher.collect_mail_readiness(config)
+        self.assertIn("configuration", result["mail_readiness"])
+        with patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(
+            stdout='{"type":"b","data":"false"}',
+        )):
+            result = publisher.collect_mail_readiness(config)
+        self.assertIn("unavailable", result["keyring"])
+
+    def test_keyring_timeouts_and_malformed_metadata_report_unavailable(self):
+        publisher = import_module("src.background.service_status")
+        for output in ("[]", "null", '{"type":"b"}', "not json"):
+            with self.subTest(output=output), patch.object(
+                publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output),
+            ):
+                self.assertIn("unavailable", publisher.collect_mail_readiness()["keyring"])
+        with patch.object(
+            publisher.subprocess, "run", side_effect=subprocess.TimeoutExpired("busctl", 3),
+        ):
+            self.assertIn("not ready", publisher.collect_mail_readiness()["mail_readiness"])
+
+    def test_readiness_snapshot_propagates_and_expires(self):
+        snapshot = self.root / "services.json"
+        snapshot.write_text(json.dumps({
+            "checked": time.time(),
+            "mail_readiness": "ready (required credentials present)",
+            "keyring": "unlocked",
+        }))
+        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
+            self.assertEqual(background.mail_readiness(), "ready (required credentials present)")
+            snapshot.write_text(json.dumps({
+                "checked": time.time() - 120, "mail_readiness": "ready",
+            }))
+            self.assertIn("stale", background.mail_readiness())
 
 
 if __name__ == "__main__":

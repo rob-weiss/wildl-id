@@ -735,6 +735,9 @@ def mail_job_details() -> None:
 
 @ui.refreshable
 def service_details() -> None:
+    if os.environ.get("WILDL_ID_HOST_STATUS"):
+        ui.label(f"Mail readiness: {background.mail_readiness()}").classes("text-sm")
+        ui.label(f"Keyring: {background.keyring_status()}").classes("text-sm")
     for title, label in (
         ("Mail job scheduler", background.MAIL_AGENT),
         ("Web app", background.WEB_AGENT),
