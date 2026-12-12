@@ -11,12 +11,12 @@ the default Python 3.14.9 environment from the lockfile:
 uv sync --locked
 ```
 
-Python 3.14.9 is the project default. Python 3.10 is also supported; CI tests both
-Python 3.10 and 3.14. Python 3.15 is not yet supported because PyTorch has no
-compatible wheel.
+The project requires Python 3.14; CI tests Python 3.14. Python 3.15 is not yet
+supported because PyTorch has no compatible wheel.
 
 Copy camera exports into `data/<location>/` before organising images.
-Email downloads can be fetched manually or by a macOS LaunchAgent after setup.
+Email downloads can be fetched manually or scheduled with a macOS LaunchAgent
+or Linux systemd user timer after setup.
 
 The easiest way to use this system is through the main interface:
 
@@ -185,6 +185,8 @@ with `tail -f logs/mail-job/stdout.log logs/mail-job/stderr.log`.
 Systemd start/finish and failure messages are available with
 `journalctl --user-unit wildl-id-mail-downloader.service`.
 The timer waits one minute after each completed run, so long jobs do not overlap.
+Interactive downloads also use the shared job lock and do not run concurrently
+with scheduled downloads, organisation, labelling, or standalone push alerts.
 
 For the container's Status page on the Pi, install the read-only host status
 publisher as well:

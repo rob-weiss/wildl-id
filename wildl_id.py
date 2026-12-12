@@ -456,7 +456,7 @@ def main():
         # Command-line mode: run specified actions
         print_header()
 
-        if not (args.download or args.organize or args.label or args.all):
+        if not (args.download or args.notify or args.organize or args.label or args.all):
             return run_actions(args)
         if args.download and is_paused(MAIL_PAUSE_PATH) and not args.manual:
             print("Automatic mail job is paused; skipping this run.")
@@ -475,9 +475,9 @@ def main():
             print_menu()
 
             try:
-                choice = input("\nEnter your choice (1-5): ").strip()
+                choice = input("\nEnter your choice (1-6): ").strip()
 
-                if choice in {"1", "2", "4"}:
+                if choice in {"1", "2", "4", "5"}:
                     with exclusive_run(MAIL_LOCK_PATH) as acquired:
                         if not acquired:
                             print("Mail job already running; skipping this action.")
@@ -486,12 +486,12 @@ def main():
                             success = organize_images()
                         elif choice == "2":
                             success = label_images()
-                        else:
+                        elif choice == "4":
                             success = run_all()
+                        else:
+                            success = download_images()
                 elif choice == "3":
                     success = generate_visualizations()
-                elif choice == "5":
-                    success = download_images()
                 elif choice == "6":
                     print("\n👋  Goodbye!")
                     break
@@ -505,6 +505,7 @@ def main():
                 print("\n\n👋  Goodbye!")
                 break
             except Exception as e:
+                exit_status = 1
                 print(f"\n✗ An error occurred: {e}")
                 print("Please try again or report this issue.")
 

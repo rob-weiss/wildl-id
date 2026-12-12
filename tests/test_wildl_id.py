@@ -69,6 +69,35 @@ class WildlifeCommandLineTests(unittest.TestCase):
         download.assert_not_called()
         self.assertIn("already running", output.getvalue())
 
+    def test_standalone_alerts_do_not_overlap_mail_job(self):
+        job_control = import_module("src.background.job_control")
+        with (
+            job_control.exclusive_run(self.lock_path),
+            patch.object(sys, "argv", ["wildl_id.py", "--notify"]),
+            patch.object(wildl_id, "send_alerts", return_value=True) as alerts,
+            redirect_stdout(StringIO()) as output,
+        ):
+            self.assertNotEqual(wildl_id.main(), 0)
+            alerts.assert_not_called()
+        self.assertIn("already running", output.getvalue())
+
+    def test_standalone_alerts_hold_lock(self):
+        job_control = import_module("src.background.job_control")
+        lock_available = []
+
+        def send_alerts():
+            with job_control.exclusive_run(self.lock_path) as acquired:
+                lock_available.append(acquired)
+            return True
+
+        with (
+            patch.object(sys, "argv", ["wildl_id.py", "--notify"]),
+            patch.object(wildl_id, "send_alerts", side_effect=send_alerts),
+            redirect_stdout(StringIO()),
+        ):
+            self.assertEqual(wildl_id.main(), 0)
+        self.assertEqual(lock_available, [False])
+
     def test_organize_does_not_run_while_labelling_holds_lock(self):
         job_control = import_module("src.background.job_control")
         with (
@@ -91,6 +120,47 @@ class WildlifeCommandLineTests(unittest.TestCase):
         ):
             self.assertNotEqual(wildl_id.main(), 0)
             organize.assert_not_called()
+
+    def test_interactive_download_does_not_overlap_mail_job(self):
+        job_control = import_module("src.background.job_control")
+        with (
+            job_control.exclusive_run(self.lock_path),
+            patch.object(sys, "argv", ["wildl_id.py"]),
+            patch("builtins.input", side_effect=["5", "6"]),
+            patch.object(wildl_id, "download_images", return_value=True) as download,
+            redirect_stdout(StringIO()) as output,
+        ):
+            self.assertNotEqual(wildl_id.main(), 0)
+            download.assert_not_called()
+        self.assertIn("already running", output.getvalue())
+
+    def test_interactive_download_holds_lock(self):
+        job_control = import_module("src.background.job_control")
+        lock_available = []
+
+        def download():
+            with job_control.exclusive_run(self.lock_path) as acquired:
+                lock_available.append(acquired)
+            return True
+
+        with (
+            patch.object(sys, "argv", ["wildl_id.py"]),
+            patch("builtins.input", side_effect=["5", "6"]),
+            patch.object(wildl_id, "download_images", side_effect=download),
+            redirect_stdout(StringIO()),
+        ):
+            self.assertEqual(wildl_id.main(), 0)
+        self.assertEqual(lock_available, [False])
+
+    def test_interactive_error_returns_failure_on_exit(self):
+        with (
+            patch.object(sys, "argv", ["wildl_id.py"]),
+            patch("builtins.input", side_effect=["5", "6"]),
+            patch.object(wildl_id, "download_images", side_effect=OSError("disk full")),
+            redirect_stdout(StringIO()) as output,
+        ):
+            self.assertNotEqual(wildl_id.main(), 0)
+        self.assertIn("disk full", output.getvalue())
 
     def test_download_option_is_accepted(self):
         with patch.object(sys, "argv", ["wildl_id.py", "--download"]):
