@@ -420,17 +420,28 @@ def build_hunting_seasons() -> None:
     current_day = datetime.now(LOCAL_TIMEZONE).date()
     marker = today_marker(current_day)
     ui.add_head_html(
-        '<style>details.hunting-seasons[open] .hunting-summary-icons '
-        '{ display: none; }</style>'
+        '<style>'
+        'details.hunting-seasons > summary { list-style: none; }'
+        'details.hunting-seasons > summary::-webkit-details-marker { display: none; }'
+        'details.hunting-seasons[open] .hunting-summary-icons { display: none; }'
+        'details.hunting-seasons[open] .hunting-seasons-toggle { transform: rotate(180deg); }'
+        '</style>'
     )
     with ui.element("details").classes("hunting-seasons w-full").mark(
         "hunting-seasons-section"
     ):
         with ui.element("summary").classes("cursor-pointer"):
-            ui.label("Hunting seasons").classes("text-xl font-semibold inline")
+            with ui.element("div").classes(
+                "flex items-center justify-between gap-3"
+            ).mark("hunting-summary-heading"):
+                ui.label("Hunting seasons").classes("text-xl font-semibold")
+                ui.icon("expand_more").props('aria-hidden="true"').classes(
+                    "hunting-seasons-toggle text-2xl rounded-full border "
+                    "border-gray-400 text-gray-700"
+                ).mark("hunting-seasons-toggle")
             icons = (
                 ui.html(summary_icons(current_day))
-                .classes("hunting-summary-icons inline ml-2")
+                .classes("hunting-summary-icons mt-2")
                 .mark("hunting-summary-icons")
             )
         chart = ui.html(

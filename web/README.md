@@ -69,7 +69,8 @@ and age/sex categories from the Baden-Württemberg chart dated 14 April 2026,
 for April 2026–March 2027. Gold marks the conditional fox-season extension;
 the red line marks the current date in Berlin, updating after midnight while
 the date falls within the chart. The section starts collapsed, showing an emoji
-once per species with at least one currently open listed category. It excludes
+below its heading once per species with at least one currently open listed
+category. Use the heading's expand control to open the chart. It excludes
 conditional-only fox extensions and makes no current-season claim outside the
 chart period. These icons do not account for local or individual restrictions.
 The information box links to the source and highlights important exceptions.

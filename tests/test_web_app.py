@@ -2075,6 +2075,16 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             )
         )
 
+    async def test_hunting_seasons_heading_has_expand_indicator_above_icons(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        async with self.app_user("/") as user:
+            heading = next(iter(user.find(marker="hunting-summary-heading").elements))
+            indicator = next(iter(user.find(marker="hunting-seasons-toggle").elements))
+            icons = next(iter(user.find(marker="hunting-summary-icons").elements))
+            self.assertIs(indicator.parent_slot.parent, heading)
+            self.assertIs(heading.parent_slot.parent, icons.parent_slot.parent)
+            self.assertLess(heading.id, icons.id)
+
     async def test_collapsed_hunting_seasons_show_only_current_species(self):
         self.write_csv(["location_id", "image_file", "class"], [])
         for today, expected, absent in (
