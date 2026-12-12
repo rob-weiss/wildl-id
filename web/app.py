@@ -2,7 +2,7 @@ import csv
 import logging
 import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -16,7 +16,7 @@ from src.background import job_control
 from src.labelling.label_data import format_datetime, image_key
 from src.labelling.review_app import IMAGES_DIR, ReviewApp
 from src.labelling.review_labels import DEFAULT_CSV
-from src.labelling.species import pluralize_species, species_emoji
+from src.labelling.species import RECENT_SPECIES, pluralize_species, species_emoji
 from web import background, gallery
 from web.ballistics import build_ballistics_page
 from web.camera_map import build_best_seats, build_camera_map_page
@@ -293,7 +293,149 @@ async def home_page() -> None:
         )
         ui.timer(5, progress_refresh, immediate=False)
         await build_best_seats(DEFAULT_CSV)
+        build_hunting_seasons()
         build_recent_notifications()
+
+
+def build_hunting_seasons() -> None:
+    start = date(2026, 4, 1)
+    end = date(2027, 4, 1)
+    total_days = (end - start).days
+    seasons = (
+        (
+            "roe deer", "Roe deer · bucks / yearling females", "1 May – 31 Jan",
+            date(2026, 5, 1), date(2027, 2, 1),
+        ),
+        (
+            "roe deer", "Roe deer · kids / does", "1 Sep – 31 Jan",
+            date(2026, 9, 1), date(2027, 2, 1),
+        ),
+        ("wild boar", "Wild boar", "Year-round", start, end),
+        (
+            "badger", "Badger · adults", "1 Aug – 31 Dec",
+            date(2026, 8, 1), date(2027, 1, 1),
+        ),
+        (
+            "badger", "Badger · young", "1 Jun – 31 Dec",
+            date(2026, 6, 1), date(2027, 1, 1),
+        ),
+        (
+            "marten", "Marten · stone / pine", "1 Oct – 15 Feb",
+            date(2026, 10, 1), date(2027, 2, 16),
+        ),
+        (
+            "fox", "Fox · adults", "1 Jul – 15 Feb",
+            date(2026, 7, 1), date(2027, 2, 16),
+        ),
+        (
+            "fox", "Fox · young", "16 Apr – 15 Feb",
+            date(2026, 4, 16), date(2027, 2, 16),
+        ),
+        (
+            "hare", "Hare", "1 Oct – 31 Dec",
+            date(2026, 10, 1), date(2027, 1, 1),
+        ),
+        ("raccoon", "Raccoon", "Year-round", start, end),
+    )
+    rows = []
+    for species, label, dates, season_start, season_end in seasons:
+        if species not in RECENT_SPECIES:
+            continue
+        left = (season_start - start).days / total_days * 100
+        width = (season_end - season_start).days / total_days * 100
+        extension = ""
+        if species == "fox":
+            extension_left = (date(2027, 2, 16) - start).days / total_days * 100
+            extension_width = (
+                (date(2027, 3, 1) - date(2027, 2, 16)).days / total_days * 100
+            )
+            extension = (
+                f'<span title="16 Feb – 28 Feb in qualifying managed areas only" '
+                f'style="position:absolute;left:{extension_left:.3f}%;width:{extension_width:.3f}%;'
+                'height:12px;background:#b9a565;border-radius:0 4px 4px 0"></span>'
+            )
+        rows.append(
+            '<div style="display:grid;grid-template-columns:190px 1fr;'
+            'align-items:center;min-height:44px">'
+            f'<div style="line-height:1.2;padding-right:8px">{species_emoji(species)} {label}'
+            f'<br><small style="color:#53675d;padding-left:1.8em">{dates}</small></div>'
+            '<div style="position:relative;height:12px;background:#e8ede8;border-radius:4px">'
+            f'<span title="{label}: {dates}" style="position:absolute;left:{left:.3f}%;'
+            f'width:{width:.3f}%;height:12px;background:#6c9b64;border-radius:4px"></span>'
+            f'{extension}</div></div>'
+        )
+    months = (
+        ("Apr", date(2026, 4, 1)), ("May", date(2026, 5, 1)),
+        ("Jun", date(2026, 6, 1)), ("Jul", date(2026, 7, 1)),
+        ("Aug", date(2026, 8, 1)), ("Sep", date(2026, 9, 1)),
+        ("Oct", date(2026, 10, 1)), ("Nov", date(2026, 11, 1)),
+        ("Dec", date(2026, 12, 1)), ("Jan", date(2027, 1, 1)),
+        ("Feb", date(2027, 2, 1)), ("Mar", date(2027, 3, 1)),
+    )
+    month_labels = "".join(
+        f'<span style="position:absolute;left:{(month - start).days / total_days * 100:.3f}%">{name}</span>'
+        for name, month in months
+    )
+
+    def today_marker(today: date) -> str:
+        if not start <= today < end:
+            return ""
+        position = (today - start).days / total_days * 100
+        label = f"Today: {today:%d %b %Y}"
+        return (
+            '<div style="position:absolute;left:190px;right:0;top:0;bottom:32px;'
+            'pointer-events:none;z-index:1">'
+            f'<span aria-label="{label}" style="position:absolute;left:{position:.3f}%;'
+            'top:0;bottom:0;border-left:2px solid #a84235"></span></div>'
+        )
+
+    current_day = datetime.now(LOCAL_TIMEZONE).date()
+    marker = today_marker(current_day)
+    ui.label("Hunting seasons").classes("text-xl font-semibold")
+    chart = ui.html(
+        '<p style="color:#53675d;margin:0 0 12px">Baden-Württemberg · '
+        'April 2026 – March 2027 · Green: season · Gold: conditional extension · Red: today</p>'
+        '<div style="overflow-x:auto;width:100%">'
+        '<div style="min-width:680px;position:relative">'
+        + marker
+        + "".join(rows)
+        + '<div style="display:grid;grid-template-columns:190px 1fr;margin-top:8px">'
+        '<span></span><div style="position:relative;height:24px;font-size:12px;color:#53675d">'
+        + month_labels
+        + '</div></div></div></div>'
+        '<details style="margin-top:12px;padding:12px;background:#edf3ed;border-radius:8px">'
+        '<summary style="cursor:pointer;font-weight:600">ⓘ Source and important information</summary>'
+        '<p>Baden-Württemberg hunting year April 2026 – March 2027; source dated 14 April 2026. '
+        'Green shows the stated season; gold shows 16 Feb – 28 Feb for foxes only in areas '
+        'with a management association or management concept/plan under the JWMG.</p>'
+        '<p>Wild boar may be hunted year-round until further notice under the African swine fever '
+        'prevention exception. Raccoon is subject to the year-round non-native species exception. '
+        'Marten dates apply to stone and pine martens; the app’s label may include other mustelids. '
+        'Protection of parent animals needed to rear dependent young still applies.</p>'
+        '<p>This is a summary, not legal advice. Check current law and local restrictions before hunting. '
+        '<a href="https://www.landesjagdverband.de/fileadmin/Medien/LJV/Bilder/3__Jagdpraxis/Jagdzeiten/20260414_Jagdzeiten_2026.pdf" '
+        'target="_blank" rel="noopener noreferrer">Open the hunting seasons document (PDF)</a>.</p>'
+        '</details>',
+    ).classes("w-full").mark("hunting-seasons-chart")
+
+    def refresh_today() -> None:
+        nonlocal current_day, marker
+        today = datetime.now(LOCAL_TIMEZONE).date()
+        if today != current_day:
+            new_marker = today_marker(today)
+            if marker:
+                content = chart.content.replace(marker, new_marker, 1)
+            else:
+                content = chart.content.replace(
+                    '<div style="min-width:680px;position:relative">',
+                    '<div style="min-width:680px;position:relative">' + new_marker,
+                    1,
+                )
+            chart.set_content(content)
+            marker = new_marker
+            current_day = today
+
+    ui.timer(60, refresh_today, immediate=False)
 
 
 def notification_image_source(

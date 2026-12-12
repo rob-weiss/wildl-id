@@ -1672,7 +1672,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(timer.call_args_list)
                 self.assertCountEqual(
                     [call.args[0] for call in timer.call_args_list],
-                    [60, 5, 60, 900, 60],
+                    [60, 5, 60, 900, 60, 60],
                 )
                 refresh = timer.call_args_list[0].args[1]
                 rows[0]["timestamp_exif"] = (now - timedelta(hours=25)).isoformat()
@@ -1959,6 +1959,87 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 {**notice, "attachment_recorded": True}, [row], local
             )
         )
+
+    async def test_hunting_seasons_current_date_marker_respects_chart_range(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        for today, expected in (
+            (datetime(2026, 3, 31, 12), None),
+            (datetime(2026, 4, 1, 12), 'left:0.000%'),
+            (datetime(2026, 12, 12, 12), 'left:69.863%'),
+            (datetime(2027, 3, 31, 12), 'left:99.726%'),
+            (datetime(2027, 4, 1, 12), None),
+        ):
+            with self.subTest(today=today), patch.object(
+                web_app, "datetime", wraps=datetime
+            ) as clock:
+                clock.now.return_value = today
+                async with self.app_user("/") as user:
+                    chart = next(iter(user.find(marker="hunting-seasons-chart").elements))
+                    if expected is None:
+                        self.assertNotIn('aria-label="Today:', chart.content)
+                    else:
+                        self.assertRegex(
+                            chart.content,
+                            rf'aria-label="Today: {today:%d %b %Y}"[^>]*{expected}',
+                        )
+                clock.now.assert_called_with(web_app.LOCAL_TIMEZONE)
+
+    async def test_hunting_seasons_current_date_updates_after_midnight(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        with (
+            patch.object(web_app, "datetime", wraps=datetime) as clock,
+            patch.object(ui, "timer") as timer,
+        ):
+            clock.now.return_value = datetime(2026, 12, 12, 23, 59)
+            async with self.app_user("/") as user:
+                chart = next(iter(user.find(marker="hunting-seasons-chart").elements))
+                clock.now.return_value = datetime(2026, 12, 13, 0, 0)
+                refresh = next(
+                    call.args[1] for call in timer.call_args_list
+                    if call.args[1].__name__ == "refresh_today"
+                )
+                refresh()
+                self.assertIn('aria-label="Today: 13 Dec 2026"', chart.content)
+                self.assertNotIn('aria-label="Today: 12 Dec 2026"', chart.content)
+                clock.now.return_value = datetime(2027, 4, 1, 0, 0)
+                refresh()
+                self.assertNotIn('aria-label="Today:', chart.content)
+
+    async def test_home_hunting_seasons_show_dates_above_notifications(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        async with self.app_user("/") as user:
+            await user.should_see("Hunting seasons")
+            chart = next(iter(user.find(marker="hunting-seasons-chart").elements))
+            notifications = next(
+                iter(user.find(kind=ui.label, content="Latest notifications").elements)
+            )
+            self.assertLess(chart.id, notifications.id)
+            for text in (
+                "Roe deer", "1 May – 31 Jan", "1 Sep – 31 Jan",
+                "Wild boar", "Year-round", "Badger", "1 Aug – 31 Dec",
+                "1 Jun – 31 Dec", "Marten", "1 Oct – 15 Feb",
+                "Fox", "1 Jul – 15 Feb", "16 Apr – 15 Feb",
+                "Hare", "1 Oct – 31 Dec", "Raccoon",
+                "16 Feb – 28 Feb", "Baden-Württemberg",
+                "14 April 2026", "parent animals",
+            ):
+                with self.subTest(text=text):
+                    self.assertIn(text, chart.content)
+            self.assertRegex(
+                chart.content,
+                r'<details .*?<summary.*?Source and important information</summary>'
+                r'.*?href="[^"]*20260414_Jagdzeiten_2026\.pdf"',
+            )
+            self.assertIn(
+                'title="Wild boar: Year-round" '
+                'style="position:absolute;left:0.000%;width:100.000%',
+                chart.content,
+            )
+            self.assertIn(
+                'title="Fox · young: 16 Apr – 15 Feb" '
+                'style="position:absolute;left:4.110%;width:83.836%',
+                chart.content,
+            )
 
     async def test_home_shows_all_notifications_from_last_day_below_images(self):
         log_path = self.root / "push_alerts.csv"

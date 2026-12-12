@@ -53,6 +53,14 @@ the most recent visit. The table refreshes with the gallery and does not change
 when thumbnail species filters change. Observed span is not proven dwell time.
 Visit spans display hours and minutes without seconds.
 
+Above notifications, the hunting-season timeline shows the relevant species
+and age/sex categories from the Baden-Württemberg chart dated 14 April 2026,
+for April 2026–March 2027. Gold marks the conditional fox-season extension;
+the red line marks the current date in Berlin, updating after midnight while
+the date falls within the chart.
+The information box links to the source and highlights important exceptions.
+This historical snapshot is not legal advice; check current local rules.
+
 Immediate species notifications show one emoji in the title and only the capture
 time and date in the body. They omit ntfy emoji tags to avoid duplicate icons.
 The landing page displays older species alerts in the same format without
