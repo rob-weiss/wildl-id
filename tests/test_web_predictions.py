@@ -108,6 +108,55 @@ class PredictionTests(unittest.TestCase):
         )
         self.assertEqual(set(result.frame.method), {"baseline"})
 
+    def test_best_location_uses_all_species_and_hours_not_relative_indices(self):
+        origin = pd.Timestamp("2026-10-31T07:00Z")
+        frames = {
+            "A": pd.DataFrame([
+                {"species": "fox", "valid_time": origin, "expected_count": 4.0, "activity_index": 0.9},
+                {"species": "wild boar", "valid_time": origin, "expected_count": 0.0, "activity_index": 0.0},
+                {"species": "crow", "valid_time": origin, "expected_count": 100.0, "activity_index": 1.0},
+            ]),
+            "B": pd.DataFrame([
+                {"species": "fox", "valid_time": origin, "expected_count": 2.0, "activity_index": 0.01},
+                {"species": "wild boar", "valid_time": origin + pd.Timedelta(hours=1), "expected_count": 3.0, "activity_index": 0.02},
+            ]),
+        }
+
+        def forecast(_csv, _model, location, **_kwargs):
+            return predictions.ForecastResult(
+                frames[location], origin, origin, origin, "Europe/Berlin", False
+            )
+
+        with patch.object(predictions, "forecast_next24", side_effect=forecast):
+            result = predictions.best_location_forecast(
+                self.csv_path, self.model_path, ["A", "B"], now=self.now
+            )
+        self.assertEqual(result.location, "B")
+        self.assertEqual(result.species, "wild boar")
+        self.assertEqual(result.peak_time, origin + pd.Timedelta(hours=1))
+        self.assertEqual(result.unavailable, ())
+
+    def test_best_location_reports_unavailable_cameras_and_zero_activity(self):
+        origin = pd.Timestamp("2026-10-31T07:00Z")
+        frame = pd.DataFrame([
+            {"species": "fox", "valid_time": origin, "expected_count": 0.0},
+        ])
+
+        def forecast(_csv, _model, location, **_kwargs):
+            if location == "offline":
+                raise predictions.ForecastUnavailable("No recent camera records")
+            return predictions.ForecastResult(
+                frame, origin, origin, origin, "Europe/Berlin", False
+            )
+
+        with patch.object(predictions, "forecast_next24", side_effect=forecast):
+            with self.assertLogs(level="WARNING"):
+                result = predictions.best_location_forecast(
+                    self.csv_path, self.model_path, ["online", "offline"], now=self.now
+                )
+        self.assertIsNone(result.location)
+        self.assertEqual(result.unavailable, ("offline",))
+
     def test_environmental_model_uses_moon_and_weather_at_prediction(self):
         fox = self.species.index("fox")
         self.bundle["schema"] = 2

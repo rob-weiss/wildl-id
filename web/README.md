@@ -365,6 +365,13 @@ camera and species. The index is not a probability and cannot be compared
 between species or cameras. Values may exceed 100% when the forecast exceeds
 the recorded peak. Without a recorded peak, the index is unavailable.
 
+The best-location summary compares the combined 24-hour predicted camera
+activity across all relevant species at each available location, not the
+species-specific percentages. It shows the leading species and the peak
+combined hour for that location. Unavailable locations and weather fallbacks
+are reported. Camera placement, trigger settings and multiple images per visit
+affect the ranking; it is not a count of individual animals.
+
 When the default model checkpoint is absent, the page uses a recent-history
 baseline. For each future local hour, it averages the camera's image counts at
 that local hour over the previous seven days of completed observations. The

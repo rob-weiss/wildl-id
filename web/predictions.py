@@ -51,6 +51,16 @@ class ForecastResult:
     weather_status: str | None = None
 
 
+@dataclass(frozen=True)
+class BestLocationResult:
+    location: str | None
+    species: str | None
+    peak_time: pd.Timestamp | None
+    local_timezone: str | None
+    unavailable: tuple[str, ...]
+    weather_unavailable: bool
+
+
 def configured_model_path() -> Path:
     return Path(os.environ.get("WILDL_ID_FORECAST_MODEL", str(DEFAULT_MODEL)))
 
@@ -417,6 +427,34 @@ def forecast_next24(
     )
 
 
+def best_location_forecast(csv_path: Path, model_path: Path, locations, now=None):
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    best = None
+    best_total = 0.0
+    unavailable = []
+    weather_unavailable = False
+    for location in sorted(locations):
+        try:
+            result = forecast_next24(
+                csv_path, model_path, location, assume_continuous=True, now=now
+            )
+        except ForecastUnavailable as error:
+            logging.warning("Forecast unavailable for %s: %s", location, error)
+            unavailable.append(location)
+            continue
+        weather_unavailable |= result.weather_status is not None
+        frame = result.frame[result.frame.species.isin(RECENT_SPECIES)]
+        total = frame.expected_count.sum()
+        if total > best_total:
+            best_total = total
+            species = frame.groupby("species").expected_count.sum().idxmax()
+            peak_time = frame.groupby("valid_time").expected_count.sum().idxmax()
+            best = (location, species, peak_time, result.local_timezone)
+    return BestLocationResult(
+        *(best or (None, None, None, None)), tuple(unavailable), weather_unavailable
+    )
+
+
 def chart_options(species, result=None):
     colours = {
         "roe deer": "#157f72",
@@ -476,7 +514,7 @@ def chart_options(species, result=None):
 async def build_predictions_page(csv_path: Path) -> None:
     from nicegui import run, ui
 
-    state = {"result": None, "loading": False}
+    state = {"result": None, "loading": False, "summary_loading": False}
     with ui.column().classes("w-full max-w-6xl mx-auto p-4 sm:p-6 gap-4"):
         ui.label("Next 24 hours").classes("text-2xl font-semibold")
         method_label = ui.label().classes("text-sm text-gray-600")
@@ -488,6 +526,15 @@ async def build_predictions_page(csv_path: Path) -> None:
             "Models consider recent sightings, time, sun, moon and weather where "
             "supported. Camera operation and complete uploads are assumed."
         ).classes("text-sm text-gray-600")
+        with ui.column().classes("w-full gap-1 border rounded p-3"):
+            ui.label("Best location in the next 24 hours").classes("text-lg font-medium")
+            summary_title = ui.label("Comparing locations...").mark("forecast-best-location")
+            summary_details = ui.label().classes("text-sm")
+            summary_warning = ui.label().classes("text-sm text-amber-800")
+            ui.label(
+                "Ranked by combined predicted camera activity across species, not "
+                "animal counts. Camera placement and settings affect comparisons."
+            ).classes("text-xs text-gray-600")
         with ui.row().classes("w-full items-center gap-3"):
             camera = (
                 ui.select({}, label="Camera")
@@ -633,7 +680,45 @@ async def build_predictions_page(csv_path: Path) -> None:
             ):
                 await refresh()
 
+    async def refresh_summary():
+        if state["summary_loading"]:
+            return
+        state["summary_loading"] = True
+        try:
+            model_path = configured_model_path()
+            bundle = read_model(model_path)
+            locations = [site["location_id"] for site in bundle["config"]["sites"]]
+            summary = await run.io_bound(
+                best_location_forecast, csv_path, model_path, locations
+            )
+            if summary.location is None:
+                summary_title.set_text("No location with predicted activity is available")
+                summary_details.set_text("")
+            else:
+                summary_title.set_text(f"Best available location: {summary.location}")
+                peak = summary.peak_time.tz_convert(summary.local_timezone)
+                summary_details.set_text(
+                    f"Most active species: {summary.species} | "
+                    f"Peak combined hour: {peak:%d-%m %H:%M %z}"
+                )
+            warnings = []
+            if summary.unavailable:
+                warnings.append("Unavailable locations: " + ", ".join(summary.unavailable))
+            if summary.weather_unavailable:
+                warnings.append("Weather unavailable for some forecasts; recent-history fallback used")
+            summary_warning.set_text(" | ".join(warnings))
+        except (ForecastUnavailable, OSError, ValueError, KeyError) as error:
+            logging.warning("Location summary unavailable: %s", error)
+            summary_title.set_text(f"Location summary unavailable: {error}")
+            summary_details.set_text("")
+            summary_warning.set_text("")
+        finally:
+            state["summary_loading"] = False
+
     camera.on_value_change(lambda _: refresh())
     refresh_button.on_click(refresh)
+    refresh_button.on_click(refresh_summary)
     await refresh()
+    ui.timer(0.1, refresh_summary, once=True)
+    ui.timer(60, refresh_summary)
     ui.timer(60, refresh)

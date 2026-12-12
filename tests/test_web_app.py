@@ -852,6 +852,48 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("Forecast ready", response.text)
 
+    async def test_predictions_page_shows_best_available_location(self):
+        import pandas as pd
+        from web import predictions
+
+        origin = pd.Timestamp.now(tz="UTC").floor("h") + pd.Timedelta(hours=1)
+        frame = pd.DataFrame([
+            {
+                "species": species,
+                "valid_time": stamp,
+                "expected_count": 0.2,
+                "activity_index": 0.1,
+                "above_peak": False,
+                "method": "poisson",
+            }
+            for species in gallery.RECENT_SPECIES
+            for stamp in pd.date_range(origin, periods=24, freq="h")
+        ])
+        result = predictions.ForecastResult(
+            frame, origin, origin, origin, "Europe/Berlin", False
+        )
+        summary = predictions.BestLocationResult(
+            "Grenzweg", "wild boar", origin, "Europe/Berlin", ("offline",), False
+        )
+        with (
+            patch.object(predictions, "read_model", return_value={
+                "config": {"sites": [{"location_id": "camera1"}]}
+            }),
+            patch.object(predictions, "forecast_next24", return_value=result),
+            patch.object(predictions, "best_location_forecast", return_value=summary),
+            patch("nicegui.ui.timer") as timer,
+        ):
+            async with self.app_user("/predictions") as user:
+                callback = next(
+                    call.args[1] for call in timer.call_args_list
+                    if call.args[1].__name__ == "refresh_summary"
+                )
+                await callback()
+                await user.should_see("Grenzweg")
+                await user.should_see("wild boar")
+                await user.should_see("offline")
+                await user.should_see("Best available location")
+
     async def test_predictions_page_explains_recent_history_forecast(self):
         import pandas as pd
         from web import predictions
@@ -1319,12 +1361,15 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
     async def test_predictions_page_missing_model_is_safe(self):
         from web import predictions
 
-        with patch.object(
-            predictions,
-            "read_model",
-            side_effect=predictions.ForecastUnavailable(
-                "Trained Poisson model unavailable"
+        with (
+            patch.object(
+                predictions,
+                "read_model",
+                side_effect=predictions.ForecastUnavailable(
+                    "Trained Poisson model unavailable"
+                ),
             ),
+            patch("nicegui.ui.timer"),
         ):
             async with self.app_user("/predictions") as user:
                 await user.should_see("Trained Poisson model unavailable")
@@ -1372,6 +1417,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         async def predict_in_background(function, *args, **kwargs):
             if function is predictions.most_recent_camera:
                 return "camera1"
+            if function is predictions.best_location_forecast:
+                return predictions.BestLocationResult(
+                    "camera1", "fox", origin, "Europe/Berlin", (), False
+                )
             calls.append(args[2])
             if block_next["enabled"] and not started.is_set():
                 started.set()
