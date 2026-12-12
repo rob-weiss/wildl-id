@@ -540,44 +540,48 @@ def notification_image_source(
 
 
 def build_recent_notifications() -> None:
-    try:
-        topic = NOTIFICATION_TOPIC_FILE.read_text(encoding="utf-8").strip()
-    except FileNotFoundError:
-        topic = ""
-    except (OSError, UnicodeError):
-        logger.exception("Could not read notification topic file")
-        topic = ""
-    if topic and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", topic):
-        logger.error("Notification topic file contains an invalid topic")
-        topic = ""
+    topic_text = ""
+    instructions = ""
+    if not VISITOR_MODE:
+        try:
+            topic = NOTIFICATION_TOPIC_FILE.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            topic = ""
+        except (OSError, UnicodeError):
+            logger.exception("Could not read notification topic file")
+            topic = ""
+        if topic and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", topic):
+            logger.error("Notification topic file contains an invalid topic")
+            topic = ""
 
-    topic_text = topic or "Notification topic is not configured."
-    instructions = (
-        "Install ntfy on your iPhone, allow notifications, then add a "
-        f"subscription on ntfy.sh using this topic: {topic_text}"
-    )
+        topic_text = topic or "Notification topic is not configured."
+        instructions = (
+            "Install ntfy on your iPhone, allow notifications, then add a "
+            f"subscription on ntfy.sh using this topic: {topic_text}"
+        )
     with ui.row().classes("items-center gap-1"):
         ui.label("Latest notifications").classes("text-xl font-semibold")
-        with ui.button(icon="info_outline").props(
-            'flat round dense aria-label="Notification setup"'
-        ):
-            ui.tooltip(instructions).mark("notification-setup-tooltip")
-            with ui.menu().mark("notification-setup-menu"):
-                with ui.column().classes("max-w-xs p-3 gap-2"):
-                    ui.label("Set up iPhone notifications").classes("font-semibold")
-                    ui.link(
-                        "Get ntfy on the App Store",
-                        "https://apps.apple.com/app/ntfy/id1625396347",
-                        new_tab=True,
-                    )
-                    ui.label(
-                        "Open ntfy, allow notifications, and add a subscription "
-                        "on ntfy.sh using this topic:"
-                    )
-                    ui.label(topic_text).classes("select-all break-all font-medium")
-                    ui.label(
-                        "Anyone with the topic can read or send notifications."
-                    ).classes("text-xs text-gray-600")
+        if not VISITOR_MODE:
+            with ui.button(icon="info_outline").props(
+                'flat round dense aria-label="Notification setup"'
+            ):
+                ui.tooltip(instructions).mark("notification-setup-tooltip")
+                with ui.menu().mark("notification-setup-menu"):
+                    with ui.column().classes("max-w-xs p-3 gap-2"):
+                        ui.label("Set up iPhone notifications").classes("font-semibold")
+                        ui.link(
+                            "Get ntfy on the App Store",
+                            "https://apps.apple.com/app/ntfy/id1625396347",
+                            new_tab=True,
+                        )
+                        ui.label(
+                            "Open ntfy, allow notifications, and add a subscription "
+                            "on ntfy.sh using this topic:"
+                        )
+                        ui.label(topic_text).classes("select-all break-all font-medium")
+                        ui.label(
+                            "Anyone with the topic can read or send notifications."
+                        ).classes("text-xs text-gray-600")
 
     @ui.refreshable
     def notification_list() -> None:

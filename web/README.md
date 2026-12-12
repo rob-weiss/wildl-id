@@ -93,9 +93,9 @@ than showing a guessed photo. The notification CSV keeps its original columns.
 The notification heading has a hover and tap help button with iPhone setup
 instructions. To display the ntfy.sh topic, place it in `config/ntfy-topic`
 as a single line, readable by the app's host UID and private to that user.
-This file is ignored by Git and mounted read-only in the containers. Keep it
-in sync with the topic stored in the notification publisher's keyring.
-Both administrator and visitor pages display the topic when the file exists.
+This file is ignored by Git and mounted read-only in the administrator container
+only. Keep it in sync with the topic stored in the notification publisher's
+keyring. The visitor container does not mount the topic or display setup details.
 Anyone who learns a public ntfy.sh topic can read and send notifications,
 independently of Cloudflare Access; changing the topic requires resubscribing.
 

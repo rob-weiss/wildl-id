@@ -66,7 +66,10 @@ services:
       - ./images:/app/images:ro
       - ./logs:/app/logs:ro
       - ./models:/app/models:ro
-      - ./config:/app/config:ro
+      - ./config/ballistics.json:/app/config/ballistics.json:ro
+      - ./config/camera_locations.json:/app/config/camera_locations.json:ro
+      - ./config/game_species.json:/app/config/game_species.json:ro
+      - ./config/relevant_species.json:/app/config/relevant_species.json:ro
     networks:
       - visitor
 
