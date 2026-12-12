@@ -314,6 +314,30 @@ class PredictionTests(unittest.TestCase):
         )
         self.assertEqual(result.frame.valid_time.nunique(), 24)
 
+    def test_forecast_hour_uses_german_time_and_handles_clock_changes(self):
+        examples = [
+            ("2026-12-13T04:00Z", "13.12.2026 05:00–06:00 CET"),
+            ("2026-03-29T00:00Z", "29.03.2026 01:00 CET – 03:00 CEST"),
+            ("2026-10-25T00:00Z", "25.10.2026 02:00 CEST – 02:00 CET"),
+            ("2026-12-13T22:00Z", "13.12.2026 23:00 CET – 14.12.2026 00:00 CET"),
+        ]
+        for stamp, expected in examples:
+            with self.subTest(stamp=stamp):
+                self.assertEqual(
+                    predictions.forecast_hour_label(pd.Timestamp(stamp)), expected
+                )
+
+    def test_chart_labels_distinguish_repeated_german_dst_hour(self):
+        frame = pd.DataFrame([
+            {"species": "fox", "valid_time": pd.Timestamp(stamp), "activity_index": 0.1}
+            for stamp in ("2026-10-25T00:00Z", "2026-10-25T01:00Z")
+        ])
+        result = predictions.ForecastResult(
+            frame, self.now, self.now, self.now, "UTC", False
+        )
+        labels = predictions.chart_options("fox", result)["xAxis"]["data"]
+        self.assertEqual(labels, ["25.10. 02:00 CEST", "25.10. 02:00 CET"])
+
     def test_container_includes_prediction_module(self):
         dockerfile = Path(__file__).resolve().parents[1] / "web" / "Dockerfile"
         contents = dockerfile.read_text(encoding="utf-8")

@@ -455,6 +455,16 @@ def best_location_forecast(csv_path: Path, model_path: Path, locations, now=None
     )
 
 
+def forecast_hour_label(stamp: pd.Timestamp) -> str:
+    start = stamp.tz_convert(camera_map.LOCAL_TIMEZONE)
+    end = (stamp + pd.Timedelta(hours=1)).tz_convert(camera_map.LOCAL_TIMEZONE)
+    if start.date() == end.date() and start.utcoffset() == end.utcoffset():
+        return f"{start:%d.%m.%Y %H:%M}–{end:%H:%M %Z}"
+    if start.date() == end.date():
+        return f"{start:%d.%m.%Y %H:%M %Z} – {end:%H:%M %Z}"
+    return f"{start:%d.%m.%Y %H:%M %Z} – {end:%d.%m.%Y %H:%M %Z}"
+
+
 def chart_options(species, result=None):
     colours = {
         "roe deer": "#157f72",
@@ -471,7 +481,7 @@ def chart_options(species, result=None):
             "valid_time"
         )
         labels = [
-            stamp.tz_convert(result.local_timezone).strftime("%H:%M %z")
+            stamp.tz_convert(camera_map.LOCAL_TIMEZONE).strftime("%d.%m. %H:%M %Z")
             for stamp in frame.valid_time
         ]
         values = [
@@ -526,6 +536,9 @@ async def build_predictions_page(csv_path: Path) -> None:
             "Models consider recent sightings, time, sun, moon and weather where "
             "supported. Camera operation and complete uploads are assumed."
         ).classes("text-sm text-gray-600")
+        ui.label("All times are German local time (CET/CEST).").classes(
+            "text-sm text-gray-600"
+        )
         with ui.column().classes("w-full gap-1 border rounded p-3"):
             ui.label("Best location in the next 24 hours").classes("text-lg font-medium")
             summary_title = ui.label("Comparing locations...").mark("forecast-best-location")
@@ -582,8 +595,7 @@ async def build_predictions_page(csv_path: Path) -> None:
                     caption = "Activity unavailable: no recorded peak"
                 if frame.activity_index.notna().any() and frame.activity_index.max() > 0:
                     peak = frame.loc[frame.activity_index.idxmax(), "valid_time"]
-                    peak = peak.tz_convert(result.local_timezone)
-                    caption += f" | Peak hour {peak:%d-%m %H:%M %z}"
+                    caption += f" | Busiest hour: {forecast_hour_label(peak)}"
                 if (frame.method == "recent-history").any():
                     caption += " | Seven-day same-hour average"
                     if frame.expected_count.sum() == 0:
@@ -637,21 +649,22 @@ async def build_predictions_page(csv_path: Path) -> None:
             if camera.value != submitted_inputs:
                 return
             state["result"] = result
-            first = result.origin.tz_convert(result.local_timezone)
+            first = result.origin.tz_convert(camera_map.LOCAL_TIMEZONE)
             last = (result.origin + pd.Timedelta(hours=24)).tz_convert(
-                result.local_timezone
+                camera_map.LOCAL_TIMEZONE
             )
             dates.set_text(
                 f"{label_data.format_datetime(first)} {first:%Z} to "
                 f"{label_data.format_datetime(last)} {last:%Z}"
             )
-            latest = result.latest_record.tz_convert(result.local_timezone)
+            latest = result.latest_record.tz_convert(camera_map.LOCAL_TIMEZONE)
             provenance_text = (
                 f"Last record {label_data.format_datetime(latest)} {latest:%Z}"
             )
             if result.training_cutoff is not None:
                 provenance_text += (
-                    f" | Model cutoff {label_data.format_date(result.training_cutoff)}"
+                    " | Model cutoff "
+                    f"{label_data.format_date(result.training_cutoff.tz_convert(camera_map.LOCAL_TIMEZONE))}"
                 )
             provenance.set_text(provenance_text)
             status.set_text("Forecast ready")
@@ -696,10 +709,9 @@ async def build_predictions_page(csv_path: Path) -> None:
                 summary_details.set_text("")
             else:
                 summary_title.set_text(f"Best available location: {summary.location}")
-                peak = summary.peak_time.tz_convert(summary.local_timezone)
                 summary_details.set_text(
                     f"Most active species: {summary.species} | "
-                    f"Peak combined hour: {peak:%d-%m %H:%M %z}"
+                    f"Busiest hour across species: {forecast_hour_label(summary.peak_time)}"
                 )
             warnings = []
             if summary.unavailable:

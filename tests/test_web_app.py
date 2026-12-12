@@ -805,8 +805,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             frame,
             origin,
             origin - pd.Timedelta(hours=2),
-            origin - pd.Timedelta(days=30),
-            "Europe/Berlin",
+            pd.Timestamp("2026-03-29T22:30Z"),
+            "UTC",
             True,
         )
         with (
@@ -827,6 +827,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 )
                 await user.should_see("Trained activity model")
                 await user.should_see("Peak 10.0% of recorded maximum")
+                await user.should_see("Model cutoff 30. Mar 26")
+                await user.should_see("All times are German local time")
                 await user.should_not_see("Observation coverage is unverified")
                 await user.should_not_see("Forecast ready: continuous operation assumed")
                 await user.should_see("Forecast ready")
@@ -873,7 +875,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             frame, origin, origin, origin, "Europe/Berlin", False
         )
         summary = predictions.BestLocationResult(
-            "Grenzweg", "wild boar", origin, "Europe/Berlin", ("offline",), False
+            "Grenzweg", "wild boar", pd.Timestamp("2026-12-13T04:00Z"),
+            "UTC", ("offline",), False
         )
         with (
             patch.object(predictions, "read_model", return_value={
@@ -893,6 +896,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("wild boar")
                 await user.should_see("offline")
                 await user.should_see("Best available location")
+                await user.should_see("13.12.2026 05:00–06:00 CET")
+                await user.should_see("Busiest hour across species")
 
     async def test_predictions_page_explains_recent_history_forecast(self):
         import pandas as pd

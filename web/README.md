@@ -371,6 +371,9 @@ species-specific percentages. It shows the leading species and the peak
 combined hour for that location. Unavailable locations and weather fallbacks
 are reported. Camera placement, trigger settings and multiple images per visit
 affect the ranking; it is not a count of individual animals.
+All prediction-page times use German local time (Europe/Berlin), including
+daylight-saving changes. Busiest-hour labels show the start and end of the
+one-hour forecast interval.
 
 When the default model checkpoint is absent, the page uses a recent-history
 baseline. For each future local hour, it averages the camera's image counts at
