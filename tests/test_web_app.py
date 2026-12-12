@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
@@ -14,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import httpx
-from nicegui import run, ui
+from nicegui import core, run, ui
 from nicegui.testing.user import User
 from PIL import Image
 from src.labelling.label_data import format_datetime
@@ -221,6 +222,81 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         Image.new("RGB", (16, 16), "green").save(path, exif=exif)
         return path
 
+    async def test_gallery_page_loading_keeps_event_loop_responsive(self):
+        self.write_valid_review_data()
+        loop = asyncio.get_running_loop()
+        responsive = []
+        original_load = gallery.load_rows
+
+        def slow_load(path):
+            heartbeat = threading.Event()
+            loop.call_soon_threadsafe(heartbeat.set)
+            responsive.append(heartbeat.wait(timeout=0.2))
+            return original_load(path)
+
+        with patch.object(gallery, "load_rows", side_effect=slow_load):
+            for path in ("/", "/gallery"):
+                with self.subTest(path=path):
+                    responsive.clear()
+                    async with self.app_user(path) as user:
+                        await user.should_see(
+                            "View full gallery" if path == "/" else "Gallery"
+                        )
+                        self.assertTrue(responsive)
+                        self.assertTrue(all(responsive), "Dataset loading blocked the heartbeat")
+
+    async def test_recent_gallery_refresh_keeps_event_loop_responsive(self):
+        self.write_valid_review_data()
+        loop = asyncio.get_running_loop()
+        responsive = []
+        original_load = gallery.load_rows
+
+        def slow_load(path):
+            heartbeat = threading.Event()
+            loop.call_soon_threadsafe(heartbeat.set)
+            responsive.append(heartbeat.wait(timeout=0.2))
+            return original_load(path)
+
+        with patch.object(gallery.ui, "timer") as timer:
+            async with self.app_user("/") as user:
+                refresh = timer.call_args_list[0].args[1]
+                with patch.object(gallery, "load_rows", side_effect=slow_load):
+                    await refresh()
+                await user.should_see("View full gallery")
+                self.assertTrue(responsive)
+                self.assertTrue(all(responsive), "Dataset refresh blocked the heartbeat")
+
+    async def test_gallery_waits_for_slow_dataset(self):
+        self.write_valid_review_data()
+        original_load = gallery.load_rows
+
+        def slow_load(path):
+            threading.Event().wait(timeout=3.2)
+            return original_load(path)
+
+        with patch.object(gallery, "load_rows", side_effect=slow_load):
+            async with self.app_user("/gallery") as user:
+                await user.should_see("Gallery")
+
+    async def test_connection_survives_a_delayed_heartbeat(self):
+        async with self.http_client() as client:
+            with patch.object(core.sio.eio, "ping_interval", 0.01):
+                endpoint = "/_nicegui_ws/socket.io/"
+                query = {"EIO": "4", "transport": "polling"}
+                response = await client.get(endpoint, params=query)
+                self.assertEqual(response.status_code, 200)
+                query["sid"] = json.loads(response.text[1:])["sid"]
+                try:
+                    ping = await client.get(endpoint, params=query)
+                    self.assertEqual(ping.text, "2")
+                    await asyncio.sleep(5)
+                    pong = await client.post(endpoint, params=query, content="3")
+                    self.assertEqual(pong.status_code, 200)
+                    next_ping = await client.get(endpoint, params=query)
+                    self.assertEqual(next_ping.text, "2")
+                finally:
+                    await client.post(endpoint, params=query, content="1")
+
     def test_cloud_image_url_encodes_nested_path_segments(self):
         images_root = self.root / "images"
         image_path = images_root / "2026" / "München" / "fox 1.jpg"
@@ -348,7 +424,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             "/ballistics",
             "/status",
         ):
-            with self.subTest(path=path):
+            with (
+                self.subTest(path=path),
+                patch("web.camera_map.fetch_wind", return_value={}),
+                patch("web.ballistics.fetch_wind", return_value={}),
+            ):
                 async with self.app_user(path) as user:
                     drawers = user.find(kind=ui.left_drawer).elements
                     self.assertEqual(len(drawers), 1)
@@ -384,6 +464,19 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     self.assertFalse(drawer.props.get("mini"))
                     user.find(marker="navigation-toggle").click()
                     self.assertTrue(drawer.props.get("mini"))
+
+    async def test_ballistics_waits_for_initial_calculations(self):
+        def slow_wind(hours):
+            threading.Event().wait(timeout=3.2)
+            return 0.0, 0
+
+        with (
+            patch("web.ballistics.get_max_seat_wind", side_effect=slow_wind),
+            patch("web.ballistics.fetch_wind", return_value={}),
+        ):
+            async with self.app_user("/ballistics") as user:
+                await user.should_see("Ballistics & Wind Drift")
+                await user.should_see(marker="ballistics-svg")
 
     async def test_visitor_cannot_open_admin_pages(self):
         with patch.object(web_app, "VISITOR_MODE", True, create=True):
@@ -1303,7 +1396,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 refresh = next(
                     call.args[1] for call in timer.call_args_list if call.args[0] == 60
                 )
-                refresh()
+                await refresh()
                 await user.should_not_see(marker="longest-sightings-table")
                 await user.should_not_see(kind=ui.label, content="Longest visits")
 
@@ -1379,7 +1472,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
                 self.write_csv(fields, rows)
-                timer.call_args_list[0].args[1]()
+                await timer.call_args_list[0].args[1]()
                 await user.should_see("4 images")
                 self.assertIn("(3)", fox.text)
                 self.assertEqual(fox.props.get("aria-pressed"), "true")
@@ -1685,7 +1778,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
                 self.write_csv(fields, rows)
-                refresh()
+                await refresh()
                 await user.should_see("1 images")
                 sources = [
                     image.source
@@ -1732,7 +1825,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         },
                     ],
                 )
-                timer.call_args_list[0].args[1]()
+                await timer.call_args_list[0].args[1]()
                 await user.should_see("1 images")
                 await user.should_see("🦡 badger")
                 await user.should_not_see("Automatic:")
@@ -1748,7 +1841,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertNotIn("<text", image.content)
                 self.write_original_image("new-arrival.jpg", now)
-                timer.call_args_list[0].args[1]()
+                await timer.call_args_list[0].args[1]()
                 await user.should_see("1 images")
 
     def test_original_capture_time_preserves_embedded_exif_offset(self):
@@ -2187,7 +2280,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             async with self.app_user("/") as user:
                 await user.should_see("Recent images unavailable")
                 self.write_csv(["location_id", "image_file", "class"], [])
-                timer.call_args_list[0].args[1]()
+                await timer.call_args_list[0].args[1]()
                 await user.should_see("No sightings in the last 24 hours")
                 await user.should_not_see("Recent images unavailable")
 
@@ -2267,7 +2360,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 ).click()
                 await user.should_see("49 / 49")
                 self.write_csv(["location_id", "image_file", "timestamp_exif", "class"], [])
-                timer.call_args_list[0].args[1]()
+                await timer.call_args_list[0].args[1]()
                 user.find(marker="recent-image-previous").click()
                 await user.should_see("48 / 49")
                 user.find(marker="recent-image-next").click()

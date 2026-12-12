@@ -285,7 +285,7 @@ async def home_page() -> None:
             ui.label(
                 "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics."
             ).classes("text-base text-gray-700 max-w-xl")
-        progress_refresh = build_recent_gallery(
+        progress_refresh = await build_recent_gallery(
             DEFAULT_CSV,
             image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
             after_heading=build_home_job_progress,
@@ -578,11 +578,11 @@ def review_page() -> None:
     build_default_review_page()
 
 
-@ui.page("/gallery")
-def gallery_page() -> None:
+@ui.page("/gallery", response_timeout=60)
+async def gallery_page() -> None:
     add_navigation("/gallery")
     add_brand_logo()
-    build_gallery_page(
+    await build_gallery_page(
         DEFAULT_CSV, image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL")
     )
 
@@ -601,7 +601,7 @@ async def camera_map_page() -> None:
     await build_camera_map_page(DEFAULT_CSV)
 
 
-@ui.page("/ballistics")
+@ui.page("/ballistics", response_timeout=60)
 async def ballistics_page() -> None:
     add_navigation("/ballistics")
     add_brand_logo()
@@ -977,4 +977,5 @@ ui.run_with(
     title="wildl-id | Wildlife Identification",
     favicon=ASSETS_DIRECTORY / "wildl-id-icon.svg",
     mount_path="/",
+    reconnect_timeout=30,
 )

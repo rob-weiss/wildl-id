@@ -2,6 +2,7 @@
 
 import calendar
 import csv
+import logging
 import math
 import re
 import unicodedata
@@ -10,7 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
-from nicegui import ui
+from nicegui import run, ui
 from PIL import Image
 from src.labelling import label_data
 from src.labelling.label_data import format_date, format_datetime
@@ -38,6 +39,7 @@ from src.visits import (
 )
 
 LOCAL_IMAGE_ROUTE = "/local-images"
+logger = logging.getLogger(__name__)
 PAGE_SIZE = 48
 VISIT_COLOURS = (
     "#52694b",
@@ -1200,7 +1202,7 @@ def build_image_viewer(items, boxes, compact=False):
     return open_image, close_image_viewer
 
 
-def build_recent_gallery(
+async def build_recent_gallery(
     csv_path, images_dir=None, image_base_url=None, after_heading=None, show_review=True
 ):
     images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
@@ -1320,8 +1322,7 @@ def build_recent_gallery(
                     detailed=True,
                 )
 
-    def render_longest_sightings(rows):
-        visits = top_recent_visits(rows)
+    def render_longest_sightings(visits):
         longest_section.clear()
         longest_section.set_visibility(bool(visits))
         if not visits:
@@ -1362,29 +1363,34 @@ def build_recent_gallery(
                 "longest-sightings-table"
             )
 
-    def refresh():
+    def load_recent_data():
+        local_images = image_paths(images_dir)
+        try:
+            rows = load_rows(csv_path)
+        except FileNotFoundError:
+            if not local_images:
+                raise
+            rows = []
+        merged = rows_with_originals(rows, local_images)
+        visits = top_recent_visits(merged)
+        rows = recent_rows(with_visit_groups(merged))
+        available = [
+            (row, source)
+            for row in rows
+            if (
+                source := image_source(
+                    row, local_images, Path(images_dir), image_base_url
+                )
+            )
+        ]
+        return visits, rows, available
+
+    async def refresh():
         nonlocal missing_count
         try:
-            local_images = image_paths(images_dir)
-            try:
-                rows = load_rows(csv_path)
-            except FileNotFoundError:
-                if not local_images:
-                    raise
-                rows = []
-            merged = rows_with_originals(rows, local_images)
-            render_longest_sightings(merged)
-            rows = recent_rows(with_visit_groups(merged))
-            all_items[:] = [
-                (row, source)
-                for row in rows
-                if (
-                    source := image_source(
-                        row, local_images, Path(images_dir), image_base_url
-                    )
-                )
-            ]
+            visits, rows, available = await run.io_bound(load_recent_data)
         except OSError, ValueError, csv.Error:
+            logger.exception("Could not load recent gallery data")
             status.set_text("Recent images unavailable")
             all_items.clear()
             items.clear()
@@ -1394,28 +1400,36 @@ def build_recent_gallery(
             longest_section.clear()
             longest_section.set_visibility(False)
             return
+        render_longest_sightings(visits)
+        all_items[:] = available
         missing_count = len(rows) - len(all_items)
         update_counts()
         apply_species()
 
     boxes.listeners.append(show_page)
-    refresh()
+    await refresh()
     ui.timer(60, refresh, immediate=False)
     return refresh_after_heading
 
 
-def build_gallery_page(csv_path, images_dir=None, image_base_url=None, today=None):
+async def build_gallery_page(csv_path, images_dir=None, image_base_url=None, today=None):
     ui.label("Gallery").classes("text-xl font-semibold")
-    try:
+    images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
+
+    def load_gallery_data():
         rows = load_rows(csv_path)
+        local_images = image_paths(images_dir)
+        rows = with_visit_groups(rows_with_originals(rows, local_images))
+        return rows, local_images
+
+    try:
+        rows, local_images = await run.io_bound(load_gallery_data)
     except (OSError, ValueError, csv.Error) as error:
+        logger.exception("Could not load gallery data")
         ui.label("Gallery data unavailable").classes("text-lg font-semibold")
         ui.label(str(error))
         return
 
-    images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
-    local_images = image_paths(images_dir)
-    rows = with_visit_groups(rows_with_originals(rows, local_images))
     labels = {
         str(value).strip()
         for row in rows

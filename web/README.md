@@ -39,8 +39,14 @@ arrow keys navigate and Escape closes it. Navigation covers all
 matching images, including other thumbnail pages. An open viewer keeps its
 image list stable during refresh; reopen it to browse the latest results.
 The gallery reloads the CSV and image availability every minute
-without reloading the page; older sightings drop out automatically. Results
-are paginated when there are more than 48 images. Discovery is read-only and
+without reloading the page; older sightings drop out automatically. Data
+is prepared in a background thread, including initial home and gallery loads,
+so dataset reads and visit grouping do not block live WebSocket heartbeats.
+Connections allow a 30-second reconnection window for transient delays and
+backgrounded browser tabs.
+Gallery and Ballistics page loads allow up to 60 seconds for data preparation,
+weather requests, and initial chart calculations.
+Results are paginated when there are more than 48 images. Discovery is read-only and
 never creates or changes labels.
 
 Below the recent images, **Longest sightings** lists the longest positive
