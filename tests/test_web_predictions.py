@@ -108,17 +108,17 @@ class PredictionTests(unittest.TestCase):
         )
         self.assertEqual(set(result.frame.method), {"baseline"})
 
-    def test_best_location_uses_all_species_and_hours_not_relative_indices(self):
+    def test_best_locations_match_species_relative_peaks_and_times(self):
         origin = pd.Timestamp("2026-10-31T07:00Z")
         frames = {
             "A": pd.DataFrame([
                 {"species": "fox", "valid_time": origin, "expected_count": 4.0, "activity_index": 0.9},
-                {"species": "wild boar", "valid_time": origin, "expected_count": 0.0, "activity_index": 0.0},
+                {"species": "wild boar", "valid_time": origin, "expected_count": 100.0, "activity_index": 0.05},
                 {"species": "crow", "valid_time": origin, "expected_count": 100.0, "activity_index": 1.0},
             ]),
             "B": pd.DataFrame([
                 {"species": "fox", "valid_time": origin, "expected_count": 2.0, "activity_index": 0.01},
-                {"species": "wild boar", "valid_time": origin + pd.Timedelta(hours=1), "expected_count": 3.0, "activity_index": 0.02},
+                {"species": "wild boar", "valid_time": origin + pd.Timedelta(hours=1), "expected_count": 3.0, "activity_index": 0.2},
             ]),
         }
 
@@ -131,15 +131,23 @@ class PredictionTests(unittest.TestCase):
             result = predictions.best_location_forecast(
                 self.csv_path, self.model_path, ["A", "B"], now=self.now
             )
-        self.assertEqual(result.location, "B")
-        self.assertEqual(result.species, "wild boar")
-        self.assertEqual(result.peak_time, origin + pd.Timedelta(hours=1))
+        self.assertEqual(set(result.best_by_species), RECENT_SPECIES)
+        self.assertEqual(result.best_by_species["fox"].location, "A")
+        self.assertEqual(result.best_by_species["fox"].peak_time, origin)
+        self.assertEqual(result.best_by_species["fox"].activity_index, 0.9)
+        self.assertEqual(result.best_by_species["wild boar"].location, "B")
+        self.assertEqual(result.best_by_species["wild boar"].peak_time, origin + pd.Timedelta(hours=1))
+        self.assertEqual(result.best_by_species["wild boar"].activity_index, 0.2)
+        self.assertIsNone(result.best_by_species["hare"])
+        self.assertEqual(result.combined.location, "A")
+        self.assertEqual(result.combined.peak_time, origin)
         self.assertEqual(result.unavailable, ())
 
     def test_best_location_reports_unavailable_cameras_and_zero_activity(self):
         origin = pd.Timestamp("2026-10-31T07:00Z")
         frame = pd.DataFrame([
-            {"species": "fox", "valid_time": origin, "expected_count": 0.0},
+            {"species": "fox", "valid_time": origin, "expected_count": 0.0, "activity_index": 0.0},
+            {"species": "hare", "valid_time": origin, "expected_count": 1.0, "activity_index": np.nan},
         ])
 
         def forecast(_csv, _model, location, **_kwargs):
@@ -154,7 +162,8 @@ class PredictionTests(unittest.TestCase):
                 result = predictions.best_location_forecast(
                     self.csv_path, self.model_path, ["online", "offline"], now=self.now
                 )
-        self.assertIsNone(result.location)
+        self.assertTrue(all(value is None for value in result.best_by_species.values()))
+        self.assertEqual(result.combined.location, "online")
         self.assertEqual(result.unavailable, ("offline",))
 
     def test_environmental_model_uses_moon_and_weather_at_prediction(self):

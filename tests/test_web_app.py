@@ -874,9 +874,16 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         result = predictions.ForecastResult(
             frame, origin, origin, origin, "Europe/Berlin", False
         )
+        species_results = {species: None for species in gallery.RECENT_SPECIES}
+        species_results["wild boar"] = predictions.SpeciesLocation(
+            "Grenzweg", pd.Timestamp("2026-12-13T04:00Z"), 0.2
+        )
+        species_results["fox"] = predictions.SpeciesLocation(
+            "Eichelesgarten", pd.Timestamp("2026-12-13T02:00Z"), 0.9
+        )
         summary = predictions.BestLocationResult(
-            "Grenzweg", "wild boar", pd.Timestamp("2026-12-13T04:00Z"),
-            "UTC", ("offline",), False
+            species_results, ("offline",), False,
+            predictions.CombinedLocation("Grenzweg", pd.Timestamp("2026-12-13T04:00Z")),
         )
         with (
             patch.object(predictions, "read_model", return_value={
@@ -892,12 +899,20 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     if call.args[1].__name__ == "refresh_summary"
                 )
                 await callback()
-                await user.should_see("Grenzweg")
-                await user.should_see("wild boar")
                 await user.should_see("offline")
-                await user.should_see("Best available location")
-                await user.should_see("13.12.2026 05:00–06:00 CET")
-                await user.should_see("Busiest hour across species")
+                await user.should_see("Overall predicted camera activity: Grenzweg")
+                await user.should_see("Combined busiest hour")
+                self.assertEqual(len(user.find(marker="forecast-best-hare").elements), 1)
+                boar = next(iter(user.find(marker="forecast-best-wild-boar").elements))
+                fox = next(iter(user.find(marker="forecast-best-fox").elements))
+                hare = next(iter(user.find(marker="forecast-best-hare").elements))
+                self.assertIn("Grenzweg", boar.text)
+                self.assertIn("13.12.2026 05:00–06:00 CET", boar.text)
+                self.assertIn("20.0%", boar.text)
+                self.assertIn("Eichelesgarten", fox.text)
+                self.assertIn("13.12.2026 03:00–04:00 CET", fox.text)
+                self.assertIn("90.0%", fox.text)
+                self.assertIn("unavailable", hare.text.lower())
 
     async def test_predictions_page_explains_recent_history_forecast(self):
         import pandas as pd
@@ -1424,7 +1439,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 return "camera1"
             if function is predictions.best_location_forecast:
                 return predictions.BestLocationResult(
-                    "camera1", "fox", origin, "Europe/Berlin", (), False
+                    {species: None for species in gallery.RECENT_SPECIES}, (), False
                 )
             calls.append(args[2])
             if block_next["enabled"] and not started.is_set():

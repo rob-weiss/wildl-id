@@ -361,16 +361,23 @@ The list ranks cameras for the selected window by that gap, smallest first.
 Open `/predictions` for the next 24 elapsed hours of hourly activity for the same
 seven species as the home gallery. Select a camera to see the peak hour and
 activity as a percentage of the busiest complete hour ever recorded for that
-camera and species. The index is not a probability and cannot be compared
-between species or cameras. Values may exceed 100% when the forecast exceeds
-the recorded peak. Without a recorded peak, the index is unavailable.
+camera and species. The index is not a probability or a measure of absolute
+activity comparable between species or cameras. Values may exceed 100% when the
+forecast exceeds the recorded peak. Without a recorded peak, the index is
+unavailable.
 
-The best-location summary compares the combined 24-hour predicted camera
-activity across all relevant species at each available location, not the
-species-specific percentages. It shows the leading species and the peak
-combined hour for that location. Unavailable locations and weather fallbacks
-are reported. Camera placement, trigger settings and multiple images per visit
-affect the ranking; it is not a count of individual animals.
+The best-location summary lists each species from `config/relevant_species.json`
+and selects the available camera with the highest hourly relative forecast
+during the next 24 hours. Its percentage and hour match that camera's species
+chart. Locations without a recorded peak or with no positive relative forecast
+cannot win. Unavailable locations and weather fallbacks are reported.
+The ranking compares each camera against its own historical peak, not against
+an absolute activity standard, and is not a count of individual animals.
+The separate overall location ranks the combined 24-hour predicted camera
+activity across species and shows the busiest combined hour; it does not rank
+relative percentages. The combined hour can differ from any species' peak.
+Camera placement, trigger settings and multiple images per visit affect this
+ranking; it is not a count of individual animals.
 All prediction-page times use German local time (Europe/Berlin), including
 daylight-saving changes. Busiest-hour labels show the start and end of the
 one-hour forecast interval.

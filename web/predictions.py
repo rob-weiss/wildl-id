@@ -52,13 +52,24 @@ class ForecastResult:
 
 
 @dataclass(frozen=True)
+class SpeciesLocation:
+    location: str
+    peak_time: pd.Timestamp
+    activity_index: float
+
+
+@dataclass(frozen=True)
+class CombinedLocation:
+    location: str
+    peak_time: pd.Timestamp
+
+
+@dataclass(frozen=True)
 class BestLocationResult:
-    location: str | None
-    species: str | None
-    peak_time: pd.Timestamp | None
-    local_timezone: str | None
+    best_by_species: dict[str, SpeciesLocation | None]
     unavailable: tuple[str, ...]
     weather_unavailable: bool
+    combined: CombinedLocation | None = None
 
 
 def configured_model_path() -> Path:
@@ -429,8 +440,11 @@ def forecast_next24(
 
 def best_location_forecast(csv_path: Path, model_path: Path, locations, now=None):
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
-    best = None
-    best_total = 0.0
+    best: dict[str, SpeciesLocation | None] = {
+        species: None for species in sorted(RECENT_SPECIES)
+    }
+    combined = None
+    combined_total = 0.0
     unavailable = []
     weather_unavailable = False
     for location in sorted(locations):
@@ -443,16 +457,27 @@ def best_location_forecast(csv_path: Path, model_path: Path, locations, now=None
             unavailable.append(location)
             continue
         weather_unavailable |= result.weather_status is not None
-        frame = result.frame[result.frame.species.isin(RECENT_SPECIES)]
-        total = frame.expected_count.sum()
-        if total > best_total:
-            best_total = total
-            species = frame.groupby("species").expected_count.sum().idxmax()
-            peak_time = frame.groupby("valid_time").expected_count.sum().idxmax()
-            best = (location, species, peak_time, result.local_timezone)
-    return BestLocationResult(
-        *(best or (None, None, None, None)), tuple(unavailable), weather_unavailable
-    )
+        relevant = result.frame[result.frame.species.isin(RECENT_SPECIES)]
+        total = relevant.expected_count.sum()
+        if total > combined_total:
+            combined_total = total
+            peak_time = relevant.groupby("valid_time").expected_count.sum().idxmax()
+            combined = CombinedLocation(location, peak_time)
+        for species in best:
+            frame = result.frame.loc[
+                (result.frame.species == species) & result.frame.activity_index.notna()
+            ]
+            if frame.empty:
+                continue
+            peak = frame.loc[frame.activity_index.idxmax()]
+            previous = best[species]
+            if peak.activity_index > 0 and (
+                previous is None or peak.activity_index > previous.activity_index
+            ):
+                best[species] = SpeciesLocation(
+                    location, peak.valid_time, float(peak.activity_index)
+                )
+    return BestLocationResult(best, tuple(unavailable), weather_unavailable, combined)
 
 
 def forecast_hour_label(stamp: pd.Timestamp) -> str:
@@ -540,13 +565,27 @@ async def build_predictions_page(csv_path: Path) -> None:
             "text-sm text-gray-600"
         )
         with ui.column().classes("w-full gap-1 border rounded p-3"):
-            ui.label("Best location in the next 24 hours").classes("text-lg font-medium")
+            ui.label("Best location by species in the next 24 hours").classes(
+                "text-lg font-medium"
+            )
+            summary_overall = ui.label().classes("text-sm font-medium")
             summary_title = ui.label("Comparing locations...").mark("forecast-best-location")
-            summary_details = ui.label().classes("text-sm")
+            summary_species = {
+                species: ui.label().classes("text-sm").mark(
+                    f"forecast-best-{species.replace(' ', '-')}"
+                )
+                for species in sorted(RECENT_SPECIES)
+            }
             summary_warning = ui.label().classes("text-sm text-amber-800")
             ui.label(
-                "Ranked by combined predicted camera activity across species, not "
-                "animal counts. Camera placement and settings affect comparisons."
+                "Ranked by each location's predicted peak relative to its own "
+                "recorded peak, matching the charts. Different baselines mean the "
+                "ranking does not compare absolute animal activity."
+            ).classes("text-xs text-gray-600")
+            ui.label(
+                "The overall location uses total predicted camera activity across "
+                "species, not the relative percentages or a count of animals. "
+                "Camera placement, settings and multiple images per visit affect it."
             ).classes("text-xs text-gray-600")
         with ui.row().classes("w-full items-center gap-3"):
             camera = (
@@ -704,15 +743,24 @@ async def build_predictions_page(csv_path: Path) -> None:
             summary = await run.io_bound(
                 best_location_forecast, csv_path, model_path, locations
             )
-            if summary.location is None:
-                summary_title.set_text("No location with predicted activity is available")
-                summary_details.set_text("")
+            if summary.combined is None:
+                summary_overall.set_text("Overall predicted camera activity: unavailable")
             else:
-                summary_title.set_text(f"Best available location: {summary.location}")
-                summary_details.set_text(
-                    f"Most active species: {summary.species} | "
-                    f"Busiest hour across species: {forecast_hour_label(summary.peak_time)}"
+                summary_overall.set_text(
+                    f"Overall predicted camera activity: {summary.combined.location} | "
+                    f"Combined busiest hour: {forecast_hour_label(summary.combined.peak_time)}"
                 )
+            summary_title.set_text("Highest relative peak among available locations")
+            for species, label in summary_species.items():
+                best = summary.best_by_species[species]
+                text = (
+                    f"{species.capitalize()}: {best.location} | "
+                    f"{best.activity_index * 100:.1f}% | "
+                    f"Busiest hour: {forecast_hour_label(best.peak_time)}"
+                    if best is not None
+                    else f"{species.capitalize()}: unavailable (no positive relative forecast)"
+                )
+                label.set_text(text)
             warnings = []
             if summary.unavailable:
                 warnings.append("Unavailable locations: " + ", ".join(summary.unavailable))
@@ -721,8 +769,10 @@ async def build_predictions_page(csv_path: Path) -> None:
             summary_warning.set_text(" | ".join(warnings))
         except (ForecastUnavailable, OSError, ValueError, KeyError) as error:
             logging.warning("Location summary unavailable: %s", error)
+            summary_overall.set_text("")
             summary_title.set_text(f"Location summary unavailable: {error}")
-            summary_details.set_text("")
+            for label in summary_species.values():
+                label.set_text("")
             summary_warning.set_text("")
         finally:
             state["summary_loading"] = False
