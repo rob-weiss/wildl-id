@@ -378,14 +378,40 @@ The segmented control can instead show each species' activity relative to the
 highest hourly average among the forecast hours. This index is not a probability
 and cannot be compared between species; it is unavailable without sightings.
 
-Install the saved numeric checkpoint as
-`models/activity_forecast/poisson/metadata.json`. The existing read-only `models/`
-mount makes it available inside the container; model artefacts are not committed
-or baked into the image. Direct Python launches may override the path with
-`WILDL_ID_FORECAST_MODEL`. A missing explicitly configured model or an incompatible
-model shows an unavailable state. An installed model uses the count-only Poisson
-model family from the exploratory comparison, not neural/weather candidates.
-Its relative index uses the saved training reference instead of the recent peak.
+Train and evaluate a count-only model with:
+
+```sh
+OPENBLAS_NUM_THREADS=1 .venv/bin/python -m src.forecasting.train \
+  --output models/activity_forecast/poisson/metadata.json
+```
+
+The trainer uses image labels, camera locations, local hour and season, sun
+position, and the previous seven days of counts. It assumes cameras operated
+continuously between their first and last records and uploads were complete.
+It cannot identify outages or missing uploads. It excludes the first and last
+partial hours and future-dated images, and does not infer operation outside
+the observed span. Camera timestamps without offsets are interpreted as fixed
+UTC+01:00, matching the page.
+
+Forecast origins are sampled 25 hours apart to cover all hours of the day.
+The last 60 days form a chronological evaluation period by default; change
+this with `--validation-days`. For each camera and species, a trained model is
+used only when that period contains at least 14 days of forecast hours and five
+positive hours, the earlier training period contains at least 30 positive hours,
+and its mean squared error is lower than the seven-day same-hour baseline.
+Other combinations use that baseline. Mean squared error evaluates expected
+image counts; mean absolute error is also recorded in the checkpoint. These are
+retrospective model-selection results, not an independent reliability guarantee:
+historical labels and uploads may have changed since the forecast dates.
+
+The existing read-only `models/` mount makes the checkpoint available inside
+both containers; model artefacts are not committed or baked into the image.
+Direct Python launches may override the path with `WILDL_ID_FORECAST_MODEL`.
+A missing explicitly configured model or an incompatible model shows an
+unavailable state. Weather, moon phase and release events are not included:
+historical as-issued weather forecasts and structured release records were not
+available for a leakage-safe comparison. The model's relative index uses the
+saved training reference instead of the recent peak.
 
 Forecasts are exploratory, not presence probabilities. The model's recorded
 camera-clock, location and ingestion-delay settings are honoured, and its
@@ -393,11 +419,12 @@ training cutoff is checked. The display reports the last record and, for the
 fitted model, its cutoff. Future image timestamps are excluded, manual labels override
 automatic labels, and repeated boxes do not increase an image/species count.
 
-Seven days of context are required. For the fitted model, if the latest capture
-predates the final completed context hour, the page leaves charts empty by default.
-**Assume continuous observation** explicitly permits filling that trailing gap
-with zero sightings. It is off by default and resets for each page visit. Do not
-rely on either method during known camera downtime or incomplete uploads.
+Seven days of context are required. **Assume continuous observation** is on by
+default based on the stated 24/7 operation; it permits treating a trailing gap as
+zero sightings. Turn it off when operation or upload completeness is uncertain.
+The page refuses cameras without any records in the past seven days and warns
+when the last record is over 24 hours old. Do not rely on either method during
+known camera downtime or incomplete uploads.
 Relative indices are missing rather than invented when a positive reference is
 unavailable; clipped indices and model fallbacks are identified per species.
 

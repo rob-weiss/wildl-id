@@ -139,6 +139,11 @@ def read_model(path: Path) -> dict:
                     model["intercept"]
                 ):
                     raise ValueError("Invalid model parameters")
+                if "enabled_sites" in model and (
+                    not isinstance(model["enabled_sites"], list)
+                    or not set(model["enabled_sites"]).issubset(sites)
+                ):
+                    raise ValueError("Invalid model site support")
         for site in bundle["config"]["sites"]:
             ZoneInfo(site["local_timezone"])
             if (
@@ -264,9 +269,13 @@ def forecast_next24(
             "Seven days of camera observation coverage are unavailable"
         )
     assumed_gap = latest.floor("h") < history_end - pd.Timedelta(hours=1)
-    if baseline_only and not (
-        (observations.timestamp >= hours[0]) & (observations.timestamp < history_end)
-    ).any():
+    if latest < hours[0] or (
+        baseline_only
+        and not (
+            (observations.timestamp >= hours[0])
+            & (observations.timestamp < history_end)
+        ).any()
+    ):
         raise ForecastUnavailable("No recent camera records in the past seven days")
     if assumed_gap and not (assume_continuous or baseline_only):
         raise ForecastUnavailable("Recent observation coverage is incomplete")
@@ -321,7 +330,9 @@ def forecast_next24(
         means = baseline
         method = "recent-history" if baseline_only else (
             "baseline"
-            if model is None or location_id not in bundle["sites"]
+            if model is None
+            or location_id not in bundle["sites"]
+            or location_id not in model.get("enabled_sites", bundle["sites"])
             else "poisson"
         )
         if method == "poisson":
@@ -432,7 +443,8 @@ async def build_predictions_page(csv_path: Path) -> None:
         method_label = ui.label().classes("text-sm text-gray-600")
         ui.label(
             "Forecasts estimate camera images, not animals or presence probabilities. "
-            "No weather is used. Camera operation and complete uploads are assumed."
+            "Weather, moon phase and release events are not used. "
+            "Camera operation and complete uploads are assumed."
         ).classes("text-sm text-amber-800")
         ui.label(
             "Relative activity is scaled separately for each species; "
@@ -458,7 +470,7 @@ async def build_predictions_page(csv_path: Path) -> None:
                 .mark("forecast-refresh")
             )
             refresh_button.tooltip("Refresh forecasts")
-        assumption = ui.checkbox("Assume continuous observation", value=False).mark(
+        assumption = ui.checkbox("Assume continuous observation", value=True).mark(
             "forecast-assumption"
         )
         ui.label("Observation coverage is unverified").classes("text-sm text-amber-800")
@@ -502,6 +514,8 @@ async def build_predictions_page(csv_path: Path) -> None:
                         caption += " | No recent sightings; not proof of absence"
                 if (frame.method == "baseline").any():
                     caption += " | Recent-history fallback"
+                if (frame.method == "poisson").any():
+                    caption += " | Trained Poisson count forecast"
                 if relative and frame.activity_index.isna().all():
                     caption += " | Relative index unavailable"
                 elif relative and frame.clipped.any():
@@ -523,7 +537,7 @@ async def build_predictions_page(csv_path: Path) -> None:
             method_label.set_text(
                 "Recent-history forecast (no trained model installed)"
                 if baseline_only
-                else "Exploratory Poisson model"
+                else "Exploratory forecast (trained model where supported)"
             )
             assumption.set_visibility(not baseline_only)
             options = {
@@ -531,7 +545,7 @@ async def build_predictions_page(csv_path: Path) -> None:
                 for site in bundle["config"]["sites"]
             }
             selected = camera.value if camera.value in options else None
-            if selected is None and baseline_only:
+            if selected is None and len(options) > 1:
                 selected = await run.io_bound(most_recent_camera, csv_path, options)
             selected = selected or next(iter(options))
             camera.set_options(options, value=selected)
@@ -572,8 +586,7 @@ async def build_predictions_page(csv_path: Path) -> None:
                 else "Forecast ready"
             )
             if (
-                baseline_only
-                and pd.Timestamp.now(tz="UTC") - result.latest_record
+                pd.Timestamp.now(tz="UTC") - result.latest_record
                 > pd.Timedelta(days=1)
             ):
                 status.set_text(

@@ -818,16 +818,23 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 predictions, "forecast_next24", return_value=result
             ) as forecast,
+            patch("nicegui.ui.timer"),
         ):
             async with self.app_user("/predictions") as user:
                 await user.should_see("Next 24 hours")
-                await user.should_see("Exploratory Poisson model")
+                await user.should_see(
+                    "Exploratory forecast (trained model where supported)"
+                )
+                await user.should_see("Trained Poisson count forecast")
+                await user.should_see(
+                    "Weather, moon phase and release events are not used"
+                )
                 charts = user.find(kind=ui.echart).elements
                 self.assertEqual(len(charts), len(gallery.RECENT_SPECIES))
                 for chart in charts:
                     self.assertEqual(len(chart.options["series"][0]["data"]), 24)
                 self.assertEqual(forecast.call_args.args[2], "camera1")
-                self.assertFalse(forecast.call_args.kwargs["assume_continuous"])
+                self.assertTrue(forecast.call_args.kwargs["assume_continuous"])
 
     async def test_predictions_page_allows_slow_initial_forecast(self):
         async def slow_forecast(_):
@@ -1358,6 +1365,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         block_next = {"enabled": False}
 
         async def predict_in_background(function, *args, **kwargs):
+            if function is predictions.most_recent_camera:
+                return "camera1"
             calls.append(args[2])
             if block_next["enabled"] and not started.is_set():
                 started.set()

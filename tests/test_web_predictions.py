@@ -97,6 +97,15 @@ class PredictionTests(unittest.TestCase):
         np.testing.assert_allclose(result.frame.activity_index, 0.5)
         self.assertFalse(result.assumed_gap)
 
+    def test_unvalidated_camera_uses_recent_history_fallback(self):
+        for model in self.bundle["models"]:
+            model["enabled_sites"] = []
+        self.model_path.write_text(json.dumps(self.bundle))
+        result = predictions.forecast_next24(
+            self.csv_path, self.model_path, "camera", now=self.now
+        )
+        self.assertEqual(set(result.frame.method), {"baseline"})
+
     def test_stale_context_requires_explicit_assumption(self):
         self.write_rows(stale=True)
         with self.assertRaisesRegex(predictions.ForecastUnavailable, "coverage"):
@@ -112,6 +121,18 @@ class PredictionTests(unittest.TestCase):
         )
         self.assertTrue(result.assumed_gap)
         self.assertEqual(len(result.frame), 168)
+
+    def test_fitted_model_rejects_context_with_no_recent_records(self):
+        self.rows[-1]["timestamp_exif"] = "2026-10-22T01:00Z"
+        pd.DataFrame(self.rows).to_csv(self.csv_path, index=False)
+        with self.assertRaisesRegex(predictions.ForecastUnavailable, "No recent"):
+            predictions.forecast_next24(
+                self.csv_path,
+                self.model_path,
+                "camera",
+                assume_continuous=True,
+                now=self.now,
+            )
 
     def test_manual_labels_deduplication_and_future_records(self):
         index = self.species.index("roe deer")
