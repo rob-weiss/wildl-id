@@ -425,9 +425,8 @@ training cutoff is checked. The display reports the last record and, for the
 fitted model, its cutoff. Future image timestamps are excluded, manual labels override
 automatic labels, and repeated boxes do not increase an image/species count.
 
-Seven days of context are required. **Assume continuous observation** is on by
-default based on the stated 24/7 operation; it permits treating a trailing gap as
-zero sightings. Turn it off when operation or upload completeness is uncertain.
+Seven days of context are required. The page assumes continuous observation
+based on the stated 24/7 operation and treats a trailing gap as zero sightings.
 The page refuses cameras without any records in the past seven days and warns
 when the last record is over 24 hours old. Do not rely on either method during
 known camera downtime or incomplete uploads.

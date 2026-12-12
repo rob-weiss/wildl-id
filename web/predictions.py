@@ -500,10 +500,6 @@ async def build_predictions_page(csv_path: Path) -> None:
                 .mark("forecast-refresh")
             )
             refresh_button.tooltip("Refresh forecasts")
-        assumption = ui.checkbox("Assume continuous observation", value=True).mark(
-            "forecast-assumption"
-        )
-        ui.label("Observation coverage is unverified").classes("text-sm text-amber-800")
         status = ui.label().classes("text-sm font-medium").mark("forecast-status")
         dates = ui.label().classes("text-sm text-gray-600")
         provenance = ui.label().classes("text-sm text-gray-600")
@@ -561,7 +557,6 @@ async def build_predictions_page(csv_path: Path) -> None:
         state["loading"] = True
         refresh_button.disable()
         camera.disable()
-        assumption.disable()
         submitted_inputs = None
         try:
             model_path = configured_model_path()
@@ -572,7 +567,6 @@ async def build_predictions_page(csv_path: Path) -> None:
                 if baseline_only
                 else "Exploratory forecast (trained model where supported)"
             )
-            assumption.set_visibility(not baseline_only)
             options = {
                 site["location_id"]: site["location_id"]
                 for site in bundle["config"]["sites"]
@@ -582,7 +576,7 @@ async def build_predictions_page(csv_path: Path) -> None:
                 selected = await run.io_bound(most_recent_camera, csv_path, options)
             selected = selected or next(iter(options))
             camera.set_options(options, value=selected)
-            submitted_inputs = (selected, bool(assumption.value))
+            submitted_inputs = selected
             state["result"] = None
             render()
             status.set_text("Updating forecasts...")
@@ -591,9 +585,9 @@ async def build_predictions_page(csv_path: Path) -> None:
                 csv_path,
                 model_path,
                 selected,
-                assume_continuous=assumption.value,
+                assume_continuous=True,
             )
-            if (camera.value, bool(assumption.value)) != submitted_inputs:
+            if camera.value != submitted_inputs:
                 return
             state["result"] = result
             first = result.origin.tz_convert(result.local_timezone)
@@ -613,17 +607,13 @@ async def build_predictions_page(csv_path: Path) -> None:
                     f" | Model cutoff {label_data.format_date(result.training_cutoff)}"
                 )
             provenance.set_text(provenance_text)
-            status.set_text(
-                "Forecast ready: continuous operation assumed"
-                if result.assumed_gap or baseline_only
-                else "Forecast ready"
-            )
+            status.set_text("Forecast ready")
             if (
                 pd.Timestamp.now(tz="UTC") - result.latest_record
                 > pd.Timedelta(days=1)
             ):
                 status.set_text(
-                    "Forecast ready: continuous operation assumed; last record over 24 hours ago"
+                    "Forecast ready: last record over 24 hours ago"
                 )
             if result.weather_status:
                 status.set_text(result.weather_status)
@@ -636,16 +626,14 @@ async def build_predictions_page(csv_path: Path) -> None:
             render()
             refresh_button.enable()
             camera.enable()
-            assumption.enable()
             state["loading"] = False
             if (
                 submitted_inputs is not None
-                and (camera.value, bool(assumption.value)) != submitted_inputs
+                and camera.value != submitted_inputs
             ):
                 await refresh()
 
     camera.on_value_change(lambda _: refresh())
-    assumption.on_value_change(lambda _: refresh())
     refresh_button.on_click(refresh)
     await refresh()
     ui.timer(60, refresh)

@@ -807,7 +807,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             origin - pd.Timedelta(hours=2),
             origin - pd.Timedelta(days=30),
             "Europe/Berlin",
-            False,
+            True,
         )
         with (
             patch.object(
@@ -827,6 +827,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 )
                 await user.should_see("Trained activity model")
                 await user.should_see("Peak 10.0% of recorded maximum")
+                await user.should_not_see("Observation coverage is unverified")
+                await user.should_not_see("Forecast ready: continuous operation assumed")
+                await user.should_see("Forecast ready")
+                await user.should_not_see("Assume continuous observation")
+                await user.should_not_see(marker="forecast-assumption")
                 await user.should_not_see("Images/hour")
                 await user.should_not_see("expected images")
                 charts = user.find(kind=ui.echart).elements
@@ -867,7 +872,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             ]
         )
         result = predictions.ForecastResult(
-            frame, origin, origin - pd.Timedelta(hours=2), None, "Europe/Berlin", True
+            frame, origin, origin - pd.Timedelta(hours=27), None, "Europe/Berlin", True
         )
         with (
             patch.object(
@@ -884,7 +889,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         ):
             async with self.app_user("/predictions") as user:
                 await user.should_see("Recent-history forecast (no trained model installed)")
-                await user.should_see("Forecast ready: continuous operation assumed")
+                await user.should_see("Forecast ready: last record over 24 hours ago")
+                await user.should_not_see("Observation coverage is unverified")
+                await user.should_not_see("Forecast ready: continuous operation assumed")
                 await user.should_see("Seven-day same-hour average")
                 self.assertEqual(forecast.call_args.args[2], "new")
                 await user.should_not_see(marker="forecast-units")
@@ -1394,10 +1401,6 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 camera = next(iter(user.find(marker="forecast-camera").elements))
                 try:
                     self.assertFalse(camera.enabled)
-                    assumption = next(
-                        iter(user.find(marker="forecast-assumption").elements)
-                    )
-                    self.assertFalse(assumption.enabled)
                     camera.set_value("camera2")
                     await asyncio.sleep(0.01)
                 finally:
