@@ -11,9 +11,8 @@ the default Python 3.14.9 environment from the lockfile:
 uv sync --locked
 ```
 
-Python 3.14.9 is the project default. Python 3.10 is also supported; CI tests both
-Python 3.10 and 3.14. Python 3.15 is not yet supported because PyTorch has no
-compatible wheel.
+The project requires Python 3.14; CI tests Python 3.14. Python 3.15 is not yet
+supported because PyTorch has no compatible wheel.
 
 Copy camera exports into `data/<location>/` before organising images.
 
