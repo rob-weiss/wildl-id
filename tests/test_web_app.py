@@ -413,6 +413,26 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         async with self.app_user("/review") as user:
             await user.should_see("Review data unavailable")
 
+    def assert_footer_links(self, user):
+        footers = user.find(kind=ui.footer).elements
+        self.assertEqual(len(footers), 1)
+        links = [
+            element
+            for element in next(iter(footers)).descendants()
+            if isinstance(element, ui.link)
+        ]
+        self.assertEqual(
+            [(link.text, link.props["href"]) for link in links],
+            [
+                ("Homepage", "https://robinweiss.de"),
+                ("GitHub", "https://github.com/rob-weiss/wildl-id"),
+            ],
+        )
+        for link in links:
+            self.assertEqual(link.props["target"], "_blank")
+            self.assertIn("noopener", link.props["rel"].split())
+            self.assertIn("noreferrer", link.props["rel"].split())
+
     async def test_navigation_starts_as_icon_rail_on_every_page(self):
         for path in (
             "/",
@@ -430,6 +450,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 patch("web.ballistics.fetch_wind", return_value={}),
             ):
                 async with self.app_user(path) as user:
+                    self.assert_footer_links(user)
                     drawers = user.find(kind=ui.left_drawer).elements
                     self.assertEqual(len(drawers), 1)
                     drawer = next(iter(drawers))
@@ -489,6 +510,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
     async def test_visitor_navigation_excludes_admin_pages(self):
         with patch.object(web_app, "VISITOR_MODE", True, create=True):
             async with self.app_user("/gallery") as user:
+                self.assert_footer_links(user)
                 drawer = next(iter(user.find(kind=ui.left_drawer).elements))
                 links = {
                     item.props["href"]

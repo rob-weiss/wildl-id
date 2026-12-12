@@ -182,6 +182,15 @@ def add_navigation(current_path: str) -> None:
                         ui.item_label(title)
                     ui.tooltip(f"{title}: {description}")
 
+    with ui.footer(fixed=False, bordered=True).classes("bg-transparent px-6 py-3"):
+        with ui.row().classes("w-full justify-center gap-6 text-sm"):
+            ui.link("Homepage", "https://robinweiss.de", new_tab=True).props(
+                "rel='noopener noreferrer'"
+            )
+            ui.link(
+                "GitHub", "https://github.com/rob-weiss/wildl-id", new_tab=True
+            ).props("rel='noopener noreferrer'")
+
 
 @app.get("/health")
 def health() -> dict[str, str]:

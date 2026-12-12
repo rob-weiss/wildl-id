@@ -7,6 +7,11 @@ the other pages links to Review, Gallery, Visualisations, Predictions, and
 Camera map. It starts collapsed to icons; hover for a page name and summary, or
 expand it to show the navigation labels.
 
+Every application page, including visitor pages, has a footer with
+[Homepage](https://robinweiss.de) and
+[GitHub](https://github.com/rob-weiss/wildl-id) links. Both open in a new tab.
+The footer scrolls with the page rather than covering its content.
+
 The home page also shows a mini gallery of sightings captured in the last
 24 hours, newest first. It shows only the relevant species listed in
 `config/relevant_species.json` (roe deer, wild boar, badger, marten, fox, hare,
