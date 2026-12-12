@@ -187,6 +187,28 @@ class NotificationLogTests(unittest.TestCase):
             },
         )
 
+    def test_topic_status_identifies_secret_store_and_keeps_legacy_errors(self):
+        status_path = self.path.with_name("push_alerts_status.json")
+        checked = datetime(2026, 11, 1, 12, 30, tzinfo=UTC)
+        for failure, expected in (
+            (
+                "RuntimeError: ntfy topic is missing from Secret Service or keyring unavailable or locked",
+                "Secret Service topic missing or keyring locked/unavailable",
+            ),
+            (
+                "Daily summary: RuntimeError: ntfy topic is missing from Secret Service or keyring unavailable or locked",
+                "Secret Service topic missing or keyring locked/unavailable",
+            ),
+            (
+                "RuntimeError: ntfy topic is missing from macOS Keychain",
+                "Keychain topic missing",
+            ),
+        ):
+            with self.subTest(failure=failure):
+                notification_log.record_status(True, 0, (failure,), checked, status_path)
+                status = notification_log.latest_status(status_path)
+                self.assertEqual(status["failures"], [expected])
+
     def test_unwritable_log_does_not_raise(self):
         self.path.parent.parent.joinpath("logs").write_text("not a directory")
 

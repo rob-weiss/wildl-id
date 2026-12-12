@@ -209,5 +209,7 @@ def _status_failure(failure):
         return "Alert failed"
     if "ntfy topic is missing from macOS Keychain" in failure:
         return "Keychain topic missing"
+    if "ntfy topic is missing from Secret Service" in failure:
+        return "Secret Service topic missing or keyring locked/unavailable"
     match = re.search(r"\b([A-Za-z_][A-Za-z0-9_]*Error)\b", failure)
     return match.group(1) if match else "Alert failed"

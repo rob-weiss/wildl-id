@@ -92,6 +92,19 @@ class PushAlertTests(unittest.TestCase):
         self.assertFalse(result.enabled)
         self.assertFalse(self.state.exists())
 
+    def test_missing_topic_reports_platform_secret_store(self):
+        for platform, store in (("linux", "Secret Service"), ("darwin", "macOS Keychain")):
+            with self.subTest(platform=platform), patch("sys.platform", platform):
+                result = self.run_alerts(keychain=lambda *args: "")
+                self.assertEqual(result.sent, 0)
+                self.assertEqual(len(result.failures), 1)
+                self.assertIn(store, result.failures[0])
+                if platform == "linux":
+                    self.assertNotIn("macOS", result.failures[0])
+                    self.assertIn("locked", result.failures[0])
+                self.assertFalse(self.state.exists())
+                self.assertEqual(self.published, [])
+
     def test_first_run_marks_existing_images_seen_without_alerts(self):
         self.image("image_0000001.jpg", NOW)
 
@@ -284,12 +297,6 @@ class PushAlertTests(unittest.TestCase):
         self.assertIn("offline", failed.failures[0])
         self.assertEqual(retried.sent, 1)
 
-    def test_missing_topic_is_reported(self):
-        result = self.run_alerts(keychain=lambda service, account: "")
-
-        self.assertEqual(len(result.failures), 1)
-        self.assertIn("Keychain", result.failures[0])
-
     def test_configured_species_control_immediate_alerts(self):
         self.config.write_text('{"species": ["fox"]}', encoding="utf-8")
         self.run_alerts()
@@ -390,6 +397,25 @@ class DailySummaryTests(unittest.TestCase):
             ),
             **kwargs,
         )
+
+    def test_missing_summary_topic_reports_platform_secret_store(self):
+        for platform, store in (("linux", "Secret Service"), ("darwin", "macOS Keychain")):
+            with self.subTest(platform=platform), patch("sys.platform", platform):
+                result = alerts.send_daily_summary(
+                    self.config,
+                    self.state,
+                    self.labels,
+                    now=self.now,
+                    keychain_reader=lambda *args: "",
+                    publisher=lambda request: self.published.append(request),
+                )
+                self.assertEqual(result.sent, 0)
+                self.assertIn(store, result.failures[0])
+                if platform == "linux":
+                    self.assertNotIn("macOS", result.failures[0])
+                    self.assertIn("locked", result.failures[0])
+                self.assertFalse(self.state.exists())
+                self.assertEqual(self.published, [])
 
     def test_default_summary_state_migrates_without_sending_twice(self):
         legacy = self.state.parent / "legacy" / "daily-summary.json"

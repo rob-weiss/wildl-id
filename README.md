@@ -125,13 +125,18 @@ terminal before storing the password and after a reboot:
 
 ```bash
 systemctl --user stop gnome-keyring-daemon.service gnome-keyring-daemon.socket
-systemd-ask-password 'Keyring passphrase:' | gnome-keyring-daemon --login
+systemd-ask-password -n 'Keyring passphrase:' | gnome-keyring-daemon --login
 gnome-keyring-daemon --start --components=secrets
 ```
 
 Stopping the existing daemon can interrupt applications using the keyring and
 discard session-only secrets. The first run creates a login keyring with the
 entered passphrase; subsequent runs require that same passphrase.
+
+The `-n` is required: otherwise a trailing newline becomes part of the keyring
+passphrase. For subsequent unlocks, use the
+[Pi unlock instructions](https://github.com/rob-weiss/home/blob/main/pi/README.md#unlock-after-reboot),
+which contact the active Secret Service without starting conflicting daemons.
 
 Store the mailbox password interactively, replacing `YOUR_MAILBOX_USERNAME`
 with the username in the JSON config:
@@ -160,6 +165,9 @@ On Linux, store the ntfy topic in the same keyring (enter it at the prompt):
 ```bash
 secret-tool store --label="wildl-id ntfy topic" service wildl-id-ntfy account topic
 ```
+
+On Linux, a missing ntfy topic or an unavailable or locked keyring is reported
+as a Secret Service error. On macOS, the error names macOS Keychain.
 
 Run download and push alerts every minute with a systemd user timer. After a
 reboot, unlock the keyring first (see above); until then runs fail quickly.

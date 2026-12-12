@@ -107,6 +107,19 @@ def _read_keychain_secret(service, account):
     return result.stdout.rstrip("\r\n")
 
 
+def _read_ntfy_topic(keychain_reader: Callable[[str, str], str] | None) -> str:
+    topic = (keychain_reader or _read_keychain_secret)(
+        KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT
+    )
+    if not topic:
+        if sys.platform.startswith("linux"):
+            raise RuntimeError(
+                "ntfy topic is missing from Secret Service or keyring unavailable or locked"
+            )
+        raise RuntimeError("ntfy topic is missing from macOS Keychain")
+    return topic
+
+
 def _read_config(path):
     loaded = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(loaded, dict):
@@ -320,11 +333,7 @@ def _send_species_alerts(
         return AlertResult(False, 0, ())
     try:
         config = _read_config(config_path)
-        topic = (keychain_reader or _read_keychain_secret)(
-            KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT
-        )
-        if not topic:
-            raise RuntimeError("ntfy topic is missing from macOS Keychain")
+        topic = _read_ntfy_topic(keychain_reader)
         images = image_paths(Path(images_dir or IMAGES_DIR))
         if use_default_state:
             state_storage.migrate_legacy_state(LEGACY_STATE_PATH, state_path)
@@ -492,11 +501,7 @@ def send_daily_summary(
             lines.append(f"{label}: {details}")
         if not total:
             lines.append("No relevant species sightings in this period.")
-        topic = (keychain_reader or _read_keychain_secret)(
-            KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT
-        )
-        if not topic:
-            raise RuntimeError("ntfy topic is missing from macOS Keychain")
+        topic = _read_ntfy_topic(keychain_reader)
         params = urlencode({"title": "Wildl-ID daily summary", "priority": "default"})
         message = "\n".join(lines)
         request = Request(
