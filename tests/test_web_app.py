@@ -829,6 +829,17 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(forecast.call_args.args[2], "camera1")
                 self.assertFalse(forecast.call_args.kwargs["assume_continuous"])
 
+    async def test_predictions_page_allows_slow_initial_forecast(self):
+        async def slow_forecast(_):
+            await asyncio.sleep(3.2)
+            ui.label("Forecast ready")
+
+        with patch.object(web_app, "build_predictions_page", side_effect=slow_forecast):
+            async with self.http_client() as client:
+                response = await client.get("/predictions")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("Forecast ready", response.text)
+
     async def test_predictions_page_explains_recent_history_forecast(self):
         import pandas as pd
         from web import predictions

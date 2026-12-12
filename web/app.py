@@ -669,7 +669,7 @@ async def gallery_page() -> None:
     )
 
 
-@ui.page("/predictions")
+@ui.page("/predictions", response_timeout=60)
 async def predictions_page() -> None:
     add_navigation("/predictions")
     add_brand_logo()
