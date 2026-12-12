@@ -3,6 +3,7 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -187,3 +188,123 @@ class PredictionTests(unittest.TestCase):
             predictions.forecast_next24(
                 self.csv_path, self.model_path, "camera", now=self.now
             )
+
+    def test_missing_default_model_uses_recent_history_for_future_hours(self):
+        self.rows.extend(
+            [
+                {
+                    "location_id": "camera",
+                    "image_file": "fox.jpg",
+                    "class": "fox",
+                    "timestamp_exif": "2026-10-30T07:15Z",
+                },
+                {
+                    "location_id": "camera",
+                    "image_file": "fox.jpg",
+                    "class": "fox",
+                    "timestamp_exif": "2026-10-30T07:15Z",
+                },
+                {
+                    "location_id": "camera",
+                    "image_file": "future.jpg",
+                    "class": "fox",
+                    "timestamp_exif": "2026-11-02T07:15Z",
+                },
+            ]
+        )
+        pd.DataFrame(self.rows).fillna("").to_csv(self.csv_path, index=False)
+        self.model_path.unlink()
+        with (
+            patch.object(predictions, "DEFAULT_MODEL", self.model_path),
+            patch.dict("os.environ", {}, clear=True),
+            patch(
+                "web.camera_map.read_camera_locations",
+                return_value=[type("Camera", (), {"location_id": "camera"})()],
+            ),
+        ):
+            result = predictions.forecast_next24(
+                self.csv_path, self.model_path, "camera", now=self.now
+            )
+        fox = result.frame[result.frame.species == "fox"]
+        self.assertEqual(len(fox), 24)
+        self.assertEqual(fox.iloc[0].valid_time, pd.Timestamp("2026-10-31T07:00Z"))
+        self.assertAlmostEqual(fox.iloc[0].expected_count, 1 / 7)
+        self.assertEqual(fox.expected_count.sum(), 1 / 7)
+        self.assertEqual(set(fox.method), {"recent-history"})
+        self.assertIsNone(result.training_cutoff)
+
+    def test_recent_history_rejects_context_with_no_recent_records(self):
+        self.write_rows(stale=True)
+        self.rows[-1]["timestamp_exif"] = "2026-10-23T06:10Z"
+        pd.DataFrame(self.rows).to_csv(self.csv_path, index=False)
+        self.model_path.unlink()
+        with (
+            patch.object(predictions, "DEFAULT_MODEL", self.model_path),
+            patch.dict("os.environ", {}, clear=True),
+            patch(
+                "web.camera_map.read_camera_locations",
+                return_value=[type("Camera", (), {"location_id": "camera"})()],
+            ),
+        ):
+            with self.assertRaisesRegex(predictions.ForecastUnavailable, "recent"):
+                predictions.forecast_next24(
+                    self.csv_path, self.model_path, "camera", now=self.now
+                )
+
+    def test_default_camera_uses_latest_nonfuture_record(self):
+        self.rows.extend(
+            [
+                dict(
+                    self.rows[-1],
+                    location_id="newer",
+                    timestamp_exif="2026-10-31T06:15Z",
+                ),
+                dict(self.rows[0], location_id="newer", image_file="newer-start.jpg"),
+                dict(
+                    self.rows[-1],
+                    location_id="newer",
+                    image_file="newer-recent.jpg",
+                    timestamp_exif="2026-10-31T05:30Z",
+                ),
+                dict(
+                    self.rows[-1],
+                    location_id="future",
+                    timestamp_exif="2026-11-01T06:15Z",
+                ),
+                dict(
+                    self.rows[-1],
+                    location_id="incomplete",
+                    timestamp_exif="2026-10-31T06:19Z",
+                ),
+            ]
+        )
+        pd.DataFrame(self.rows).to_csv(self.csv_path, index=False)
+        selected = predictions.most_recent_camera(
+            self.csv_path, ["camera", "newer", "future", "incomplete"], now=self.now
+        )
+        self.assertEqual(selected, "newer")
+
+    def test_incomplete_current_hour_is_not_recent_history(self):
+        self.write_rows(stale=True)
+        self.rows[-1]["timestamp_exif"] = "2026-10-23T06:10Z"
+        self.rows.append(
+            dict(
+                self.rows[-1],
+                image_file="current.jpg",
+                timestamp_exif="2026-10-31T06:10Z",
+            )
+        )
+        pd.DataFrame(self.rows).to_csv(self.csv_path, index=False)
+        self.model_path.unlink()
+        with (
+            patch.object(predictions, "DEFAULT_MODEL", self.model_path),
+            patch.dict("os.environ", {}, clear=True),
+            patch(
+                "web.camera_map.read_camera_locations",
+                return_value=[type("Camera", (), {"location_id": "camera"})()],
+            ),
+        ):
+            with self.assertRaisesRegex(predictions.ForecastUnavailable, "recent"):
+                predictions.forecast_next24(
+                    self.csv_path, self.model_path, "camera", now=self.now
+                )

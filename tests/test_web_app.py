@@ -829,6 +829,89 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(forecast.call_args.args[2], "camera1")
                 self.assertFalse(forecast.call_args.kwargs["assume_continuous"])
 
+    async def test_predictions_page_explains_recent_history_forecast(self):
+        import pandas as pd
+        from web import predictions
+
+        origin = pd.Timestamp.now(tz="UTC").floor("h") + pd.Timedelta(hours=1)
+        frame = pd.DataFrame(
+            [
+                {
+                    "species": species,
+                    "valid_time": stamp,
+                    "expected_count": 0.2,
+                    "activity_index": 1.0,
+                    "clipped": False,
+                    "method": "recent-history",
+                }
+                for species in gallery.RECENT_SPECIES
+                for stamp in pd.date_range(origin, periods=24, freq="h")
+            ]
+        )
+        result = predictions.ForecastResult(
+            frame, origin, origin - pd.Timedelta(hours=2), None, "Europe/Berlin", True
+        )
+        with (
+            patch.object(
+                predictions,
+                "read_model",
+                return_value={
+                    "baseline_only": True,
+                    "config": {"sites": [{"location_id": "old"}, {"location_id": "new"}]},
+                },
+            ),
+            patch.object(predictions, "most_recent_camera", return_value="new"),
+            patch.object(predictions, "forecast_next24", return_value=result) as forecast,
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.app_user("/predictions") as user:
+                await user.should_see("Recent-history forecast (no trained model installed)")
+                await user.should_see("Forecast ready: continuous operation assumed")
+                await user.should_see("Seven-day same-hour average")
+                self.assertEqual(forecast.call_args.args[2], "new")
+                self.assertEqual(
+                    next(iter(user.find(marker="forecast-units").elements)).value, "count"
+                )
+
+    async def test_predictions_page_forecasts_without_checkpoint(self):
+        import pandas as pd
+        from web import predictions
+
+        now = pd.Timestamp.now(tz="UTC").floor("h")
+        csv_path = self.root / "forecast-labels.csv"
+        pd.DataFrame(
+            [
+                {
+                    "location_id": "camera1",
+                    "image_file": "start.jpg",
+                    "class": "none",
+                    "timestamp_exif": (now - pd.Timedelta(days=9)).isoformat(),
+                },
+                {
+                    "location_id": "camera1",
+                    "image_file": "fox.jpg",
+                    "class": "fox",
+                    "timestamp_exif": (now - pd.Timedelta(hours=2)).isoformat(),
+                },
+            ]
+        ).to_csv(csv_path, index=False)
+        with (
+            patch.object(web_app, "DEFAULT_CSV", csv_path),
+            patch.object(predictions, "DEFAULT_MODEL", self.root / "missing-model.json"),
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(
+                predictions.camera_map,
+                "read_camera_locations",
+                return_value=[SimpleNamespace(location_id="camera1")],
+            ),
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.app_user("/predictions") as user:
+                await user.should_see("Recent-history forecast (no trained model installed)")
+                await user.should_see("0.14 expected images")
+                chart = next(iter(user.find(marker="forecast-fox").elements))
+                self.assertEqual(len(chart.options["series"][0]["data"]), 24)
+
     async def test_camera_map_shows_satellite_cameras_and_wind_slider(self):
         import pandas as pd
         from web import camera_map

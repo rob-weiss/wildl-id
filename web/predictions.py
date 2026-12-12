@@ -1,4 +1,4 @@
-"""Read-only inference and display for the fitted count-only Poisson model."""
+"""Read-only wildlife activity forecasts and display."""
 
 import json
 import os
@@ -13,6 +13,7 @@ import pandas as pd
 from astral import Observer
 from astral.sun import elevation, sun
 from src.labelling import label_data
+from web import camera_map
 from web.gallery import RECENT_SPECIES, row_label
 
 MODEL_COLUMNS = (
@@ -42,13 +43,66 @@ class ForecastResult:
     frame: pd.DataFrame
     origin: pd.Timestamp
     latest_record: pd.Timestamp
-    training_cutoff: pd.Timestamp
+    training_cutoff: pd.Timestamp | None
     local_timezone: str
     assumed_gap: bool
 
 
 def configured_model_path() -> Path:
     return Path(os.environ.get("WILDL_ID_FORECAST_MODEL", str(DEFAULT_MODEL)))
+
+
+def most_recent_camera(csv_path: Path, locations, now=None):
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    options = set(locations)
+    history_end = now.floor("h")
+    history_start = history_end - pd.Timedelta(hours=168)
+    first_records, latest_records = {}, {}
+    for row in label_data.load_rows(csv_path):
+        location = unicodedata.normalize("NFC", row.get("location_id", "").strip())
+        taken = label_data.exif_datetime(row)
+        if location not in options or taken is None or taken > now:
+            continue
+        if location not in first_records or taken < first_records[location]:
+            first_records[location] = taken
+        if history_start <= taken < history_end and (
+            location not in latest_records or taken > latest_records[location]
+        ):
+            latest_records[location] = taken
+    eligible = {
+        location: latest
+        for location, latest in latest_records.items()
+        if pd.Timestamp(first_records[location]).floor("h") + pd.Timedelta(hours=1)
+        <= history_start
+    }
+    return max(eligible, key=eligible.get) if eligible else None
+
+
+def recent_history_config() -> dict:
+    try:
+        cameras = camera_map.read_camera_locations(camera_map.DEFAULT_LOCATIONS)
+        if not cameras:
+            raise ValueError("No cameras configured")
+        return {
+            "baseline_only": True,
+            "species": sorted(RECENT_SPECIES),
+            "sites": [camera.location_id for camera in cameras],
+            "models": [None] * len(RECENT_SPECIES),
+            "references": {},
+            "config": {
+                "sites": [
+                    {
+                        "location_id": camera.location_id,
+                        "local_timezone": camera_map.LOCAL_TIMEZONE,
+                        "timestamp_timezone": "UTC+01:00",
+                        "ingestion_delay_hours": 1,
+                    }
+                    for camera in cameras
+                ]
+            },
+        }
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ForecastUnavailable("Camera locations unavailable") from error
 
 
 def read_model(path: Path) -> dict:
@@ -109,6 +163,12 @@ def read_model(path: Path) -> dict:
             ):
                 raise ValueError("Invalid model reference")
         return bundle
+    except FileNotFoundError as error:
+        if Path(path) == DEFAULT_MODEL and "WILDL_ID_FORECAST_MODEL" not in os.environ:
+            return recent_history_config()
+        raise ForecastUnavailable(
+            "Trained Poisson model unavailable or incompatible"
+        ) from error
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise ForecastUnavailable(
             "Trained Poisson model unavailable or incompatible"
@@ -129,8 +189,13 @@ def forecast_next24(
         else pd.Timestamp(now).tz_convert("UTC")
     )
     origin = now.floor("h") + pd.Timedelta(hours=1)
-    cutoff = pd.Timestamp(bundle["training_cutoff"]).tz_convert("UTC")
-    if cutoff > origin:
+    baseline_only = bundle.get("baseline_only", False)
+    cutoff = (
+        None
+        if baseline_only
+        else pd.Timestamp(bundle["training_cutoff"]).tz_convert("UTC")
+    )
+    if cutoff is not None and cutoff > origin:
         raise ForecastUnavailable("Model uses observations after the forecast origin")
     site = next(
         (
@@ -199,7 +264,11 @@ def forecast_next24(
             "Seven days of camera observation coverage are unavailable"
         )
     assumed_gap = latest.floor("h") < history_end - pd.Timedelta(hours=1)
-    if assumed_gap and not assume_continuous:
+    if baseline_only and not (
+        (observations.timestamp >= hours[0]) & (observations.timestamp < history_end)
+    ).any():
+        raise ForecastUnavailable("No recent camera records in the past seven days")
+    if assumed_gap and not (assume_continuous or baseline_only):
         raise ForecastUnavailable("Recent observation coverage is incomplete")
     observations["hour"] = observations.timestamp.dt.floor("h")
     unique = observations.drop_duplicates(["image_file", "species"])
@@ -217,21 +286,22 @@ def forecast_next24(
     future_hours = pd.date_range(origin, periods=24, freq="h")
     local_future = future_hours.tz_convert(site["local_timezone"])
     local_past = hours.tz_convert(site["local_timezone"])
-    observer = Observer(site["latitude"], site["longitude"])
     features = []
-    for horizon, (stamp, local) in enumerate(zip(future_hours, local_future), 1):
-        solar = sun(observer, date=local.date(), tzinfo=site["local_timezone"])
-        features.append(
-            [
-                horizon,
-                np.sin(2 * np.pi * local.hour / 24),
-                np.cos(2 * np.pi * local.hour / 24),
-                np.sin(2 * np.pi * (local.day_of_year - 1) / 365.25),
-                np.cos(2 * np.pi * (local.day_of_year - 1) / 365.25),
-                elevation(observer, stamp.to_pydatetime()),
-                (solar["sunset"] - solar["sunrise"]).total_seconds() / 3600,
-            ]
-        )
+    if not baseline_only:
+        observer = Observer(site["latitude"], site["longitude"])
+        for horizon, (stamp, local) in enumerate(zip(future_hours, local_future), 1):
+            solar = sun(observer, date=local.date(), tzinfo=site["local_timezone"])
+            features.append(
+                [
+                    horizon,
+                    np.sin(2 * np.pi * local.hour / 24),
+                    np.cos(2 * np.pi * local.hour / 24),
+                    np.sin(2 * np.pi * (local.day_of_year - 1) / 365.25),
+                    np.cos(2 * np.pi * (local.day_of_year - 1) / 365.25),
+                    elevation(observer, stamp.to_pydatetime()),
+                    (solar["sunset"] - solar["sunrise"]).total_seconds() / 3600,
+                ]
+            )
     feature_matrix = np.asarray(features)
     encoded_site = np.tile(
         [float(location_id == name) for name in bundle["sites"]], (24, 1)
@@ -249,7 +319,7 @@ def forecast_next24(
         )
         model = bundle["models"][species_index]
         means = baseline
-        method = (
+        method = "recent-history" if baseline_only else (
             "baseline"
             if model is None or location_id not in bundle["sites"]
             else "poisson"
@@ -272,9 +342,13 @@ def forecast_next24(
             means = np.exp(design @ np.asarray(model["coef"]) + model["intercept"])
         if not np.isfinite(means).all():
             raise ForecastUnavailable("Model produced invalid activity values")
-        reference = bundle["references"].get(
-            location_id, [0.0] * len(bundle["species"])
-        )[species_index]
+        reference = (
+            baseline.max()
+            if baseline_only
+            else bundle["references"].get(
+                location_id, [0.0] * len(bundle["species"])
+            )[species_index]
+        )
         for stamp, value in zip(future_hours, means):
             rows.append(
                 {
@@ -355,7 +429,15 @@ async def build_predictions_page(csv_path: Path) -> None:
     state = {"result": None, "loading": False}
     with ui.column().classes("w-full max-w-6xl mx-auto p-4 sm:p-6 gap-4"):
         ui.label("Next 24 hours").classes("text-2xl font-semibold")
-        ui.label("Exploratory Poisson model").classes("text-sm text-gray-600")
+        method_label = ui.label().classes("text-sm text-gray-600")
+        ui.label(
+            "Forecasts estimate camera images, not animals or presence probabilities. "
+            "No weather is used. Camera operation and complete uploads are assumed."
+        ).classes("text-sm text-amber-800")
+        ui.label(
+            "Relative activity is scaled separately for each species; "
+            "it is not a probability."
+        ).classes("text-sm text-gray-600")
         with ui.row().classes("w-full items-center gap-3"):
             camera = (
                 ui.select({}, label="Camera")
@@ -365,7 +447,7 @@ async def build_predictions_page(csv_path: Path) -> None:
             units = (
                 ui.toggle(
                     {"relative": "Relative activity", "count": "Images/hour"},
-                    value="relative",
+                    value="count",
                 )
                 .props("no-caps")
                 .mark("forecast-units")
@@ -410,6 +492,14 @@ async def build_predictions_page(csv_path: Path) -> None:
             if result is not None:
                 frame = result.frame.loc[result.frame.species == species]
                 caption = f"{frame.expected_count.sum():.2f} expected images"
+                if frame.expected_count.max() > 0:
+                    peak = frame.loc[frame.expected_count.idxmax(), "valid_time"]
+                    peak = peak.tz_convert(result.local_timezone)
+                    caption += f" | Peak hour {peak:%d-%m %H:%M %z}"
+                if (frame.method == "recent-history").any():
+                    caption += " | Seven-day same-hour average"
+                    if frame.expected_count.sum() == 0:
+                        caption += " | No recent sightings; not proof of absence"
                 if (frame.method == "baseline").any():
                     caption += " | Recent-history fallback"
                 if relative and frame.activity_index.isna().all():
@@ -429,11 +519,21 @@ async def build_predictions_page(csv_path: Path) -> None:
         try:
             model_path = configured_model_path()
             bundle = read_model(model_path)
+            baseline_only = bundle.get("baseline_only", False)
+            method_label.set_text(
+                "Recent-history forecast (no trained model installed)"
+                if baseline_only
+                else "Exploratory Poisson model"
+            )
+            assumption.set_visibility(not baseline_only)
             options = {
                 site["location_id"]: site["location_id"]
                 for site in bundle["config"]["sites"]
             }
-            selected = camera.value if camera.value in options else next(iter(options))
+            selected = camera.value if camera.value in options else None
+            if selected is None and baseline_only:
+                selected = await run.io_bound(most_recent_camera, csv_path, options)
+            selected = selected or next(iter(options))
             camera.set_options(options, value=selected)
             submitted_inputs = (selected, bool(assumption.value))
             state["result"] = None
@@ -458,15 +558,27 @@ async def build_predictions_page(csv_path: Path) -> None:
                 f"{label_data.format_datetime(last)} {last:%Z}"
             )
             latest = result.latest_record.tz_convert(result.local_timezone)
-            provenance.set_text(
-                f"Last record {label_data.format_datetime(latest)} {latest:%Z} | "
-                f"Model cutoff {label_data.format_date(result.training_cutoff)}"
+            provenance_text = (
+                f"Last record {label_data.format_datetime(latest)} {latest:%Z}"
             )
+            if result.training_cutoff is not None:
+                provenance_text += (
+                    f" | Model cutoff {label_data.format_date(result.training_cutoff)}"
+                )
+            provenance.set_text(provenance_text)
             status.set_text(
                 "Forecast ready: continuous operation assumed"
-                if result.assumed_gap
+                if result.assumed_gap or baseline_only
                 else "Forecast ready"
             )
+            if (
+                baseline_only
+                and pd.Timestamp.now(tz="UTC") - result.latest_record
+                > pd.Timedelta(days=1)
+            ):
+                status.set_text(
+                    "Forecast ready: continuous operation assumed; last record over 24 hours ago"
+                )
         except (ForecastUnavailable, OSError, ValueError, KeyError) as error:
             state["result"] = None
             status.set_text(str(error))

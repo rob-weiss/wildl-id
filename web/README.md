@@ -359,32 +359,47 @@ The list ranks cameras for the selected window by that gap, smallest first.
 ## Predictions
 
 Open `/predictions` for the next 24 elapsed hours of hourly activity for the same
-seven species as the home gallery. The camera selector changes location; the
-segmented control switches between expected images/hour and the training-reference
-0-1 activity index. The page refreshes each minute without training a model or
-requesting weather. It uses the best-performing count-only Poisson model family
-from the exploratory comparison, not the neural/weather candidates.
+seven species as the home gallery. Select a camera to see expected images/hour,
+the estimated 24-hour total, and the peak hour. The page refreshes each minute
+without requesting weather.
+
+When the default model checkpoint is absent, the page uses a recent-history
+baseline. For each future local hour, it averages the camera's image counts at
+that local hour over the previous seven days of completed observations. The
+initial camera is the one with the latest record in a usable history window.
+This is a simple timing extrapolation, not a validated forecast or a presence probability. It
+assumes the camera operated continuously and uploads were complete throughout
+those seven days and the forecast period. Unknown gaps can make the estimate
+too low; the last capture time is shown. Cameras with no records in the context
+window cannot be forecast. A zero estimate means no recent sightings, not proof
+that a species is absent. Multiple images from one visit count separately.
+
+The segmented control can instead show each species' activity relative to the
+highest hourly average among the forecast hours. This index is not a probability
+and cannot be compared between species; it is unavailable without sightings.
 
 Install the saved numeric checkpoint as
 `models/activity_forecast/poisson/metadata.json`. The existing read-only `models/`
 mount makes it available inside the container; model artefacts are not committed
 or baked into the image. Direct Python launches may override the path with
-`WILDL_ID_FORECAST_MODEL`. Missing or incompatible models show an unavailable state.
+`WILDL_ID_FORECAST_MODEL`. A missing explicitly configured model or an incompatible
+model shows an unavailable state. An installed model uses the count-only Poisson
+model family from the exploratory comparison, not neural/weather candidates.
+Its relative index uses the saved training reference instead of the recent peak.
 
 Forecasts are exploratory, not presence probabilities. The model's recorded
 camera-clock, location and ingestion-delay settings are honoured, and its
-training cutoff is checked. The display explicitly reports the last record and
-model cutoff. Future image timestamps are excluded, manual labels override
+training cutoff is checked. The display reports the last record and, for the
+fitted model, its cutoff. Future image timestamps are excluded, manual labels override
 automatic labels, and repeated boxes do not increase an image/species count.
 
-Seven days of context are required. If the latest capture predates the final
-completed context hour, the page leaves charts empty by default. **Assume continuous
-observation** explicitly permits filling that trailing gap with zero sightings
-under the exploratory assumption that the camera and ingestion remained active.
-It is off by default and resets for each page visit. Do not enable it for known
-camera downtime or incomplete uploads. Relative indices are missing rather than
-invented when a positive training reference is unavailable; clipped indices and
-baseline fallbacks are identified per species.
+Seven days of context are required. For the fitted model, if the latest capture
+predates the final completed context hour, the page leaves charts empty by default.
+**Assume continuous observation** explicitly permits filling that trailing gap
+with zero sightings. It is off by default and resets for each page visit. Do not
+rely on either method during known camera downtime or incomplete uploads.
+Relative indices are missing rather than invented when a positive reference is
+unavailable; clipped indices and model fallbacks are identified per species.
 
 ## Manual Review
 
