@@ -1,0 +1,14 @@
+[Unit]
+Description=Local Hailo Ollama model server
+
+[Service]
+RuntimeDirectory=wildl-id-model
+WorkingDirectory=%t/wildl-id-model
+ExecStart=/usr/bin/hailo-ollama
+StandardOutput=null
+StandardError=null
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

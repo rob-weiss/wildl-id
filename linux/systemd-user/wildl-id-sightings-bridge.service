@@ -1,0 +1,13 @@
+[Unit]
+Description=Private wildlife sightings model bridge
+After=wildl-id-model.service
+Wants=wildl-id-model.service
+
+[Service]
+WorkingDirectory=%h/repos/wildl-id
+ExecStart=/usr/bin/python3 -m web.hailo_bridge --socket %h/repos/wildl-id/labels/.sightings-bridge.sock
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

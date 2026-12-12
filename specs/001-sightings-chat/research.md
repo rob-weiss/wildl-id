@@ -8,11 +8,12 @@ images using existing image identity; never imply counts are individual animals.
 
 ## Model capability
 
-Decision: use short example-guided classification with strict validation,
-and display deterministic facts. An actual basic classification probe returned
+Decision: use independently validated, bounded question patterns and display
+deterministic facts. An actual basic classification probe returned
 `unsupported` with a bare prompt and the right JSON with examples. The model
 is not reliable enough to trust its interpretation or factual paraphrases.
-Reject ambiguous, malformed or unsupported intent visibly.
+It also discarded an injury condition while producing valid JSON. Reject
+ambiguous, malformed or unsupported intent visibly.
 
 ## Connection to the model
 

@@ -177,6 +177,45 @@ class FakeFilteredPlotRunStore:
 
 
 class WebAppTests(unittest.IsolatedAsyncioTestCase):
+    async def test_sightings_chat_is_available_in_both_site_modes(self):
+        for visitor in (False, True):
+            with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                async with self.app_user("/sightings-chat") as user:
+                    await user.should_see("Sightings chat")
+                    await user.should_see("Ask about sightings")
+
+    async def test_sightings_chat_is_isolated_and_reload_clears_history(self):
+        rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
+                 "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]
+        with (
+            patch("web.sightings_chat.load_rows", return_value=rows),
+            patch("web.hailo_bridge.chat", return_value="Model explanation."),
+        ):
+            async with self.http_client() as client:
+                first, second = User(client), User(client)
+                await first.open("/sightings-chat")
+                await second.open("/sightings-chat")
+                first.find("Ask about sightings").type("When was the last fox sighting?")
+                first.find("Send").click()
+                await first.should_see("Model explanation.")
+                await second.should_not_see("Model explanation.")
+                await first.open("/sightings-chat")
+                await first.should_not_see("Model explanation.")
+
+    async def test_sightings_chat_reports_model_failures(self):
+        rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
+                 "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]
+        for error in ("Model is busy", "Model service unavailable"):
+            with (
+                self.subTest(error=error),
+                patch("web.sightings_chat.load_rows", return_value=rows),
+                patch("web.hailo_bridge.chat", side_effect=RuntimeError(error)),
+            ):
+                async with self.app_user("/sightings-chat") as user:
+                    user.find("Ask about sightings").type("When was the last fox sighting?")
+                    user.find("Send").click()
+                    await user.should_see(error)
+
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary_directory.cleanup)
@@ -474,6 +513,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             "/",
             "/review",
             "/gallery",
+            "/sightings-chat",
             "/visualisations",
             "/predictions",
             "/map",
@@ -508,6 +548,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                             "/",
                             "/review",
                             "/gallery",
+                            "/sightings-chat",
                             "/visualisations",
                             "/predictions",
                             "/map",

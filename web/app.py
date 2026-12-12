@@ -17,7 +17,7 @@ from src.labelling.label_data import format_datetime, image_key
 from src.labelling.review_app import IMAGES_DIR, ReviewApp
 from src.labelling.review_labels import DEFAULT_CSV
 from src.labelling.species import RECENT_SPECIES, pluralize_species, species_emoji
-from web import background, gallery
+from web import background, gallery, sightings_chat
 from web.ballistics import build_ballistics_page
 from web.camera_map import build_best_seats, build_camera_map_page
 from web.gallery import LOCAL_IMAGE_ROUTE, build_gallery_page, build_recent_gallery
@@ -160,6 +160,12 @@ def add_navigation(current_path: str) -> None:
                     "/gallery",
                     "photo_library",
                     "Browse wildlife images and filter your sightings.",
+                ),
+                (
+                    "Sightings chat",
+                    "/sightings-chat",
+                    "chat",
+                    "Ask about wildlife sightings.",
                 ),
                 (
                     "Visualisations",
@@ -674,6 +680,13 @@ async def predictions_page() -> None:
     add_navigation("/predictions")
     add_brand_logo()
     await build_predictions_page(DEFAULT_CSV)
+
+
+@ui.page("/sightings-chat")
+def sightings_chat_page() -> None:
+    add_navigation("/sightings-chat")
+    add_brand_logo()
+    sightings_chat.build_sightings_chat(DEFAULT_CSV)
 
 
 @ui.page("/map")

@@ -9,6 +9,14 @@
 **Input**: Add a read-only sightings chat, shared by administrator and visitor
 sites, using validated searches over label data and the local model.
 
+## Clarifications
+
+### Session 2026-12-12
+
+- Q: How should the first version handle model interpretations that omit
+  unsupported conditions? → A: Limit questions to validated patterns and
+  reject unsupported wording.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Ask about sightings (Priority: P1)
@@ -88,7 +96,8 @@ an attempted request to modify data, while checking the dataset is unchanged.
   facts or inspect the entire dataset.
 - **FR-006**: Responses MUST include the supporting facts and count unit used.
 - **FR-007**: Unsupported, ambiguous or invalid requests MUST return a clear
-  limitation or request for clarification.
+  limitation or request for clarification. Supported question patterns MUST
+  be checked independently of model-generated interpretations.
 - **FR-008**: The model MUST NOT run commands, execute generated code or alter
   labels, files or system configuration.
 - **FR-009**: The feature MUST constrain request size and concurrent model

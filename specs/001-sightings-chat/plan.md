@@ -17,7 +17,7 @@ model explanation. Keep chat state per page load and do not persist messages.
 
 **Storage**: Existing label CSV read-only; transient chat state only
 
-**Testing**: pytest, existing NiceGUI tests, focused container checks
+**Testing**: unittest, existing NiceGUI tests, focused container checks
 
 **Target Platform**: Docker on Raspberry Pi 5 with local Hailo-10H
 
@@ -40,22 +40,24 @@ dates and locations; unsupported questions must fail visibly.
 - `web/sightings_chat.py`: validated retrieval and page-specific chat state.
 - `web/app.py`: shared navigation and route.
 - `web/hailo_bridge.py`: host-local limited model bridge over a Unix socket.
-- `compose.yaml`: shared socket mount, preserving visitor isolation.
+- Existing `labels` mount: shared private socket, preserving visitor isolation.
+- `linux/systemd-user/`: persistent host model and bridge services.
 - `tests/`: focused retrieval, bridge, UI and isolation tests.
 - `web/README.md`: installation, use, limits, and troubleshooting.
 
 ## Design Decisions
 
 The host runs a user-owned bridge connecting an explicitly configured Unix
-socket to the existing localhost-only Hailo server. Both web containers mount
-the socket directory and invoke only its narrow bounded operation. The bridge
+socket to the existing localhost-only Hailo server. Both web containers use
+their existing labels mount and invoke only its narrow bounded operation. The bridge
 enforces a shared one-request concurrency limit across both modes, limits
 payloads, and never logs messages. Its failure is visible. The bridge and model
 remain host-local; other same-UID local processes can access the socket.
 
 Reuse `web.gallery` filtering and `src.labelling.label_data.image_key`.
-Validate the model's structured intent strictly; do not execute generated code,
-SQL or arbitrary filters. Use deterministic summaries for the final facts;
+Parse only independently validated question patterns; do not execute generated
+code, SQL or arbitrary filters. Exclude conflicting image records and report
+the exclusion. Use deterministic summaries for the final facts;
 never present unvalidated model output as verified data. Keep transcripts on
 the page instance, with no logging, persistence or cross-page global state.
 

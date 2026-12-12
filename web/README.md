@@ -3,8 +3,8 @@
 The home page at <http://127.0.0.1:8080> centres the logo and the summary
 "Explore wildlife sightings, camera images, activity trends, forecasts, maps,
 and ballistics." above recent sightings. The side navigation on
-the other pages links to Review, Gallery, Visualisations, Predictions, and
-Camera map. It starts collapsed to icons; hover for a page name and summary, or
+the other pages links to Review, Gallery, Sightings chat, Visualisations,
+Predictions, and Camera map. It starts collapsed to icons; hover for a page name and summary, or
 expand it to show the navigation labels.
 
 Every application page, including visitor pages, has a footer with
@@ -137,6 +137,56 @@ can still create false visits.
 
 The app binds only to localhost; it is not available from the
 LAN or internet. There is no login, so other local processes may access it.
+
+## Sightings Chat
+
+Both site modes include **Sightings chat**. Each page load starts an empty
+conversation; messages are not saved and are not shared between pages.
+Ask `When was the last fox sighting?` or `How many images of fox?`.
+Optionally append `at LOCATION` and `from YYYY-MM-DD to YYYY-MM-DD`, in that
+order. Other questions are rejected rather than silently dropping conditions.
+
+Verified facts come from the existing labels, using manual labels where
+available. Counts are photos, not individual animals or visits. Conflicting or
+incomplete image records are excluded. Camera times come from EXIF. Labels can be wrong,
+and the separately marked model commentary can make mistakes. Do not enter
+private information. The local model receives only the resulting facts, not
+the question or transcript.
+
+The bridge shares one model request at a time between both sites; a busy or
+unavailable model produces an error. This limit is not authentication or a
+rate limit. Keep the visitor instance behind the access controls described
+below; an authorized visitor can use model resources and see sighting facts.
+Other processes running as the same host user can access the private socket.
+The packaged model server normally logs its prompts. The supplied model
+service discards its output to avoid retaining the facts sent to it; manually
+started model servers may log them. Service failures remain visible in
+systemd status.
+
+On the Pi, install the Hailo server and `qwen2.5-coder:1.5b` as described in
+the Pi setup documentation. Configure its unauthenticated API to listen on
+`127.0.0.1:8000`, never on a public interface. For a checkout at
+`~/repos/wildl-id`, enable the user services:
+
+```bash
+cd ~/repos/wildl-id
+systemctl --user enable --now "$PWD/linux/systemd-user/wildl-id-model.service" \
+  "$PWD/linux/systemd-user/wildl-id-sightings-bridge.service"
+HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose --profile visitor up --build -d web visitor
+```
+
+Stop any manually started `hailo-ollama` first, to avoid a port conflict.
+The user service needs systemd lingering to start without a login. Adjust both
+paths in `wildl-id-sightings-bridge.service` if the checkout is elsewhere.
+The bridge socket lives in the existing labels mount; the visitor's read-only
+mount can connect without changing the labels. No model port is published to
+either container. Check service status and the loopback binding with:
+
+```bash
+systemctl --user status wildl-id-model.service wildl-id-sightings-bridge.service
+ss -ltn '( sport = :8000 )'
+journalctl --user -u wildl-id-model.service -u wildl-id-sightings-bridge.service
+```
 
 ## Visitor Instance
 
