@@ -15,12 +15,28 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.colors import to_rgba
+from nicegui import background_tasks, core
 from PIL import Image
 
 review_module = import_module("src.labelling.review_labels")
 LabelReview = review_module.LabelReview
 review_app_module = import_module("src.labelling.review_app")
 empty_images_module = import_module("src.labelling.remove_empty_images")
+
+
+def setUpModule():
+    create_or_defer = background_tasks.create_or_defer
+
+    def schedule(awaitable, *, name="unnamed task", context=None):
+        # Synchronous element tests have no connected browser or running loop.
+        if name.startswith("outbox loop ") and not core.is_loop_running():
+            awaitable.close()
+        else:
+            create_or_defer(awaitable, name=name, context=context)
+
+    patcher = patch.object(background_tasks, "create_or_defer", side_effect=schedule)
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
 
 
 class RemoveEmptyImagesTests(unittest.TestCase):

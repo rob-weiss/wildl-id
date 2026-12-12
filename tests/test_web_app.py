@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -83,6 +84,31 @@ class VisitorComposeTests(unittest.TestCase):
         self.assertNotIn("TUNNEL_TOKEN", tunnel.get("environment", {}))
         self.assertIn("--token-file", tunnel["command"])
         self.assertTrue(tunnel.get("secrets"))
+
+
+class WebTestIsolationTests(unittest.TestCase):
+    def test_synchronous_review_does_not_leak_outbox_into_web_lifespans(self):
+        root = Path(__file__).resolve().parents[1]
+        environment = os.environ | {
+            "PYTHONPATH": os.pathsep.join((str(root), str(root / "tests"))),
+        }
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "test_review_labels.LabelReviewTests.test_auto_label_unseen_button_is_not_rendered",
+                "test_web_app.WebAppTests.test_brand_logo_and_tab_icon_are_served",
+                "test_web_app.WebAppTests.test_visitor_cannot_open_admin_pages",
+            ],
+            cwd=root,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("cannot reuse already awaited coroutine", result.stderr)
 
 
 def call_cloud_image_url(image_path, images_root, base_url):
