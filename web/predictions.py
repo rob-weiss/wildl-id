@@ -226,8 +226,8 @@ def forecast_next24(
                 horizon,
                 np.sin(2 * np.pi * local.hour / 24),
                 np.cos(2 * np.pi * local.hour / 24),
-                np.sin(2 * np.pi * (local.dayofyear - 1) / 365.25),
-                np.cos(2 * np.pi * (local.dayofyear - 1) / 365.25),
+                np.sin(2 * np.pi * (local.day_of_year - 1) / 365.25),
+                np.cos(2 * np.pi * (local.day_of_year - 1) / 365.25),
                 elevation(observer, stamp.to_pydatetime()),
                 (solar["sunset"] - solar["sunrise"]).total_seconds() / 3600,
             ]
