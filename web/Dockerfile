@@ -15,8 +15,9 @@ COPY src/labelling/review_app.py src/labelling/review_labels.py src/labelling/la
 COPY src/labelling/review_zoom.js ./src/labelling/
 COPY src/labelling/vendor/panzoom.es.js src/labelling/vendor/PANZOOM-LICENSE.txt ./src/labelling/vendor/
 COPY src/visualisation/evaluate_labels.py ./src/visualisation/
-COPY src/alerting/notification_log.py ./src/alerting/
-COPY src/background/job_control.py ./src/background/
+COPY src/alerting/notification_log.py src/alerting/push_alerts.py ./src/alerting/
+COPY src/background/job_control.py src/background/state_storage.py ./src/background/
+COPY src/visits.py ./src/
 
 FROM python:3.14-slim AS runtime
 
@@ -36,6 +37,8 @@ COPY --from=builder --chown=app:app /app/src/labelling /app/src/labelling
 COPY --from=builder --chown=app:app /app/src/visualisation /app/src/visualisation
 COPY --from=builder --chown=app:app /app/src/alerting /app/src/alerting
 COPY --from=builder --chown=app:app /app/src/background /app/src/background
+COPY --from=builder --chown=app:app /app/src/visits.py /app/src/visits.py
+COPY --chown=app:app config/ballistics.json config/camera_locations.json config/game_species.json config/relevant_species.json /app/config/
 COPY --chown=app:app docs/assets /app/docs/assets
 
 USER app:app

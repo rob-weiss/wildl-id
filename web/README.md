@@ -95,6 +95,7 @@ instructions. To display the ntfy.sh topic, place it in `config/ntfy-topic`
 as a single line, readable by the app's host UID and private to that user.
 This file is ignored by Git and mounted read-only in the containers. Keep it
 in sync with the topic stored in the notification publisher's keyring.
+Both administrator and visitor pages display the topic when the file exists.
 Anyone who learns a public ntfy.sh topic can read and send notifications,
 independently of Cloudflare Access; changing the topic requires resubscribing.
 
@@ -194,6 +195,8 @@ host, administrator account, or an exposed administrator service.
 
 Build the image on each host's native architecture. Do not copy an image built
 for one architecture to another host.
+The image includes application modules and the four versioned JSON configuration
+files. Compose mounts the host's `config/` directory over those defaults.
 
 ## Dataset Access
 
@@ -233,8 +236,9 @@ snapshots are reported explicitly; the container cannot control host services.
 Every 15 seconds, the host also publishes login-keyring lock state and mail
 readiness. Readiness checks only Secret Service item metadata: the mailbox
 password must be present and unlocked, and the ntfy topic is required when
-push alerts are configured. No passwords, topics, usernames, or keyring access
-are exposed to containers. Missing configuration, credentials, or an unavailable
+push alerts are configured. The status publisher exposes no passwords, topics,
+usernames, or keyring access to containers. The optional topic file described
+above is mounted separately. Missing configuration, credentials, or an unavailable
 keyring report "not ready". This does not test remote authentication or delivery;
 the last mail result remains separate. Docker's web health check remains an
 independent HTTP liveness check, so a locked host keyring does not mark a working

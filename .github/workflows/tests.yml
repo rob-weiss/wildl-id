@@ -21,6 +21,10 @@ jobs:
         run: uv lock --project web --check
       - name: Run web tests
         run: uv run --project web --locked --extra test --python 3.14 python -m unittest discover -s tests -p 'test_web*.py'
+      - name: Build and verify standalone web image
+        run: |
+          docker build --tag wildl-id-web-test --file web/Dockerfile .
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --entrypoint python wildl-id-web-test -c "import web.app"
   tests:
     runs-on: ubuntu-24.04
     steps:
