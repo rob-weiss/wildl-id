@@ -193,6 +193,9 @@ host, administrator account, or an exposed administrator service.
 - macOS with OrbStack or Docker Desktop and Docker Compose.
 - Raspberry Pi 5 with 64-bit Raspberry Pi OS and Docker Compose for later Pi use.
 
+The browser device needs an emoji-capable font for the logo and species icons.
+On Linux, Noto Color Emoji is one option.
+
 Build the image on each host's native architecture. Do not copy an image built
 for one architecture to another host.
 The image includes application modules and the four versioned JSON configuration
