@@ -794,7 +794,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     "valid_time": stamp,
                     "expected_count": 0.2,
                     "activity_index": 0.1,
-                    "clipped": False,
+                    "above_peak": False,
                     "method": "poisson",
                 }
                 for species in gallery.RECENT_SPECIES
@@ -825,10 +825,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see(
                     "Exploratory forecast (trained model where supported)"
                 )
-                await user.should_see("Trained Poisson count forecast")
-                await user.should_see(
-                    "Weather, moon phase and release events are not used"
-                )
+                await user.should_see("Trained activity model")
+                await user.should_see("Peak 10.0% of recorded maximum")
+                await user.should_not_see("Images/hour")
+                await user.should_not_see("expected images")
                 charts = user.find(kind=ui.echart).elements
                 self.assertEqual(len(charts), len(gallery.RECENT_SPECIES))
                 for chart in charts:
@@ -859,7 +859,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     "valid_time": stamp,
                     "expected_count": 0.2,
                     "activity_index": 1.0,
-                    "clipped": False,
+                    "above_peak": False,
                     "method": "recent-history",
                 }
                 for species in gallery.RECENT_SPECIES
@@ -887,9 +887,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("Forecast ready: continuous operation assumed")
                 await user.should_see("Seven-day same-hour average")
                 self.assertEqual(forecast.call_args.args[2], "new")
-                self.assertEqual(
-                    next(iter(user.find(marker="forecast-units").elements)).value, "count"
-                )
+                await user.should_not_see(marker="forecast-units")
 
     async def test_predictions_page_forecasts_without_checkpoint(self):
         import pandas as pd
@@ -926,7 +924,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         ):
             async with self.app_user("/predictions") as user:
                 await user.should_see("Recent-history forecast (no trained model installed)")
-                await user.should_see("0.14 expected images")
+                await user.should_see("Peak 14.3% of recorded maximum")
                 chart = next(iter(user.find(marker="forecast-fox").elements))
                 self.assertEqual(len(chart.options["series"][0]["data"]), 24)
 
@@ -1342,7 +1340,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     "valid_time": stamp,
                     "expected_count": 0.2,
                     "activity_index": 0.1,
-                    "clipped": False,
+                    "above_peak": False,
                     "method": "poisson",
                 }
                 for species in gallery.RECENT_SPECIES
@@ -1404,7 +1402,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     await asyncio.sleep(0.01)
                 finally:
                     release.set()
-                await user.should_see("14.40 expected images")
+                await user.should_see("Peak 80.0% of recorded maximum")
                 self.assertEqual(calls[-1], "camera2")
 
     async def test_visit_chart_offers_exports_only_for_visit_results(self):

@@ -4,19 +4,17 @@ import argparse
 import json
 import unicodedata
 from datetime import timedelta, timezone
-from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from astral import Observer
-from astral.sun import elevation, sun
 from sklearn.linear_model import PoissonRegressor
 
+from src.forecasting import astronomy, weather
 from src.labelling import label_data
 from web import camera_map
 from web.gallery import RECENT_SPECIES, row_label
-from web.predictions import MODEL_COLUMNS
+from web.predictions import MODEL_COLUMNS, MOON_FEATURES
 
 
 def prepare_observations(rows, now):
@@ -46,6 +44,22 @@ def split_origins(origins, cutoff):
     return origins + pd.Timedelta(hours=24) <= cutoff, origins >= cutoff
 
 
+def split_periods(origins, validation_start, holdout_start):
+    end = origins + pd.Timedelta(hours=24)
+    return (
+        end <= validation_start,
+        (origins >= validation_start) & (end <= holdout_start),
+        origins >= holdout_start,
+    )
+
+
+def choose_variant(targets, predictions):
+    return min(
+        predictions,
+        key=lambda name: float(np.mean((predictions[name] - targets) ** 2)),
+    )
+
+
 def sample_origins(start, end):
     return pd.date_range(
         (start + pd.Timedelta(hours=169)).ceil("D"),
@@ -54,37 +68,20 @@ def sample_origins(start, end):
     )
 
 
-@lru_cache(maxsize=8)
 def calendar_features(start, periods, latitude, longitude, local_timezone):
-    hours = pd.date_range(start, periods=periods, freq="h")
-    observer = Observer(latitude, longitude)
-    local = hours.tz_convert(local_timezone)
-    solar = {}
-    calendar = []
-    for stamp, clock in zip(hours, local):
-        if clock.date() not in solar:
-            daylight = sun(observer, date=clock.date(), tzinfo=local_timezone)
-            solar[clock.date()] = (
-                daylight["sunset"] - daylight["sunrise"]
-            ).total_seconds() / 3600
-        calendar.append(
-            [
-                np.sin(2 * np.pi * clock.hour / 24),
-                np.cos(2 * np.pi * clock.hour / 24),
-                np.sin(2 * np.pi * (clock.day_of_year - 1) / 365.25),
-                np.cos(2 * np.pi * (clock.day_of_year - 1) / 365.25),
-                elevation(observer, stamp.to_pydatetime()),
-                solar[clock.date()],
-            ]
-        )
-    return np.asarray(calendar)
+    return astronomy.features(start, periods, latitude, longitude, local_timezone)[:, :6]
 
 
-def build_examples(hours, counts, origins, site):
+def build_examples(
+    hours, counts, origins, site, include_moon=False, weather_by_origin=None
+):
+    feature_count = 10 + (2 if include_moon else 0) + (
+        len(weather.VARIABLES) if weather_by_origin is not None else 0
+    )
     if not len(hours) or not len(origins):
-        return np.empty((0, 10)), np.empty(0), pd.DatetimeIndex([], tz="UTC")
+        return np.empty((0, feature_count)), np.empty(0), pd.DatetimeIndex([], tz="UTC")
     local = hours.tz_convert(site["local_timezone"])
-    calendar = calendar_features(
+    calendar = astronomy.features(
         hours[0],
         len(hours),
         site["latitude"],
@@ -97,6 +94,8 @@ def build_examples(hours, counts, origins, site):
         end = position - site.get("ingestion_delay_hours", 1)
         if position < 0 or end < 168 or position + 24 > len(hours):
             continue
+        if weather_by_origin is not None and origin not in weather_by_origin:
+            continue
         past = counts[end - 168 : end]
         past_hours = local.hour[end - 168 : end]
         future_hours = local.hour[position : position + 24]
@@ -108,21 +107,25 @@ def build_examples(hours, counts, origins, site):
                 for hour in future_hours
             ]
         )
-        features.append(
-            np.column_stack(
-                [
-                    np.arange(1, 25),
-                    calendar[position : position + 24],
-                    same_hour,
-                    np.full(24, past[-24:].mean()),
-                    np.full(24, past.mean()),
-                ]
-            )
-        )
+        columns = [
+            np.arange(1, 25),
+            calendar[position : position + 24, :6],
+            same_hour,
+            np.full(24, past[-24:].mean()),
+            np.full(24, past.mean()),
+        ]
+        if include_moon:
+            columns.append(calendar[position : position + 24, 6:])
+        if weather_by_origin is not None:
+            selected_weather = np.asarray(weather_by_origin[origin], dtype=float)
+            if selected_weather.shape != (24, len(weather.VARIABLES)) or not np.isfinite(selected_weather).all():
+                raise ValueError("Invalid origin weather features")
+            columns.append(selected_weather)
+        features.append(np.column_stack(columns))
         targets.append(counts[position : position + 24])
         timestamps.extend([origin] * 24)
     if not features:
-        return np.empty((0, 10)), np.empty(0), pd.DatetimeIndex([], tz="UTC")
+        return np.empty((0, feature_count)), np.empty(0), pd.DatetimeIndex([], tz="UTC")
     return np.vstack(features), np.concatenate(targets), pd.DatetimeIndex(timestamps)
 
 
@@ -181,6 +184,10 @@ def evaluate_sites(names, indices, targets, baseline, prediction, training_posit
 def train(csv_path, output, validation_days=60):
     now = pd.Timestamp.now(tz="UTC")
     observations = prepare_observations(label_data.load_rows(csv_path), now)
+    weather_data = weather.fetch_weather(
+        observations.timestamp.min().date(),
+        (observations.timestamp.max() + pd.Timedelta(days=1)).date(),
+    )
     cameras = camera_map.read_camera_locations(camera_map.DEFAULT_LOCATIONS)
     sites = [
         {
@@ -196,8 +203,11 @@ def train(csv_path, output, validation_days=60):
     names = [site["location_id"] for site in sites]
     species = sorted(RECENT_SPECIES)
     cutoff = observations.timestamp.max().floor("D") - pd.Timedelta(days=validation_days)
+    validation_start = cutoff - pd.Timedelta(days=validation_days)
     data = {name: [] for name in species}
     references = {}
+    cached_weather = {}
+    skipped_weather = {}
     for site_index, site in enumerate(sites):
         records = observations.loc[observations.location_id == site["location_id"]]
         if records.empty:
@@ -208,18 +218,39 @@ def train(csv_path, output, validation_days=60):
         end = records.timestamp.max().floor("h")
         hours = pd.date_range(start, end, freq="h", inclusive="left")
         origins = sample_origins(start, end)
+        weather_by_origin = {}
+        skipped_weather[site["location_id"]] = 0
+        for origin in origins:
+            if origin not in cached_weather:
+                try:
+                    cached_weather[origin] = weather.select_forecast(weather_data, origin)
+                except weather.WeatherUnavailable:
+                    cached_weather[origin] = None
+            if cached_weather[origin] is None:
+                skipped_weather[site["location_id"]] += 1
+            else:
+                weather_by_origin[origin] = cached_weather[origin]
         references[site["location_id"]] = []
         records = records.assign(hour=records.timestamp.dt.floor("h"))
         for name in species:
             hourly = records.loc[records.species == name].groupby("hour").size()
             counts = hourly.reindex(hours, fill_value=0).to_numpy(dtype=float)
-            values, targets, times = build_examples(hours, counts, origins, site)
+            values, targets, times = build_examples(
+                hours, counts, origins, site, include_moon=True,
+                weather_by_origin=weather_by_origin,
+            )
             encoded = np.zeros((len(values), len(sites)))
             encoded[:, site_index] = 1
             data[name].append((values, targets, times, encoded))
             references[site["location_id"]].append(
                 float(counts.max()) if len(counts) else 0.0
             )
+    variants = {
+        "history": list(range(10)),
+        "moon": list(range(12)),
+        "weather": list(range(10)) + list(range(12, 12 + len(weather.VARIABLES))),
+        "moon_weather": list(range(12 + len(weather.VARIABLES))),
+    }
     models, metrics = [], {}
     for name in species:
         parts = data[name]
@@ -229,46 +260,84 @@ def train(csv_path, output, validation_days=60):
             np.concatenate([part[2].to_numpy() for part in parts]), utc=True
         )
         encoded = np.concatenate([part[3] for part in parts])
-        training, validation = split_origins(times, cutoff)
+        training, validation, holdout = split_periods(times, validation_start, cutoff)
         if (
             training.sum() < 30 * 24
             or (targets[training] > 0).sum() < 30
             or not validation.any()
+            or not holdout.any()
         ):
             models.append(None)
             metrics[name] = {"status": "insufficient support"}
             continue
-        candidate = fit_species(values[training], encoded[training], targets[training])
-        predicted = predict(candidate, values[validation], encoded[validation])
-        metrics[name] = evaluate_predictions(
-            targets[validation], values[validation, 7], predicted
+        candidates = {
+            variant: fit_species(values[training][:, indices], encoded[training], targets[training])
+            for variant, indices in variants.items()
+        }
+        forecasts = {
+            variant: predict(candidates[variant], values[validation][:, indices], encoded[validation])
+            for variant, indices in variants.items()
+        }
+        selected = choose_variant(targets[validation], forecasts)
+        selected_indices = variants[selected]
+        validation_metrics = evaluate_predictions(
+            targets[validation], values[validation, 7], forecasts[selected]
         )
-        metrics[name]["validation_hours"] = int(validation.sum())
-        metrics[name]["validation_positive_hours"] = int(
-            (targets[validation] > 0).sum()
-        )
-        enabled, site_metrics = evaluate_sites(
+        validation_metrics["candidate_mse"] = {
+            variant: float(np.mean((forecast - targets[validation]) ** 2))
+            for variant, forecast in forecasts.items()
+        }
+        training_positives = [
+            (targets[training & (encoded[:, i] == 1)] > 0).sum()
+            for i in range(len(names))
+        ]
+        validation_enabled, validation_sites = evaluate_sites(
             names,
             encoded[validation].argmax(axis=1),
             targets[validation],
             values[validation, 7],
-            predicted,
-            [
-                (targets[training & (encoded[:, i] == 1)] > 0).sum()
-                for i in range(len(names))
-            ],
+            forecasts[selected],
+            training_positives,
         )
-        metrics[name]["sites"] = site_metrics
-        metrics[name]["status"] = "poisson" if enabled else "baseline"
-        model = fit_species(values, encoded, targets) if enabled else None
+        holdout_prediction = predict(
+            candidates[selected], values[holdout][:, selected_indices], encoded[holdout]
+        )
+        holdout_metrics = evaluate_predictions(
+            targets[holdout], values[holdout, 7], holdout_prediction
+        )
+        holdout_enabled, holdout_sites = evaluate_sites(
+            names, encoded[holdout].argmax(axis=1), targets[holdout],
+            values[holdout, 7], holdout_prediction, training_positives,
+        )
+        enabled = [site for site in validation_enabled if site in holdout_enabled]
+        validation_metrics["sites"] = validation_sites
+        holdout_metrics["sites"] = holdout_sites
+        metrics[name] = {
+            "status": "poisson" if enabled else "baseline",
+            "selected_variant": selected,
+            "validation": validation_metrics,
+            "holdout": holdout_metrics,
+        }
+        model = (
+            fit_species(values[:, selected_indices], encoded, targets)
+            if enabled else None
+        )
         if model is not None:
             model["enabled_sites"] = enabled
+            model["features"] = [
+                feature for index, feature in enumerate(MOON_FEATURES + weather.VARIABLES, 10)
+                if index in selected_indices
+            ]
         models.append(model)
     bundle = {
-        "schema": 1,
+        "schema": 2,
         "kind": "poisson",
-        "include_weather": False,
-        "include_moon": False,
+        "include_weather": any(
+            model is not None and "temperature_2m" in model["features"] for model in models
+        ),
+        "include_moon": any(
+            model is not None and "moon_illumination" in model["features"] for model in models
+        ),
         "columns": MODEL_COLUMNS,
         "species": species,
         "sites": names,
@@ -276,7 +345,12 @@ def train(csv_path, output, validation_days=60):
         "references": references,
         "training_cutoff": now.isoformat(),
         "config": {"sites": sites},
-        "evaluation": {"cutoff": cutoff.isoformat(), "metrics": metrics},
+        "evaluation": {
+            "validation_start": validation_start.isoformat(),
+            "holdout_start": cutoff.isoformat(),
+            "metrics": metrics,
+            "skipped_weather_origins": skipped_weather,
+        },
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(bundle, indent=2), encoding="utf-8")

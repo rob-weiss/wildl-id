@@ -17,6 +17,7 @@ COPY src/labelling/vendor/panzoom.es.js src/labelling/vendor/PANZOOM-LICENSE.txt
 COPY src/visualisation/evaluate_labels.py ./src/visualisation/
 COPY src/alerting/notification_log.py src/alerting/push_alerts.py ./src/alerting/
 COPY src/background/job_control.py src/background/state_storage.py ./src/background/
+COPY src/forecasting/astronomy.py src/forecasting/weather.py ./src/forecasting/
 COPY src/visits.py ./src/
 
 FROM python:3.14-slim AS runtime
@@ -37,6 +38,7 @@ COPY --from=builder --chown=app:app /app/src/labelling /app/src/labelling
 COPY --from=builder --chown=app:app /app/src/visualisation /app/src/visualisation
 COPY --from=builder --chown=app:app /app/src/alerting /app/src/alerting
 COPY --from=builder --chown=app:app /app/src/background /app/src/background
+COPY --from=builder --chown=app:app /app/src/forecasting /app/src/forecasting
 COPY --from=builder --chown=app:app /app/src/visits.py /app/src/visits.py
 COPY --chown=app:app config/ballistics.json config/camera_locations.json config/game_species.json config/relevant_species.json /app/config/
 COPY --chown=app:app docs/assets /app/docs/assets

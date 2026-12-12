@@ -359,59 +359,65 @@ The list ranks cameras for the selected window by that gap, smallest first.
 ## Predictions
 
 Open `/predictions` for the next 24 elapsed hours of hourly activity for the same
-seven species as the home gallery. Select a camera to see expected images/hour,
-the estimated 24-hour total, and the peak hour. The page refreshes each minute
-without requesting weather.
+seven species as the home gallery. Select a camera to see the peak hour and
+activity as a percentage of the busiest complete hour ever recorded for that
+camera and species. The index is not a probability and cannot be compared
+between species or cameras. Values may exceed 100% when the forecast exceeds
+the recorded peak. Without a recorded peak, the index is unavailable.
 
 When the default model checkpoint is absent, the page uses a recent-history
 baseline. For each future local hour, it averages the camera's image counts at
 that local hour over the previous seven days of completed observations. The
 initial camera is the one with the latest record in a usable history window.
-This is a simple timing extrapolation, not a validated forecast or a presence probability. It
-assumes the camera operated continuously and uploads were complete throughout
+This is a simple timing extrapolation, not a validated forecast. It assumes
+the camera operated continuously and uploads were complete throughout
 those seven days and the forecast period. Unknown gaps can make the estimate
 too low; the last capture time is shown. Cameras with no records in the context
 window cannot be forecast. A zero estimate means no recent sightings, not proof
 that a species is absent. Multiple images from one visit count separately.
 
-The segmented control can instead show each species' activity relative to the
-highest hourly average among the forecast hours. This index is not a probability
-and cannot be compared between species; it is unavailable without sightings.
-
-Train and evaluate a count-only model with:
+Train and evaluate the models with:
 
 ```sh
 OPENBLAS_NUM_THREADS=1 .venv/bin/python -m src.forecasting.train \
   --output models/activity_forecast/poisson/metadata.json
 ```
 
-The trainer uses image labels, camera locations, local hour and season, sun
-position, and the previous seven days of counts. It assumes cameras operated
-continuously between their first and last records and uploads were complete.
+The trainer compares recent-history, calendar and sun inputs with additional
+moon illumination/altitude and weather inputs. Weather includes temperature,
+humidity, rain, cloud cover, wind speed and sea-level pressure. It assumes
+cameras operated continuously between their first and last records and uploads
+were complete.
 It cannot identify outages or missing uploads. It excludes the first and last
 partial hours and future-dated images, and does not infer operation outside
 the observed span. Camera timestamps without offsets are interpreted as fixed
 UTC+01:00, matching the page.
 
 Forecast origins are sampled 25 hours apart to cover all hours of the day.
-The last 60 days form a chronological evaluation period by default; change
-this with `--validation-days`. For each camera and species, a trained model is
-used only when that period contains at least 14 days of forecast hours and five
-positive hours, the earlier training period contains at least 30 positive hours,
-and its mean squared error is lower than the seven-day same-hour baseline.
-Other combinations use that baseline. Mean squared error evaluates expected
-image counts; mean absolute error is also recorded in the checkpoint. These are
-retrospective model-selection results, not an independent reliability guarantee:
-historical labels and uploads may have changed since the forecast dates.
+The last 60 days are a chronological holdout; the preceding 60 days select the
+model inputs. `--validation-days` changes both lengths. For each camera and
+species, a trained model is used only when both periods have at least 14 days
+of forecast hours and five positive hours, training has at least 30 positive
+hours, and mean squared error beats the seven-day same-hour baseline in both
+periods. Otherwise the page labels the baseline fallback. Mean absolute error
+and mean squared error are recorded in the checkpoint. These retrospective
+results are not an independent reliability guarantee: historical labels and
+uploads may have changed since the forecast dates.
+
+[Open-Meteo](https://open-meteo.com/) ICON Global previous-run forecasts use
+one approximate Holzgerlingen location for all cameras. Their 24- and 48-hour
+lead forecasts ensure each input predates its forecast origin by at least three
+hours, an assumed publication delay. Rain is aligned to the hour it covers.
+The same archived-run inputs are used at prediction time, so weather can be
+older than the latest live forecast. Results are cached in memory for 15 minutes.
+Missing or unavailable weather causes an explicit recent-history fallback for
+affected species. Structured release-event data is not available.
 
 The existing read-only `models/` mount makes the checkpoint available inside
 both containers; model artefacts are not committed or baked into the image.
 Direct Python launches may override the path with `WILDL_ID_FORECAST_MODEL`.
 A missing explicitly configured model or an incompatible model shows an
-unavailable state. Weather, moon phase and release events are not included:
-historical as-issued weather forecasts and structured release records were not
-available for a leakage-safe comparison. The model's relative index uses the
-saved training reference instead of the recent peak.
+unavailable state.
 
 Forecasts are exploratory, not presence probabilities. The model's recorded
 camera-clock, location and ingestion-delay settings are honoured, and its
@@ -426,7 +432,8 @@ The page refuses cameras without any records in the past seven days and warns
 when the last record is over 24 hours old. Do not rely on either method during
 known camera downtime or incomplete uploads.
 Relative indices are missing rather than invented when a positive reference is
-unavailable; clipped indices and model fallbacks are identified per species.
+unavailable; model fallbacks and values above the recorded peak are identified
+per species.
 
 ## Manual Review
 

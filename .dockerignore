@@ -24,6 +24,9 @@ config/*
 !src/background/
 !src/background/job_control.py
 !src/background/state_storage.py
+!src/forecasting/
+!src/forecasting/astronomy.py
+!src/forecasting/weather.py
 !src/labelling/
 !src/labelling/review_app.py
 !src/labelling/review_labels.py

@@ -94,7 +94,9 @@ class PredictionTests(unittest.TestCase):
             result.frame.valid_time.max(), result.origin + pd.Timedelta(hours=23)
         )
         np.testing.assert_allclose(result.frame.expected_count, 2.0)
-        np.testing.assert_allclose(result.frame.activity_index, 0.5)
+        fox = result.frame[result.frame.species == "fox"]
+        np.testing.assert_allclose(fox.activity_index, 2.0)
+        self.assertTrue(result.frame[result.frame.species != "fox"].activity_index.isna().all())
         self.assertFalse(result.assumed_gap)
 
     def test_unvalidated_camera_uses_recent_history_fallback(self):
@@ -105,6 +107,86 @@ class PredictionTests(unittest.TestCase):
             self.csv_path, self.model_path, "camera", now=self.now
         )
         self.assertEqual(set(result.frame.method), {"baseline"})
+
+    def test_environmental_model_uses_moon_and_weather_at_prediction(self):
+        fox = self.species.index("fox")
+        self.bundle["schema"] = 2
+        self.bundle["include_moon"] = True
+        self.bundle["include_weather"] = True
+        self.bundle["models"] = [None] * len(self.species)
+        coefficients = [0.0] * 19
+        coefficients[10] = 0.5
+        coefficients[12] = 0.1
+        self.bundle["models"][fox] = {
+            "mean": [0.0] * 18,
+            "scale": [1.0] * 18,
+            "coef": coefficients,
+            "intercept": 0.0,
+            "features": ["moon_illumination", "moon_altitude",
+                         "temperature_2m", "relative_humidity_2m",
+                         "precipitation", "cloud_cover", "wind_speed_10m",
+                         "pressure_msl"],
+        }
+        self.model_path.write_text(json.dumps(self.bundle))
+        weather_values = np.zeros((24, 6))
+        weather_values[:, 0] = 10
+        with (
+            patch("src.forecasting.weather.fetch_weather", return_value=None),
+            patch("src.forecasting.weather.select_forecast", return_value=weather_values),
+        ):
+            result = predictions.forecast_next24(
+                self.csv_path, self.model_path, "camera", now=self.now
+            )
+        actual = result.frame[result.frame.species == "fox"]
+        lunar = predictions.astronomy.features(
+            result.origin, 24, self.site["latitude"], self.site["longitude"],
+            self.site["local_timezone"],
+        )[:, 6]
+        np.testing.assert_allclose(actual.expected_count, np.exp(0.5 * lunar + 1))
+        self.assertEqual(set(actual.environment), {"moon, weather"})
+
+    def test_activity_is_relative_to_historical_camera_peak_without_clipping(self):
+        fox = self.species.index("fox")
+        self.bundle["models"][fox]["intercept"] = math.log(10)
+        self.model_path.write_text(json.dumps(self.bundle))
+        for index in range(4):
+            self.rows.append(
+                dict(self.rows[0], image_file=f"old-{index}.jpg",
+                     timestamp_exif="2026-10-22T00:10Z")
+            )
+        pd.DataFrame(self.rows).to_csv(self.csv_path, index=False)
+        result = predictions.forecast_next24(
+            self.csv_path, self.model_path, "camera", now=self.now
+        )
+        fox_result = result.frame[result.frame.species == "fox"]
+        np.testing.assert_allclose(fox_result.activity_index, 2.0)
+        self.assertTrue(fox_result.above_peak.all())
+
+    def test_weather_failure_falls_back_and_reports_it(self):
+        fox = self.species.index("fox")
+        self.bundle["schema"] = 2
+        self.bundle["include_weather"] = True
+        self.bundle["models"] = [None] * len(self.species)
+        self.bundle["models"][fox] = {
+            "mean": [0.0] * 16,
+            "scale": [1.0] * 16,
+            "coef": [0.0] * 17,
+            "intercept": 0.0,
+            "features": list(predictions.weather.VARIABLES),
+        }
+        self.model_path.write_text(json.dumps(self.bundle))
+        with (
+            patch.object(
+                predictions.weather, "fetch_weather",
+                side_effect=predictions.weather.WeatherUnavailable("service down"),
+            ),
+            self.assertLogs(level="WARNING"),
+        ):
+            result = predictions.forecast_next24(
+                self.csv_path, self.model_path, "camera", now=self.now
+            )
+        self.assertEqual(set(result.frame[result.frame.species == "fox"].method), {"baseline"})
+        self.assertIn("Weather unavailable", result.weather_status)
 
     def test_stale_context_requires_explicit_assumption(self):
         self.write_rows(stale=True)
@@ -185,12 +267,19 @@ class PredictionTests(unittest.TestCase):
 
     def test_container_includes_prediction_module(self):
         dockerfile = Path(__file__).resolve().parents[1] / "web" / "Dockerfile"
-        self.assertIn("web/predictions.py", dockerfile.read_text(encoding="utf-8"))
+        contents = dockerfile.read_text(encoding="utf-8")
+        self.assertIn("web/predictions.py", contents)
+        self.assertIn("src/forecasting/astronomy.py", contents)
+        self.assertIn("src/forecasting/weather.py", contents)
+        dockerignore = dockerfile.parents[1] / ".dockerignore"
+        context = dockerignore.read_text(encoding="utf-8")
+        self.assertIn("!src/forecasting/astronomy.py", context)
+        self.assertIn("!src/forecasting/weather.py", context)
 
-    def test_count_chart_explicitly_clears_relative_axis_limit(self):
-        options = predictions.chart_options("fox", relative=False)
-        self.assertIn("max", options["yAxis"])
+    def test_relative_chart_does_not_hide_values_above_the_historical_peak(self):
+        options = predictions.chart_options("fox")
         self.assertIsNone(options["yAxis"]["max"])
+        self.assertEqual(options["yAxis"]["axisLabel"]["formatter"], "{value}%")
 
     def test_record_in_last_complete_hour_is_fresh_enough(self):
         self.rows[-1]["timestamp_exif"] = "2026-10-31T05:55Z"

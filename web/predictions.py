@@ -1,6 +1,7 @@
 """Read-only wildlife activity forecasts and display."""
 
 import json
+import logging
 import os
 import unicodedata
 from dataclasses import dataclass
@@ -10,8 +11,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-from astral import Observer
-from astral.sun import elevation, sun
+from src.forecasting import astronomy, weather
 from src.labelling import label_data
 from web import camera_map
 from web.gallery import RECENT_SPECIES, row_label
@@ -25,6 +25,8 @@ MODEL_COLUMNS = (
     "solar_elevation",
     "daylight_hours",
 )
+MOON_FEATURES = ("moon_illumination", "moon_altitude")
+ENVIRONMENT_FEATURES = MOON_FEATURES + weather.VARIABLES
 DEFAULT_MODEL = (
     Path(__file__).resolve().parents[1]
     / "models"
@@ -46,6 +48,7 @@ class ForecastResult:
     training_cutoff: pd.Timestamp | None
     local_timezone: str
     assumed_gap: bool
+    weather_status: str | None = None
 
 
 def configured_model_path() -> Path:
@@ -109,10 +112,12 @@ def read_model(path: Path) -> dict:
     try:
         bundle = json.loads(Path(path).read_text(encoding="utf-8"))
         if (
-            bundle["schema"] != 1
+            bundle["schema"] not in (1, 2)
             or bundle["kind"] != "poisson"
-            or bundle.get("include_weather")
-            or bundle.get("include_moon")
+            or (
+                bundle["schema"] == 1
+                and (bundle.get("include_weather") or bundle.get("include_moon"))
+            )
             or tuple(bundle["columns"]) != MODEL_COLUMNS
         ):
             raise ValueError("Unsupported fitted model")
@@ -127,10 +132,21 @@ def read_model(path: Path) -> dict:
             raise ValueError("Invalid model species or sites")
         for model in bundle["models"]:
             if model is not None:
+                extra = model.get("features", []) if bundle["schema"] == 2 else []
+                if (
+                    not isinstance(extra, list)
+                    or extra != [feature for feature in ENVIRONMENT_FEATURES if feature in extra]
+                    or (any(name in extra for name in MOON_FEATURES) and
+                        not all(name in extra for name in MOON_FEATURES))
+                    or (any(name in extra for name in weather.VARIABLES) and
+                        not all(name in extra for name in weather.VARIABLES))
+                ):
+                    raise ValueError("Invalid environmental features")
+                dimensions = 10 + len(extra)
                 for name, length in (
-                    ("mean", 10),
-                    ("scale", 10),
-                    ("coef", 10 + len(sites)),
+                    ("mean", dimensions),
+                    ("scale", dimensions),
+                    ("coef", dimensions + len(sites)),
                 ):
                     values = np.asarray(model[name], dtype=float)
                     if values.shape != (length,) or not np.isfinite(values).all():
@@ -281,6 +297,13 @@ def forecast_next24(
         raise ForecastUnavailable("Recent observation coverage is incomplete")
     observations["hour"] = observations.timestamp.dt.floor("h")
     unique = observations.drop_duplicates(["image_file", "species"])
+    historical_peaks = (
+        unique.loc[unique.hour < now.floor("h")]
+        .groupby(["species", "hour"])
+        .size()
+        .groupby("species")
+        .max()
+    )
     index = pd.MultiIndex.from_product(
         [hours, bundle["species"]], names=["hour", "species"]
     )
@@ -295,23 +318,32 @@ def forecast_next24(
     future_hours = pd.date_range(origin, periods=24, freq="h")
     local_future = future_hours.tz_convert(site["local_timezone"])
     local_past = hours.tz_convert(site["local_timezone"])
-    features = []
+    feature_matrix = None
+    lunar = None
     if not baseline_only:
-        observer = Observer(site["latitude"], site["longitude"])
-        for horizon, (stamp, local) in enumerate(zip(future_hours, local_future), 1):
-            solar = sun(observer, date=local.date(), tzinfo=site["local_timezone"])
-            features.append(
-                [
-                    horizon,
-                    np.sin(2 * np.pi * local.hour / 24),
-                    np.cos(2 * np.pi * local.hour / 24),
-                    np.sin(2 * np.pi * (local.day_of_year - 1) / 365.25),
-                    np.cos(2 * np.pi * (local.day_of_year - 1) / 365.25),
-                    elevation(observer, stamp.to_pydatetime()),
-                    (solar["sunset"] - solar["sunrise"]).total_seconds() / 3600,
-                ]
+        celestial = astronomy.features(
+            origin, 24, site["latitude"], site["longitude"], site["local_timezone"]
+        )
+        feature_matrix = np.column_stack([np.arange(1, 25), celestial[:, :6]])
+        lunar = celestial[:, 6:]
+    weather_values = None
+    weather_status = None
+    needs_weather = any(
+        model is not None
+        and location_id in model.get("enabled_sites", bundle["sites"])
+        and any(name in model.get("features", []) for name in weather.VARIABLES)
+        for model in bundle["models"]
+    )
+    if needs_weather:
+        try:
+            snapshot = weather.fetch_weather(
+                origin.date(), (origin + pd.Timedelta(hours=24)).date(),
+                int(now.timestamp()) // 900,
             )
-    feature_matrix = np.asarray(features)
+            weather_values = weather.select_forecast(snapshot, origin)
+        except weather.WeatherUnavailable as error:
+            logging.warning("Weather forecast unavailable: %s", error)
+            weather_status = "Weather unavailable; affected species use recent history"
     encoded_site = np.tile(
         [float(location_id == name) for name in bundle["sites"]], (24, 1)
     )
@@ -335,15 +367,22 @@ def forecast_next24(
             or location_id not in model.get("enabled_sites", bundle["sites"])
             else "poisson"
         )
+        extra = model.get("features", []) if model is not None else []
+        if method == "poisson" and any(name in extra for name in weather.VARIABLES):
+            if weather_values is None:
+                method = "baseline"
         if method == "poisson":
-            values = np.column_stack(
-                [
-                    feature_matrix,
-                    baseline,
-                    np.full(24, past[-24:, species_index].mean()),
-                    np.full(24, past[:, species_index].mean()),
-                ]
-            )
+            columns = [
+                feature_matrix,
+                baseline,
+                np.full(24, past[-24:, species_index].mean()),
+                np.full(24, past[:, species_index].mean()),
+            ]
+            if any(name in extra for name in MOON_FEATURES):
+                columns.append(lunar)
+            if any(name in extra for name in weather.VARIABLES):
+                columns.append(weather_values)
+            values = np.column_stack(columns)
             design = np.column_stack(
                 [
                     (values - np.asarray(model["mean"])) / np.asarray(model["scale"]),
@@ -353,32 +392,32 @@ def forecast_next24(
             means = np.exp(design @ np.asarray(model["coef"]) + model["intercept"])
         if not np.isfinite(means).all():
             raise ForecastUnavailable("Model produced invalid activity values")
-        reference = (
-            baseline.max()
-            if baseline_only
-            else bundle["references"].get(
-                location_id, [0.0] * len(bundle["species"])
-            )[species_index]
-        )
+        environment = []
+        if method == "poisson":
+            if any(name in extra for name in MOON_FEATURES):
+                environment.append("moon")
+            if any(name in extra for name in weather.VARIABLES):
+                environment.append("weather")
+        reference = float(historical_peaks.get(species, 0))
         for stamp, value in zip(future_hours, means):
             rows.append(
                 {
                     "species": species,
                     "valid_time": stamp,
                     "expected_count": value,
-                    "activity_index": min(1.0, value / reference)
-                    if reference > 0
-                    else np.nan,
-                    "clipped": bool(reference > 0 and value > reference),
+                    "activity_index": value / reference if reference > 0 else np.nan,
+                    "above_peak": bool(reference > 0 and value > reference),
                     "method": method,
+                    "environment": ", ".join(environment),
                 }
             )
     return ForecastResult(
-        pd.DataFrame(rows), origin, latest, cutoff, site["local_timezone"], assumed_gap
+        pd.DataFrame(rows), origin, latest, cutoff, site["local_timezone"], assumed_gap,
+        weather_status,
     )
 
 
-def chart_options(species, result=None, relative=True):
+def chart_options(species, result=None):
     colours = {
         "roe deer": "#157f72",
         "wild boar": "#6d5b87",
@@ -397,10 +436,9 @@ def chart_options(species, result=None, relative=True):
             stamp.tz_convert(result.local_timezone).strftime("%H:%M %z")
             for stamp in frame.valid_time
         ]
-        column = "activity_index" if relative else "expected_count"
         values = [
-            round(float(value), 4) if pd.notna(value) else None
-            for value in frame[column]
+            round(float(value) * 100, 2) if pd.notna(value) else None
+            for value in frame.activity_index
         ]
     return {
         "animation": False,
@@ -415,9 +453,10 @@ def chart_options(species, result=None, relative=True):
         },
         "yAxis": {
             "type": "value",
-            "name": "Relative activity" if relative else "Images/hour",
+            "name": "Relative activity",
             "min": 0,
-            "max": 1 if relative else None,
+            "max": None,
+            "axisLabel": {"formatter": "{value}%"},
             "nameTextStyle": {"fontSize": 11},
         },
         "series": [
@@ -442,27 +481,18 @@ async def build_predictions_page(csv_path: Path) -> None:
         ui.label("Next 24 hours").classes("text-2xl font-semibold")
         method_label = ui.label().classes("text-sm text-gray-600")
         ui.label(
-            "Forecasts estimate camera images, not animals or presence probabilities. "
-            "Weather, moon phase and release events are not used. "
-            "Camera operation and complete uploads are assumed."
+            "Activity is relative to the busiest recorded hour for this camera and "
+            "species. It is not a probability. Values may exceed 100%."
         ).classes("text-sm text-amber-800")
         ui.label(
-            "Relative activity is scaled separately for each species; "
-            "it is not a probability."
+            "Models consider recent sightings, time, sun, moon and weather where "
+            "supported. Camera operation and complete uploads are assumed."
         ).classes("text-sm text-gray-600")
         with ui.row().classes("w-full items-center gap-3"):
             camera = (
                 ui.select({}, label="Camera")
                 .classes("w-64 max-w-full")
                 .mark("forecast-camera")
-            )
-            units = (
-                ui.toggle(
-                    {"relative": "Relative activity", "count": "Images/hour"},
-                    value="count",
-                )
-                .props("no-caps")
-                .mark("forecast-units")
             )
             refresh_button = (
                 ui.button(icon="refresh")
@@ -495,17 +525,20 @@ async def build_predictions_page(csv_path: Path) -> None:
 
     def render():
         result = state["result"]
-        relative = units.value == "relative"
         for species, chart in plots.items():
             chart.options.clear()
-            chart.options.update(chart_options(species, result, relative))
+            chart.options.update(chart_options(species, result))
             chart.update()
             caption = ""
             if result is not None:
                 frame = result.frame.loc[result.frame.species == species]
-                caption = f"{frame.expected_count.sum():.2f} expected images"
-                if frame.expected_count.max() > 0:
-                    peak = frame.loc[frame.expected_count.idxmax(), "valid_time"]
+                if frame.activity_index.notna().any():
+                    highest = frame.activity_index.max()
+                    caption = f"Peak {highest * 100:.1f}% of recorded maximum"
+                else:
+                    caption = "Activity unavailable: no recorded peak"
+                if frame.activity_index.notna().any() and frame.activity_index.max() > 0:
+                    peak = frame.loc[frame.activity_index.idxmax(), "valid_time"]
                     peak = peak.tz_convert(result.local_timezone)
                     caption += f" | Peak hour {peak:%d-%m %H:%M %z}"
                 if (frame.method == "recent-history").any():
@@ -515,11 +548,11 @@ async def build_predictions_page(csv_path: Path) -> None:
                 if (frame.method == "baseline").any():
                     caption += " | Recent-history fallback"
                 if (frame.method == "poisson").any():
-                    caption += " | Trained Poisson count forecast"
-                if relative and frame.activity_index.isna().all():
-                    caption += " | Relative index unavailable"
-                elif relative and frame.clipped.any():
-                    caption += " | Index clipped at 1"
+                    caption += " | Trained activity model"
+                    if "environment" in frame and frame.environment.iloc[0]:
+                        caption += f" | Inputs: {frame.environment.iloc[0]}"
+                if frame.above_peak.any():
+                    caption += " | Above the recorded peak"
             captions[species].set_text(caption)
 
     async def refresh():
@@ -592,6 +625,8 @@ async def build_predictions_page(csv_path: Path) -> None:
                 status.set_text(
                     "Forecast ready: continuous operation assumed; last record over 24 hours ago"
                 )
+            if result.weather_status:
+                status.set_text(result.weather_status)
         except (ForecastUnavailable, OSError, ValueError, KeyError) as error:
             state["result"] = None
             status.set_text(str(error))
@@ -609,7 +644,6 @@ async def build_predictions_page(csv_path: Path) -> None:
             ):
                 await refresh()
 
-    units.on_value_change(lambda _: render())
     camera.on_value_change(lambda _: refresh())
     assumption.on_value_change(lambda _: refresh())
     refresh_button.on_click(refresh)

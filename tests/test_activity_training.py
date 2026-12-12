@@ -68,6 +68,23 @@ class ActivityTrainingTests(unittest.TestCase):
         self.assertEqual(features[0, 8], 0)
         self.assertEqual(features[0, 9], 0)
 
+    def test_examples_include_lunar_and_issued_weather(self):
+        hours = pd.date_range("2026-03-10", periods=24 * 12, freq="h", tz="UTC")
+        origin = hours[24 * 8]
+        supplied_weather = np.full((24, 6), 3.5)
+        features, target, _ = train.build_examples(
+            hours,
+            np.zeros(len(hours)),
+            [origin],
+            {"latitude": 48.64, "longitude": 9.01, "local_timezone": "Europe/Berlin"},
+            include_moon=True,
+            weather_by_origin={origin: supplied_weather},
+        )
+        self.assertEqual(features.shape, (24, 18))
+        self.assertEqual(len(target), 24)
+        self.assertTrue(((features[:, 10] >= 0) & (features[:, 10] <= 1)).all())
+        np.testing.assert_array_equal(features[:, 12:], supplied_weather)
+
     def test_split_excludes_targets_overlapping_validation(self):
         origins = pd.to_datetime(
             ["2026-01-01T00:00Z", "2026-01-02T00:00Z", "2026-01-03T00:00Z"]
@@ -77,6 +94,26 @@ class ActivityTrainingTests(unittest.TestCase):
         )
         self.assertEqual(training.tolist(), [True, False, False])
         self.assertEqual(validation.tolist(), [False, False, True])
+
+    def test_validation_and_holdout_do_not_overlap(self):
+        origins = pd.to_datetime(
+            ["2026-01-01T00:00Z", "2026-02-01T00:00Z", "2026-03-01T00:00Z"]
+        )
+        training, validation, holdout = train.split_periods(
+            origins, pd.Timestamp("2026-02-01T00:00Z"),
+            pd.Timestamp("2026-03-01T00:00Z"),
+        )
+        self.assertEqual(training.tolist(), [True, False, False])
+        self.assertEqual(validation.tolist(), [False, True, False])
+        self.assertEqual(holdout.tolist(), [False, False, True])
+
+    def test_feature_choice_uses_validation_error(self):
+        targets = np.array([0, 0, 0, 4])
+        variants = {
+            "history": np.array([0.0, 0.0, 0.0, 0.0]),
+            "moon_weather": np.array([1.0, 1.0, 1.0, 1.0]),
+        }
+        self.assertEqual(train.choose_variant(targets, variants), "moon_weather")
 
     def test_training_origins_cover_every_hour_of_day(self):
         origins = train.sample_origins(
@@ -145,14 +182,20 @@ class ActivityTrainingTests(unittest.TestCase):
             output = Path(directory) / "model.json"
             labels = Path(directory) / "labels.csv"
             pd.DataFrame(rows).to_csv(labels, index=False)
-            with patch.object(train.label_data, "load_rows", return_value=rows):
+            with (
+                patch.object(train.label_data, "load_rows", return_value=rows),
+                patch.object(train.weather, "fetch_weather", return_value=pd.DataFrame()),
+                patch.object(train.weather, "select_forecast", return_value=np.zeros((24, 6))),
+            ):
                 train.train(Path("unused.csv"), output, validation_days=20)
-            bundle = read_model(output)
-            result = forecast_next24(
-                labels, output, "Douglasien", assume_continuous=True
-            )
+                bundle = read_model(output)
+                result = forecast_next24(
+                    labels, output, "Douglasien", assume_continuous=True
+                )
+        self.assertEqual(bundle["schema"], 2)
         self.assertIn("fox", bundle["species"])
-        self.assertIn("baseline_mae", bundle["evaluation"]["metrics"]["fox"])
+        self.assertIn("validation", bundle["evaluation"]["metrics"]["fox"])
+        self.assertIn("holdout", bundle["evaluation"]["metrics"]["fox"])
         self.assertEqual(len(result.frame), 24 * len(bundle["species"]))
         self.assertTrue(np.isfinite(result.frame.expected_count).all())
 
