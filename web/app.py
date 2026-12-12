@@ -389,34 +389,66 @@ def build_hunting_seasons() -> None:
             'top:0;bottom:0;border-left:2px solid #a84235"></span></div>'
         )
 
+    def summary_icons(today: date) -> str:
+        if not start <= today < end:
+            return "Current seasons unavailable outside the chart period."
+        active = []
+        seen = set()
+        for species, _, _, season_start, season_end in seasons:
+            if (
+                species in RECENT_SPECIES
+                and species not in seen
+                and season_start <= today < season_end
+            ):
+                seen.add(species)
+                active.append(
+                    f'<span title="{species}">{species_emoji(species)}</span>'
+                )
+        return " ".join(active) + (
+            ' <small>Any listed category; legal conditions apply.</small>'
+        )
+
     current_day = datetime.now(LOCAL_TIMEZONE).date()
     marker = today_marker(current_day)
-    ui.label("Hunting seasons").classes("text-xl font-semibold")
-    chart = ui.html(
-        '<p style="color:#53675d;margin:0 0 12px">Baden-Württemberg · '
-        'April 2026 – March 2027 · Green: season · Gold: conditional extension · Red: today</p>'
-        '<div style="overflow-x:auto;width:100%">'
-        '<div style="min-width:680px;position:relative">'
-        + marker
-        + "".join(rows)
-        + '<div style="display:grid;grid-template-columns:190px 1fr;margin-top:8px">'
-        '<span></span><div style="position:relative;height:24px;font-size:12px;color:#53675d">'
-        + month_labels
-        + '</div></div></div></div>'
-        '<details style="margin-top:12px;padding:12px;background:#edf3ed;border-radius:8px">'
-        '<summary style="cursor:pointer;font-weight:600">ⓘ Source and important information</summary>'
-        '<p>Baden-Württemberg hunting year April 2026 – March 2027; source dated 14 April 2026. '
-        'Green shows the stated season; gold shows 16 Feb – 28 Feb for foxes only in areas '
-        'with a management association or management concept/plan under the JWMG.</p>'
-        '<p>Wild boar may be hunted year-round until further notice under the African swine fever '
-        'prevention exception. Raccoon is subject to the year-round non-native species exception. '
-        'Marten dates apply to stone and pine martens; the app’s label may include other mustelids. '
-        'Protection of parent animals needed to rear dependent young still applies.</p>'
-        '<p>This is a summary, not legal advice. Check current law and local restrictions before hunting. '
-        '<a href="https://www.landesjagdverband.de/fileadmin/Medien/LJV/Bilder/3__Jagdpraxis/Jagdzeiten/20260414_Jagdzeiten_2026.pdf" '
-        'target="_blank" rel="noopener noreferrer">Open the hunting seasons document (PDF)</a>.</p>'
-        '</details>',
-    ).classes("w-full").mark("hunting-seasons-chart")
+    ui.add_head_html(
+        '<style>details.hunting-seasons[open] .hunting-summary-icons '
+        '{ display: none; }</style>'
+    )
+    with ui.element("details").classes("hunting-seasons w-full").mark(
+        "hunting-seasons-section"
+    ):
+        with ui.element("summary").classes("cursor-pointer"):
+            ui.label("Hunting seasons").classes("text-xl font-semibold inline")
+            icons = (
+                ui.html(summary_icons(current_day))
+                .classes("hunting-summary-icons inline ml-2")
+                .mark("hunting-summary-icons")
+            )
+        chart = ui.html(
+            '<p style="color:#53675d;margin:12px 0">Baden-Württemberg · '
+            'April 2026 – March 2027 · Green: season · Gold: conditional extension · Red: today</p>'
+            '<div style="overflow-x:auto;width:100%">'
+            '<div style="min-width:680px;position:relative">'
+            + marker
+            + "".join(rows)
+            + '<div style="display:grid;grid-template-columns:190px 1fr;margin-top:8px">'
+            '<span></span><div style="position:relative;height:24px;font-size:12px;color:#53675d">'
+            + month_labels
+            + '</div></div></div></div>'
+            '<details style="margin-top:12px;padding:12px;background:#edf3ed;border-radius:8px">'
+            '<summary style="cursor:pointer;font-weight:600">ⓘ Source and important information</summary>'
+            '<p>Baden-Württemberg hunting year April 2026 – March 2027; source dated 14 April 2026. '
+            'Green shows the stated season; gold shows 16 Feb – 28 Feb for foxes only in areas '
+            'with a management association or management concept/plan under the JWMG.</p>'
+            '<p>Wild boar may be hunted year-round until further notice under the African swine fever '
+            'prevention exception. Raccoon is subject to the year-round non-native species exception. '
+            'Marten dates apply to stone and pine martens; the app’s label may include other mustelids. '
+            'Protection of parent animals needed to rear dependent young still applies.</p>'
+            '<p>This is a summary, not legal advice. Check current law and local restrictions before hunting. '
+            '<a href="https://www.landesjagdverband.de/fileadmin/Medien/LJV/Bilder/3__Jagdpraxis/Jagdzeiten/20260414_Jagdzeiten_2026.pdf" '
+            'target="_blank" rel="noopener noreferrer">Open the hunting seasons document (PDF)</a>.</p>'
+            '</details>',
+        ).classes("w-full").mark("hunting-seasons-chart")
 
     def refresh_today() -> None:
         nonlocal current_day, marker
@@ -432,6 +464,7 @@ def build_hunting_seasons() -> None:
                     1,
                 )
             chart.set_content(content)
+            icons.set_content(summary_icons(today))
             marker = new_marker
             current_day = today
 

@@ -2053,6 +2053,28 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             )
         )
 
+    async def test_collapsed_hunting_seasons_show_only_current_species(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        for today, expected, absent in (
+            (datetime(2026, 5, 15, 12), ("🦌", "🐗", "🦊", "🦝"), ("🦡", "🦦", "🐇")),
+            (datetime(2027, 2, 20, 12), ("🐗", "🦝"), ("🦌", "🦡", "🦦", "🦊", "🐇")),
+            (datetime(2027, 4, 1, 12), (), ("🦌", "🐗", "🦡", "🦦", "🦊", "🐇", "🦝")),
+        ):
+            with self.subTest(today=today), patch.object(
+                web_app, "datetime", wraps=datetime
+            ) as clock:
+                clock.now.return_value = today
+                async with self.app_user("/") as user:
+                    section = next(iter(user.find(marker="hunting-seasons-section").elements))
+                    self.assertNotIn("open", section.props)
+                    icons = next(iter(user.find(marker="hunting-summary-icons").elements))
+                    for emoji in expected:
+                        self.assertEqual(icons.content.count(emoji), 1)
+                    for emoji in absent:
+                        self.assertNotIn(emoji, icons.content)
+                    if not expected:
+                        self.assertIn("outside the chart period", icons.content)
+
     async def test_hunting_seasons_current_date_marker_respects_chart_range(self):
         self.write_csv(["location_id", "image_file", "class"], [])
         for today, expected in (
@@ -2097,6 +2119,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 clock.now.return_value = datetime(2027, 4, 1, 0, 0)
                 refresh()
                 self.assertNotIn('aria-label="Today:', chart.content)
+                icons = next(iter(user.find(marker="hunting-summary-icons").elements))
+                self.assertIn("outside the chart period", icons.content)
 
     async def test_home_hunting_seasons_show_dates_above_notifications(self):
         self.write_csv(["location_id", "image_file", "class"], [])
