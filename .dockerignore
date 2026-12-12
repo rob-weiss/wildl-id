@@ -42,3 +42,7 @@ config/*
 !docs/assets/
 !docs/assets/wildl-id-icon.svg
 !docs/assets/wildl-id-logo.svg
+!docs/assets/wildl-id-icon-fallback.svg
+!docs/assets/wildl-id-logo-fallback.svg
+!docs/assets/NotoColorEmoji.ttf
+!docs/assets/OFL.txt

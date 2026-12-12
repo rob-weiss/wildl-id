@@ -161,7 +161,7 @@ def box_overlay_svg(
         f'width="{label_width:.1f}" height="{label_height}" rx="2" '
         f'fill="{color}" />'
         f'<text x="{padding_x}" y="{round(font_size * 1.12)}" '
-        f'fill="{"#1f2937" if not true_label else "white"}" font-size="{font_size}" font-family="sans-serif" font-weight="bold">'
+        f'fill="{"#1f2937" if not true_label else "white"}" font-size="{font_size}" font-weight="bold">'
         f"{escaped_label}</text></g>"
     )
 

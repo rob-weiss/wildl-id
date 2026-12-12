@@ -48,17 +48,46 @@ app.mount(
 )
 
 
-def add_brand_logo() -> None:
-    ui.image("/assets/wildl-id-logo.svg").props('alt="wildl-id logo"').classes(
-        "w-64 max-w-full mx-auto"
+def add_brand_image(name: str, alt: str, classes: str) -> None:
+    image = ui.image(f"/assets/wildl-id-{name}.svg").props(f'alt="{alt}"').classes(
+        f"{classes} brand-image"
     )
+    with image.add_slot("error"):
+        ui.image(f"/assets/wildl-id-{name}-fallback.svg").props(
+            f'alt="{alt}"'
+        ).classes("absolute-full")
+
+
+def add_brand_logo() -> None:
+    add_brand_image("logo", "wildl-id logo", "w-64 max-w-full mx-auto")
 
 
 def add_navigation(current_path: str) -> None:
     ui.colors(primary="#214a3a")
     ui.add_head_html(
         """<style>
-        body { background: #f4f6f4; }
+        @font-face {
+            font-family: "Noto Color Emoji";
+            src: url("/assets/NotoColorEmoji.ttf") format("truetype");
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            unicode-range:
+                U+00A9, U+00AE, U+203C, U+2049, U+2122, U+2139,
+                U+2194-2199, U+21A9-21AA, U+231A-231B, U+2328,
+                U+23CF, U+23E9-23F3, U+23F8-23FA, U+24C2,
+                U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE,
+                U+2600-27BF, U+2934-2935, U+2B05-2B07,
+                U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D,
+                U+3297, U+3299, U+1F000-1FAFF, U+1FC00-1FFFD,
+                U+200D, U+20E3, U+FE0F;
+        }
+        body {
+            background: #f4f6f4;
+            font-family: Roboto, -apple-system, "Helvetica Neue", Helvetica,
+                Arial, "Noto Color Emoji", sans-serif;
+        }
+        .brand-image .q-img__content > div { background: transparent; padding: 0; }
         .nicegui-content { padding-left: 1.5rem; padding-right: 1.5rem; }
         @media (min-width: 640px) {
             .nicegui-content { padding-left: 3rem; padding-right: 3rem; }
@@ -105,13 +134,9 @@ def add_navigation(current_path: str) -> None:
             .mark("navigation-header")
         ):
             with ui.link(target="/").classes("q-mini-drawer-only"):
-                ui.image("/assets/wildl-id-icon.svg").props(
-                    'alt="wildl-id home"'
-                ).classes("w-8 h-8")
+                add_brand_image("icon", "wildl-id home", "w-8 h-8")
             with ui.link(target="/").classes("q-mini-drawer-hide"):
-                ui.image("/assets/wildl-id-logo.svg").props(
-                    'alt="wildl-id home"'
-                ).classes("w-40")
+                add_brand_image("logo", "wildl-id home", "w-40")
             toggle = (
                 ui.button(
                     icon="chevron_right",

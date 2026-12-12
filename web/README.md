@@ -193,8 +193,12 @@ host, administrator account, or an exposed administrator service.
 - macOS with OrbStack or Docker Desktop and Docker Compose.
 - Raspberry Pi 5 with 64-bit Raspberry Pi OS and Docker Compose for later Pi use.
 
-The browser device needs an emoji-capable font for the logo and species icons.
-On Linux, Noto Color Emoji is one option.
+The app serves an OFL-licensed subset of Noto Color Emoji 2.051 from its own
+origin, so the browser does not need a system emoji font installed. When
+adding new emoji to the interface, update `docs/assets/NotoColorEmoji.ttf` and
+retain the license in `docs/assets/OFL.txt`. The logo and navigation icon
+embed the original animal emoji; vector drawings are used if those images
+cannot be loaded.
 
 Build the image on each host's native architecture. Do not copy an image built
 for one architecture to another host.

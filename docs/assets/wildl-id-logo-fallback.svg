@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 210" role="img" aria-labelledby="title description">
+  <title id="title">wildl-id</title>
+  <desc id="description">Illustrations of a roe deer, badger, and duck above the wildl-id wordmark.</desc>
+  <g stroke="#214a3a" stroke-linecap="round" stroke-linejoin="round">
+    <g id="roe-deer">
+      <path d="M138 51 134 41 128 36 M134 41 136 31 M134 41 126 40 M152 51 156 41 162 36 M156 41 154 31 M156 41 164 40" fill="none" stroke-width="3.5"/>
+      <path d="m135 53-8-7-8-3 6 11 10 5m20-6 8-7 8-3-6 11-10 5" fill="#d5a45f" stroke-width="2.5"/>
+      <path d="M137 47Q145 42 153 47l6 15q-1 13-14 23-13-10-14-23z" fill="#d5a45f" stroke-width="2.5"/>
+      <path d="M140 70q5-4 10 0l-1 8q-4 4-8 0z" fill="#f4e3bf" stroke-width="1.5"/>
+      <circle cx="139" cy="61" r="1.7" fill="#214a3a" stroke="none"/>
+      <circle cx="151" cy="61" r="1.7" fill="#214a3a" stroke="none"/>
+      <ellipse cx="145" cy="75" rx="2.3" ry="1.7" fill="#214a3a" stroke="none"/>
+    </g>
+    <g id="badger">
+      <path d="M201 69q4-15 20-16h15q13 2 19 13l7 3-3 8-8 1q-5 11-18 12h-19q-12-2-13-21z" fill="#303a35" stroke-width="2.5"/>
+      <path d="M243 57q9 1 13 9l8 3-2 6-10 1-8-6z" fill="#eee9dc" stroke-width="1.8"/>
+      <path d="M239 57q-6 3-7 10 8-1 13 5l7-1q-4-10-13-14z" fill="#eee9dc" stroke-width="1.5"/>
+      <path d="M253 67q-5 1-8 5m-38-2q3-12 15-15m-11 20q4-1 9 2" fill="none" stroke="#303a35" stroke-width="2"/>
+      <path d="m210 83-1 5m16-3v4m17-6 2 5" fill="none" stroke-width="3"/>
+      <circle cx="252" cy="68" r="1.4" fill="#214a3a" stroke="none"/>
+    </g>
+    <g id="duck">
+      <path d="M297 72q2-12 15-14 0-13 12-15 13 0 15 13l-1 5q9 2 12 10l-2 7q-8 12-25 12h-13q-13-2-13-18z" fill="#d5a45f" stroke-width="2.5"/>
+      <path d="m338 60 15 4-13 5" fill="#c47a3a" stroke-width="2"/>
+      <path d="M303 74q12-10 25-2-6 11-20 11" fill="#f0c77e" stroke-width="1.5"/>
+      <circle cx="328" cy="53" r="1.8" fill="#214a3a" stroke="none"/>
+      <path d="m314 87-2 4m15-4 2 4" fill="none" stroke-width="2"/>
+    </g>
+  </g>
+  <text x="230" y="190" text-anchor="middle" fill="#214a3a" font-family="Georgia, 'Times New Roman', serif" font-size="68" font-weight="700">wildl-id</text>
+</svg>

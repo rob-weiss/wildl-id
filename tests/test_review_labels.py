@@ -1715,6 +1715,15 @@ class LabelReviewTests(unittest.TestCase):
             "🦊 fox",
         )
 
+    def test_box_overlay_inherits_page_font_for_emoji(self):
+        overlay = review_app_module.box_overlay_svg(
+            {"class": "fox", "box": "[0.5, 0.5, 0.4, 0.4]"},
+            (400, 300),
+        )
+        text = ET.fromstring(f"<svg>{overlay}</svg>").find(".//text")
+        self.assertIsNotNone(text)
+        self.assertNotIn("font-family", text.attrib)
+
     def test_box_overlay_omits_prediction_when_latest_model_has_none(self):
         overlay = review_app_module.box_overlay_svg(
             {

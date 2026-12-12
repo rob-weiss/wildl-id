@@ -496,9 +496,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     theme = next(iter(user.find(kind=ui.colors).elements))
                     self.assertEqual(theme.props.get("primary"), "#214a3a")
                     self.assertIn("color: #53675d", user.client.head_html)
-                    self.assertIn(
-                        "body { background: #f4f6f4; }", user.client.head_html
-                    )
+                    self.assertIn("background: #f4f6f4;", user.client.head_html)
                     links = {
                         item.props["href"]
                         for item in drawer.descendants()
@@ -735,7 +733,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("q-mini-drawer-only", icon_link.classes)
             self.assertIn("q-mini-drawer-hide", logo_link.classes)
             self.assertEqual(
-                [image.source for image in logo_link.descendants()],
+                [
+                    image.source
+                    for image in logo_link.descendants()
+                    if image.parent_slot.name != "error"
+                ],
                 ["/assets/wildl-id-logo.svg"],
             )
             toggle = next(iter(user.find(marker="navigation-toggle").elements))
@@ -3362,6 +3364,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         async with self.http_client() as client:
             logo = await client.get("/assets/wildl-id-logo.svg")
             icon = await client.get("/assets/wildl-id-icon.svg")
+            fallback_logo = await client.get("/assets/wildl-id-logo-fallback.svg")
+            fallback_icon = await client.get("/assets/wildl-id-icon-fallback.svg")
 
         self.assertEqual(logo.status_code, 200)
         self.assertEqual(icon.status_code, 200)
@@ -3369,10 +3373,51 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("image/svg+xml", icon.headers["content-type"])
         self.assertIn("<svg", logo.text)
         self.assertIn("<svg", icon.text)
-        self.assertNotIn("Wildlife identification", logo.text)
-        for animal in ("\U0001f98c", "\U0001f9a1", "\U0001f986"):
-            self.assertIn(animal, logo.text)
-            self.assertIn(animal, icon.text)
+        self.assertIn('<title id="title">wildl-id</title>', logo.text)
+        self.assertIn('<desc id="description">', logo.text)
+        self.assertIn('<title id="title">wildl-id:', icon.text)
+        for asset in (logo, icon):
+            self.assertEqual(asset.text.count('href="data:image/png;base64,'), 3)
+        for fallback in (fallback_logo, fallback_icon):
+            self.assertEqual(fallback.status_code, 200)
+            for animal in ("roe-deer", "badger", "duck"):
+                self.assertIn(f'id="{animal}"', fallback.text)
+
+    async def test_emoji_font_is_served_and_referenced(self):
+        self.csv_path.write_text("location_id,image_file,class\n")
+        async with self.http_client() as client:
+            home = await client.get("/")
+            font = await client.get("/assets/NotoColorEmoji.ttf")
+            license_file = await client.get("/assets/OFL.txt")
+
+        self.assertEqual(home.status_code, 200)
+        self.assertIn('font-family: "Noto Color Emoji"', home.text)
+        self.assertIn('url("/assets/NotoColorEmoji.ttf")', home.text)
+        self.assertIn("unicode-range:", home.text)
+        self.assertIn("U+1F000-1FAFF", home.text)
+        self.assertEqual(font.status_code, 200)
+        self.assertTrue(font.headers["content-type"].startswith("font/"))
+        self.assertGreater(len(font.content), 0)
+        self.assertLess(len(font.content), 1024 * 1024)
+        self.assertEqual(license_file.status_code, 200)
+        self.assertIn("SIL OPEN FONT LICENSE", license_file.text)
+
+    async def test_brand_images_have_vector_fallbacks(self):
+        self.csv_path.write_text("location_id,image_file,class\n")
+        async with self.app_user("/") as user:
+            images = user.find(kind=ui.image).elements
+            fallbacks = {
+                image.props["src"]: image
+                for image in images
+                if image.props.get("src", "").endswith("-fallback.svg")
+            }
+            self.assertEqual(
+                set(fallbacks),
+                {"/assets/wildl-id-logo-fallback.svg", "/assets/wildl-id-icon-fallback.svg"},
+            )
+            for image in fallbacks.values():
+                self.assertEqual(image.parent_slot.name, "error")
+            self.assertIn(".brand-image .q-img__content > div", user.client.head_html)
 
     async def test_unknown_route_returns_404(self):
         async with self.http_client() as client:
