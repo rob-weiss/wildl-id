@@ -25,6 +25,9 @@ Toggling bounding boxes changes only the overlay, not the carousel frame. Boxes
 are yellow before review, green when a human label agrees with the prediction,
 and red when it disagrees. Gallery pagination uses bounded page links, ellipses,
 and first/last controls for large datasets.
+**Focus** zooms thumbnails and the enlarged viewer to the primary detection,
+like Review. The control is shared between both views; images without a valid
+detection stay fitted. Boxes can be shown or hidden independently.
 Photos that are unlabelled, empty, unknown, or of other species stay off the
 home page; browse them in the Gallery. Capture times come only from
 `timestamp_exif`, or from the original image's EXIF metadata when that column

@@ -3766,6 +3766,93 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 press("ArrowLeft")
                 self.assertFalse(dialog.value)
 
+    async def test_focus_subject_is_shared_by_thumbnails_and_viewer(self):
+        now = datetime.now(UTC) - timedelta(minutes=1)
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class", "box"],
+            [
+                {
+                    "location_id": "camera1",
+                    "image_file": "fox.jpg",
+                    "timestamp_exif": now.isoformat(),
+                    "class": "fox",
+                    "box": "[0.25, 0.75, 0.2, 0.25]",
+                },
+                {
+                    "location_id": "camera1",
+                    "image_file": "no-box.jpg",
+                    "timestamp_exif": (now - timedelta(minutes=1)).isoformat(),
+                    "class": "fox",
+                },
+                {
+                    "location_id": "camera1",
+                    "image_file": "full.jpg",
+                    "timestamp_exif": (now - timedelta(minutes=2)).isoformat(),
+                    "class": "fox",
+                    "box": "[0.2, 0.5, 1, 1]",
+                },
+            ],
+        )
+        with patch.dict(
+            os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
+        ):
+            for path, prefix in (("/", "recent"), ("/gallery", "gallery")):
+                with self.subTest(path=path):
+                    async with self.app_user(path) as user:
+                        await user.should_see(marker=f"{prefix}-focus")
+                        focus = next(iter(user.find(marker=f"{prefix}-focus").elements))
+                        self.assertEqual(focus.props.get("aria-pressed"), "false")
+                        user.find(marker=f"{prefix}-focus").click()
+                        self.assertEqual(focus.props.get("aria-pressed"), "true")
+                        images = user.find(kind=ui.interactive_image).elements
+                        fox = next(
+                            image for image in images if image.source.endswith("/fox.jpg")
+                        )
+                        no_box = next(
+                            image for image in images if image.source.endswith("/no-box.jpg")
+                        )
+                        full = next(
+                            image for image in images if image.source.endswith("/full.jpg")
+                        )
+                        self.assertEqual(
+                            fox.style.get("transform"),
+                            "scale(2.85714) translate(25%, -25%)",
+                        )
+                        user.find(kind=ui.interactive_image, content=fox.source).trigger(
+                            "loaded", {"width": 1200, "height": 900}
+                        )
+                        self.assertIn('stroke-width="1.4"', fox.content)
+                        self.assertFalse(no_box.style.get("transform"))
+                        self.assertFalse(full.style.get("transform"))
+                        user.find(marker=f"{prefix}-boxes").click()
+                        plain_fox = next(
+                            image for image in user.find(kind=ui.image).elements
+                            if image.source.endswith("/fox.jpg")
+                        )
+                        self.assertIn("scale(", plain_fox.style.get("transform", ""))
+                        user.find(marker=f"{prefix}-boxes").click()
+                        user.find(kind=ui.interactive_image, content=fox.source).click()
+                        viewer = next(
+                            iter(user.find(marker=f"{prefix}-viewer-image").elements)
+                        )
+                        viewer_focus = next(
+                            iter(user.find(marker=f"{prefix}-image-focus").elements)
+                        )
+                        self.assertEqual(viewer_focus.props.get("aria-pressed"), "true")
+                        self.assertIn("scale(", viewer.style.get("transform", ""))
+                        user.find(marker=f"{prefix}-viewer-image").trigger(
+                            "loaded", {"width": 1200, "height": 900}
+                        )
+                        self.assertIn('stroke-width="1.4"', viewer.content)
+                        user.find(marker=f"{prefix}-image-next").click()
+                        self.assertFalse(viewer.style.get("transform"))
+                        user.find(marker=f"{prefix}-image-previous").click()
+                        self.assertIn("scale(", viewer.style.get("transform", ""))
+                        user.find(marker=f"{prefix}-image-focus").click()
+                        self.assertEqual(focus.props.get("aria-pressed"), "false")
+                        self.assertIn(viewer.style.get("transform"), ("none", None))
+                        self.assertIn('stroke-width="4"', viewer.content)
+
     async def test_gallery_and_viewer_toggle_bounding_boxes(self):
         self.write_csv(
             ["location_id", "image_file", "timestamp_exif", "class", "box"],

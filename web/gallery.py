@@ -946,7 +946,9 @@ def animal_count(row):
     return len(row_boxes(row))
 
 
-def boxed_image(row, source, classes, display_size=(320, 180), fit_viewport=False):
+def boxed_image(
+    row, source, classes, display_size=(320, 180), fit_viewport=False, zoom_scale=1
+):
     image = ui.interactive_image(source).classes(classes)
 
     def on_loaded(event):
@@ -958,6 +960,7 @@ def boxed_image(row, source, classes, display_size=(320, 180), fit_viewport=Fals
                 row,
                 (width, height),
                 display_size=display_size,
+                zoom_scale=zoom_scale,
                 show_label=False,
             )
         )
@@ -1009,7 +1012,27 @@ def image_caption(row, label=None):
     return f"{first_line}\n{second_line}"
 
 
-def gallery_card(row, source, on_click, show_boxes=False, detailed=False):
+def focus_scale(row, enabled):
+    boxes = row_boxes(row) if enabled else []
+    if not boxes:
+        return 1
+    _, _, width, height = boxes[0]
+    return min(12, max(1, min(1 / (width * 1.4), 1 / (height * 1.4))))
+
+
+def focus_image(image, row, enabled):
+    scale = focus_scale(row, enabled)
+    if scale == 1:
+        image.style(remove="transform: none; transform-origin: center")
+        return
+    center_x, center_y, _, _ = row_boxes(row)[0]
+    image.style(
+        f"transform: scale({scale:g}) translate({(0.5 - center_x) * 100:g}%, "
+        f"{(0.5 - center_y) * 100:g}%); transform-origin: center"
+    )
+
+
+def gallery_card(row, source, on_click, show_boxes=False, detailed=False, focus=False):
     taken = row_datetime(row)
     details = image_details(row)
     label = preferred_label(row) if detailed else display_label(row_label(row))
@@ -1066,14 +1089,19 @@ def gallery_card(row, source, on_click, show_boxes=False, detailed=False):
             description = f"{display_label(row_label(row))} · {details}"
         card.props["aria-label"] = description
         card.tooltip(description)
-        image = (
-            boxed_image(row, source, "w-full cursor-pointer")
-            if show_boxes
-            else ui.image(source).props("fit=contain").classes("w-full cursor-pointer")
-        )
-        image.on("click", on_click)
-        if count := animal_count(row):
-            with image:
+        with ui.element("div").classes("w-full relative overflow-hidden"):
+            image = (
+                boxed_image(
+                    row, source, "w-full cursor-pointer", zoom_scale=focus_scale(row, focus)
+                )
+                if show_boxes
+                else ui.image(source).props("fit=contain").classes(
+                    "w-full cursor-pointer"
+                )
+            )
+            focus_image(image, row, focus)
+            image.on("click", on_click)
+            if count := animal_count(row):
                 ui.label(str(count)).classes(
                     "absolute top-1 right-1 min-w-6 !py-0 px-1.5 rounded-full text-center "
                     "text-xs font-bold text-gray-900 bg-white/70 shadow "
@@ -1087,24 +1115,29 @@ def gallery_card(row, source, on_click, show_boxes=False, detailed=False):
             ).mark("thumbnail-info")
 
 
-class BoxToggle:
-    """Bounding-box visibility shared by a page's thumbnails and image viewer."""
+class ImageToggle:
+    """Display setting shared by a page's thumbnails and image viewer."""
 
-    def __init__(self, visible):
+    def __init__(
+        self, visible, label="Boxes", icon="crop_free", tooltip="Toggle bounding boxes"
+    ):
         self.visible = visible
+        self.label = label
+        self.icon = icon
+        self.tooltip = tooltip
         self.buttons = []
         self.listeners = []
 
     def button(self, marker, compact=False):
         button = (
             ui.button(
-                "" if compact else "Boxes", icon="crop_free", on_click=self.toggle
+                "" if compact else self.label, icon=self.icon, on_click=self.toggle
             )
             .props("round" if compact else "no-caps")
-            .props('aria-label="Toggle bounding boxes"')
+            .props(f'aria-label="{self.tooltip}"')
             .mark(marker)
         )
-        button.tooltip("Toggle bounding boxes")
+        button.tooltip(self.tooltip)
         self.buttons.append(button)
         self._style(button)
         return button
@@ -1123,10 +1156,11 @@ class BoxToggle:
         ).props(f'aria-pressed="{str(self.visible).lower()}"')
 
 
-def build_image_viewer(items, boxes, compact=False):
+def build_image_viewer(items, boxes, focus, compact=False):
     visible_items = []
     current_index = None
     viewer_image = None
+    viewer_frame = None
     image_size = (960, 540)
     marker = "recent-image" if compact else "gallery-image"
 
@@ -1166,6 +1200,7 @@ def build_image_viewer(items, boxes, compact=False):
             )
             next_button.tooltip("Next image")
             boxes.button(f"{marker}-boxes", compact=compact)
+            focus.button(f"{marker}-focus", compact=compact)
             ui.button(
                 "" if compact else "Close",
                 icon="close",
@@ -1178,11 +1213,13 @@ def build_image_viewer(items, boxes, compact=False):
         if viewer_image is None or current_index is None:
             return
         row, _ = visible_items[current_index]
+        scale = focus_scale(row, focus.visible)
         viewer_image.set_content(
             box_overlay_svg(
                 row,
                 image_size,
-                display_size=(960, 540),
+                display_size=(960 * scale, 540 * scale),
+                zoom_scale=scale,
                 show_label=annotation_labels(row) != "Unlabelled",
             )
             if boxes.visible
@@ -1195,28 +1232,35 @@ def build_image_viewer(items, boxes, compact=False):
         image_size = (width, height)
         viewer_image.props["size"] = image_size
         viewer_image.update()
-        viewer_image.style(
-            f"width: min(85vw, {60 * width / height:g}vh); aspect-ratio: {width}/{height}"
+        dimensions = (
+            f"width: min(85vw, {60 * width / height:g}vh); "
+            f"aspect-ratio: {width}/{height}"
         )
+        viewer_frame.style(dimensions)
+        viewer_image.style(dimensions)
         update_overlay()
 
     def show_image(index):
-        nonlocal current_index, viewer_image
+        nonlocal current_index, viewer_image, viewer_frame
         if index < 0 or index >= len(visible_items):
             return
         current_index = index
         row, source = visible_items[index]
         if viewer_image is None:
             with viewer:
-                viewer_image = (
-                    ui.interactive_image(source, size=image_size)
-                    .classes("max-w-full")
-                    .style("width: min(85vw, 106.667vh); aspect-ratio: 16/9")
-                    .mark("recent-viewer-image" if compact else "gallery-viewer-image")
-                )
-                viewer_image.on("loaded", on_image_loaded)
+                with ui.element("div").classes("max-w-full overflow-hidden").style(
+                    "width: min(85vw, 106.667vh); aspect-ratio: 16/9"
+                ) as viewer_frame:
+                    viewer_image = (
+                        ui.interactive_image(source, size=image_size)
+                        .classes("max-w-full")
+                        .style("width: min(85vw, 106.667vh); aspect-ratio: 16/9")
+                        .mark("recent-viewer-image" if compact else "gallery-viewer-image")
+                    )
+                    viewer_image.on("loaded", on_image_loaded)
         elif viewer_image.source != source:
             viewer_image.set_source(source)
+        focus_image(viewer_image, row, focus.visible)
         update_overlay()
         labels = annotation_labels(row)
         caption_text = f"{index + 1} / {len(visible_items)} · "
@@ -1243,6 +1287,11 @@ def build_image_viewer(items, boxes, compact=False):
         if current_index is not None:
             update_overlay()
 
+    def refocus():
+        if current_index is not None:
+            focus_image(viewer_image, visible_items[current_index][0], focus.visible)
+            update_overlay()
+
     def on_key(event):
         if current_index is None or not event.action.keydown:
             return
@@ -1262,6 +1311,7 @@ def build_image_viewer(items, boxes, compact=False):
 
     dialog.on("hide", on_dialog_hide)
     boxes.listeners.append(redraw)
+    focus.listeners.append(refocus)
     ui.keyboard(on_key=on_key, repeating=False, ignore=["input", "select", "textarea"])
     return open_image, close_image_viewer
 
@@ -1277,7 +1327,8 @@ async def build_recent_gallery(
         species: display_label(species) for species in sorted(RECENT_SPECIES)
     }
     species_buttons = {}
-    boxes = BoxToggle(True)
+    boxes = ImageToggle(True)
+    focus = ImageToggle(False, "Focus", "center_focus_strong", "Focus subject")
     with ui.column().classes("w-full gap-3"):
         ui.label("Last 24 hours").classes("text-xl font-semibold")
         refresh_after_heading = after_heading() if after_heading else None
@@ -1295,6 +1346,7 @@ async def build_recent_gallery(
                     .mark(f"recent-species-{species.replace(' ', '-')}")
                 )
             boxes.button("recent-boxes").props("dense")
+            focus.button("recent-focus").props("dense")
         status = ui.label().classes("text-sm text-gray-600")
         grid = ui.grid(
             columns="repeat(auto-fit, minmax(min(100%, 220px), 1fr))"
@@ -1311,7 +1363,7 @@ async def build_recent_gallery(
         )
         longest_section.set_visibility(False)
     items = []
-    show_image, close_image_viewer = build_image_viewer(items, boxes, compact=True)
+    show_image, close_image_viewer = build_image_viewer(items, boxes, focus, compact=True)
 
     def species_key(row):
         return normalize_text(row_label(row))
@@ -1383,6 +1435,7 @@ async def build_recent_gallery(
                     lambda index=index: show_image(index),
                     show_boxes=boxes.visible,
                     detailed=True,
+                    focus=focus.visible,
                 )
 
     def render_longest_sightings(visits, counts):
@@ -1535,6 +1588,7 @@ async def build_recent_gallery(
             await refresh()
 
     boxes.listeners.append(show_page)
+    focus.listeners.append(show_page)
     await refresh()
     ui.timer(60, refresh, immediate=False)
     ui.timer(5, refresh_if_changed, immediate=False)
@@ -1605,8 +1659,9 @@ async def build_gallery_page(
         species: display_label(species) for species in sorted(RECENT_SPECIES)
     }
     species_buttons = {}
-    boxes = BoxToggle(True)
-    show_image, close_image_viewer = build_image_viewer(items, boxes)
+    boxes = ImageToggle(True)
+    focus = ImageToggle(False, "Focus", "center_focus_strong", "Focus subject")
+    show_image, close_image_viewer = build_image_viewer(items, boxes, focus)
 
     with ui.row().classes("w-full items-center gap-2"):
         prompt = (
@@ -1616,6 +1671,7 @@ async def build_gallery_page(
         )
         ui.button("Filter", icon="search", on_click=lambda: apply()).props("no-caps")
         boxes.button("gallery-boxes")
+        focus.button("gallery-focus")
     with ui.row().classes("w-full items-center gap-2"):
         ui.label("Quick species filters").classes("text-sm font-medium")
         for species, title in {"all": "All", **species_names}.items():
@@ -1734,9 +1790,11 @@ async def build_gallery_page(
                     lambda index=index: show_image(index),
                     show_boxes=boxes.visible,
                     detailed=True,
+                    focus=focus.visible,
                 )
 
     boxes.listeners.append(show_page)
+    focus.listeners.append(show_page)
 
     def toggle_species(species):
         if species == "all":
