@@ -2755,7 +2755,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 user.find(marker="gallery-species-all").click()
                 await user.should_see("1 images · at Pine · last 24 hours")
 
-    async def test_gallery_bird_species_filters_select_individual_species(self):
+    async def test_gallery_bird_classes_are_in_dropdown_not_quick_filters(self):
         self.write_csv(
             ["location_id", "image_file", "timestamp_exif", "class"],
             [
@@ -2770,11 +2770,14 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             async with self.app_user("/gallery") as user:
                 await user.should_see("4 images · all images")
                 selector = next(iter(user.find(kind=ui.select, content="Species").elements))
-                for species in ("bird", "pigeon", "crow"):
+                for species, expected in (("bird", 3), ("pigeon", 1), ("crow", 1)):
                     self.assertIn(f"only {species}", selector.options)
-                    user.find(marker=f"gallery-species-{species}").click()
-                    await user.should_see("1 images ·")
-                    user.find(marker="gallery-species-all").click()
+                    await user.should_not_see(marker=f"gallery-species-{species}")
+                    with user.client:
+                        selector.set_value([f"only {species}"])
+                    await user.should_see(f"{expected} images ·")
+                    with user.client:
+                        selector.set_value([])
                     await user.should_see("4 images · all images")
 
     async def test_gallery_lighting_select_uses_canonical_csv_not_capture_time(self):

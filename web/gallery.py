@@ -1595,7 +1595,7 @@ async def build_gallery_page(
     items = []
     selected_species = set()
     species_names = {
-        species: display_label(species) for species in sorted(gallery_species)
+        species: display_label(species) for species in sorted(RECENT_SPECIES)
     }
     species_buttons = {}
     boxes = BoxToggle(True)
