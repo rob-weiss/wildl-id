@@ -16,6 +16,61 @@ wildl_id = import_module("wildl_id")
 
 
 class AutomaticLabelTests(unittest.TestCase):
+    def test_infrared_monochrome_is_dark_even_with_bright_pixels(self):
+        image = np.full((100, 100, 3), 130, dtype=np.uint8)
+        image[0:10, 0:10] = (255, 255, 255)
+        image[95:, :] = (255, 0, 0)
+        label, _ = label_images.detect_lighting(Image.fromarray(image))
+        self.assertEqual(label, "dark")
+
+    def test_color_daylight_is_not_treated_as_infrared(self):
+        image = Image.new("RGB", (100, 100), (95, 140, 70))
+        label, _ = label_images.detect_lighting(image)
+        self.assertEqual(label, "bright")
+
+    def test_black_image_has_finite_brightness_and_is_dark(self):
+        label, brightness = label_images.detect_lighting(Image.new("RGB", (100, 100)))
+        self.assertEqual(label, "dark")
+        self.assertEqual(brightness, 0)
+
+    def test_refresh_lighting_preserves_other_data_and_unavailable_records(self):
+        from src.refresh_lighting import refresh_lighting
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            image_dir = root / "images/2026/Oak"
+            image_dir.mkdir(parents=True)
+            Image.new("RGB", (80, 80), (140, 140, 140)).save(image_dir / "ir.jpg")
+            Image.new("RGB", (80, 80), (95, 140, 70)).save(image_dir / "day.jpg")
+            metadata = root / "labels/image_metadata.csv"
+            rows = [
+                {"location_id": "Oak", "image_file": name, "lighting": "bright",
+                 "timestamp_exif": "2026-01-01T12:00:00", "temperature_celsius": "7"}
+                for name in ("ir.jpg", "day.jpg", "missing.jpg")
+            ]
+            label_data.write_records(metadata, rows, label_data.METADATA_COLUMNS)
+            prediction = root / "labels/model/predictions.csv"
+            label_data.write_records(
+                prediction,
+                [{**row, "class": "fox", "confidence": "0.91"} for row in rows],
+                label_data.PREDICTION_COLUMNS,
+            )
+            preview = refresh_lighting(root, dry_run=True)
+            self.assertEqual((preview.updated, preview.missing), (1, 1))
+            self.assertEqual(label_data.read_records(metadata)[0]["lighting"], "bright")
+            report = refresh_lighting(root)
+            self.assertEqual((report.updated, report.missing), (1, 1))
+            refreshed = label_data.read_records(metadata)
+            self.assertEqual([row["lighting"] for row in refreshed], ["dark", "bright", "bright"])
+            self.assertEqual([row["temperature_celsius"] for row in refreshed], ["7"] * 3)
+            saved = label_data.read_records(prediction)
+            self.assertEqual([row["lighting"] for row in saved], ["dark", "bright", "bright"])
+            self.assertTrue(all(row["confidence"] == "0.91" for row in saved))
+            self.assertIsNotNone(report.backup_dir)
+            backup = report.backup_dir / "labels/image_metadata.csv"
+            self.assertEqual([r["lighting"] for r in label_data.read_records(backup)], ["bright"] * 3)
+            self.assertEqual(refresh_lighting(root).updated, 0)
+
     def test_processing_order_uses_cet_for_naive_and_respects_explicit_offsets(self):
         images = [
             {"location_id": "a", "name": "naive.jpg", "path": Path("naive.jpg")},

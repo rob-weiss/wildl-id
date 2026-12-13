@@ -248,13 +248,9 @@ def extract_exif_timestamp(image_path):
 
 
 def detect_lighting(img_input, dim=10, thresh=0.5):
-    """Detect whether image is bright or dark using LAB color space.
+    """Classify near-monochrome infrared images as dark, otherwise use luminance.
 
-    Uses the LAB color space to extract the luminous channel (L) which is independent
-    of colors. This is much more reliable than grayscale for classifying day vs. night
-    images from wildlife cameras.
-
-    Based on: https://github.com/imneonizer/How-to-find-if-an-image-is-bright-or-dark
+    Luminance calculation based on https://github.com/imneonizer/How-to-find-if-an-image-is-bright-or-dark.
 
     Parameters
     ----------
@@ -285,6 +281,11 @@ def detect_lighting(img_input, dim=10, thresh=0.5):
     if img is None:
         return "unknown", None
 
+    # Ignore the camera's colored timestamp strip when checking for infrared.
+    scene = img[:max(1, int(img.shape[0] * 0.9))]
+    sample = cv2.resize(scene, (64, 64)).astype(np.int16)
+    monochrome = np.mean(np.max(sample, axis=2) - np.min(sample, axis=2)) < 0.02 * 255
+
     # Resize image to reduce computation
     img = cv2.resize(img, (dim, dim))
 
@@ -292,13 +293,14 @@ def detect_lighting(img_input, dim=10, thresh=0.5):
     L, A, B = cv2.split(cv2.cvtColor(img, cv2.COLOR_BGR2LAB))
 
     # Normalize L channel by dividing all pixel values with maximum pixel value
-    L = L / np.max(L)
+    maximum = np.max(L)
+    L = L / maximum if maximum else L
 
     # Calculate mean brightness
     brightness = np.mean(L)
 
     # Classify based on threshold
-    if brightness > thresh:
+    if not monochrome and brightness > thresh:
         return "bright", brightness
     else:
         return "dark", brightness

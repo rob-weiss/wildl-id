@@ -576,6 +576,8 @@ This phrase can be combined with dates, locations, and other filter conditions.
 The lighting filter uses `dark` or `bright` from `labels/image_metadata.csv`,
 independently of capture time; missing lighting matches neither. Older night/day
 search terms remain aliases for dark/bright lighting.
+Near-monochrome infrared images are classified as dark even when illuminated
+by the camera. Monochrome daylight photos may also be classified as dark.
 Bounding boxes are shown by default.
 Local originals under `images/` are shown when present; otherwise the app uses
 `WILDL_ID_IMAGE_BASE_URL` (the published `images/` prefix). The **Smart filter**

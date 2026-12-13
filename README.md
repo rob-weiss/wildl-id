@@ -446,6 +446,20 @@ incomplete runs without weights are ignored. If no fine-tuned model exists, it u
 pretrained DeepFaune. A checkpoint loading error stops the run instead of silently
 falling back to a different model.
 
+Infrared camera photos are usually nearly monochrome. Lighting detection treats
+those images as dark regardless of their exposure; other images retain the
+existing brightness test. Monochrome daylight images can also be classified as
+dark. To correct historical infrared labels without rerunning animal detection:
+
+```bash
+uv run --locked python -m src.refresh_lighting --dry-run
+uv run --locked python -m src.refresh_lighting
+```
+
+Only previously bright records with available originals that now test dark are
+updated. Missing originals remain unchanged. The command reports unresolved
+images and saves CSV backups under `logs/lighting-refresh-*`.
+
 ### Enrich Weather Temperatures
 
 Replace the stored temperature values with hourly Open-Meteo historical
