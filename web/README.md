@@ -145,7 +145,7 @@ LAN or internet. There is no login, so other local processes may access it.
 
 Both site modes include **Chat** at `/chat`. Each page load starts an empty
 conversation; messages are not saved and are not shared between pages. Press
-Enter to send or use **Send**. Select **Edit last prompt** to restore the most
+Enter to send or use **Send**. Press Up Arrow in the input to restore the most
 recent prompt for corrections; it is forgotten when the page reloads. Open
 **Verified facts** under an answer to see the query result.
 Ask `When was the last fox sighted?`,

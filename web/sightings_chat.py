@@ -122,6 +122,7 @@ def build_sightings_chat(csv_path):
         ui.label(
             "The verified facts are authoritative. Model commentary may contain errors."
         ).classes("text-sm text-gray-700")
+        ui.label("Press Up Arrow in the input to recall your last prompt.").classes("text-sm text-gray-700")
         transcript = ui.column().classes("w-full")
         question = ui.input("Ask about sightings").props("maxlength=500").classes("w-full")
         last_prompt = ""
@@ -140,7 +141,6 @@ def build_sightings_chat(csv_path):
                     ui.chat_message(text="Questions must be at most 500 characters", name="Unable to answer")
                 return
             last_prompt = text
-            edit.enable()
             busy = True
             send.disable()
             with transcript:
@@ -181,9 +181,9 @@ def build_sightings_chat(csv_path):
                 send.enable()
 
         def edit_last_prompt():
-            question.value = last_prompt
+            if last_prompt:
+                question.value = last_prompt
 
         send = ui.button("Send", on_click=submit).props("no-caps")
-        edit = ui.button("Edit last prompt", on_click=edit_last_prompt).props("flat no-caps")
-        edit.disable()
         question.on("keydown.enter", submit)
+        question.on("keydown.up", edit_last_prompt)
