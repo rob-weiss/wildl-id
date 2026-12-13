@@ -1569,9 +1569,10 @@ async def build_gallery_page(
         if str(value or "").strip()
     }
     locations = {nfc(row["location_id"]) for row in rows}
+    gallery_species = RECENT_SPECIES | {"bird", "crow", "pigeon"}
     species_options = {
         f"only {species}": display_label(species)
-        for species in (*sorted(RECENT_SPECIES), "human", "none", "unknown")
+        for species in (*sorted(gallery_species), "human", "none", "unknown")
     }
     location_options = {
         f"at {location}": location for location in sorted(locations, key=normalize_text)
@@ -1594,7 +1595,7 @@ async def build_gallery_page(
     items = []
     selected_species = set()
     species_names = {
-        species: display_label(species) for species in sorted(RECENT_SPECIES)
+        species: display_label(species) for species in sorted(gallery_species)
     }
     species_buttons = {}
     boxes = BoxToggle(True)

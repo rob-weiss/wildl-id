@@ -2755,6 +2755,28 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 user.find(marker="gallery-species-all").click()
                 await user.should_see("1 images · at Pine · last 24 hours")
 
+    async def test_gallery_bird_species_filters_select_individual_species(self):
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class"],
+            [
+                {"location_id": "Oak", "image_file": f"{label}.jpg",
+                 "timestamp_exif": "2026-01-01T12:00:00", "class": label}
+                for label in ("bird", "pigeon", "crow", "fox")
+            ],
+        )
+        with patch.dict(
+            os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
+        ):
+            async with self.app_user("/gallery") as user:
+                await user.should_see("4 images · all images")
+                selector = next(iter(user.find(kind=ui.select, content="Species").elements))
+                for species in ("bird", "pigeon", "crow"):
+                    self.assertIn(f"only {species}", selector.options)
+                    user.find(marker=f"gallery-species-{species}").click()
+                    await user.should_see("1 images ·")
+                    user.find(marker="gallery-species-all").click()
+                    await user.should_see("4 images · all images")
+
     async def test_gallery_lighting_select_uses_canonical_csv_not_capture_time(self):
         predictions = self.root / "labels" / "labels_model" / "predictions.csv"
         metadata = self.root / "labels" / "image_metadata.csv"
@@ -3539,7 +3561,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     [
                         f"only {label}"
                         for label in (
-                            *sorted(gallery.RECENT_SPECIES),
+                            *sorted(gallery.RECENT_SPECIES | {"bird", "crow", "pigeon"}),
                             "human",
                             "none",
                             "unknown",
