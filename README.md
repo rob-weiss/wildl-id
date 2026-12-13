@@ -421,9 +421,12 @@ paths is written to `logs/`.
 Camera/email version matching runs automatically, including after email
 downloads. Keep using email copies until you obtain the camera originals, then
 copy those originals into `data/<location>/` and organise normally. Matching
-uses the same location, capture minute, aspect ratio, and strict visual
-similarity of the scene (excluding the camera's bottom text overlay). When both
-files have non-zero capture seconds, their exact timestamps must agree.
+uses the same location, capture times at most one minute apart, aspect ratio,
+and strict visual similarity of the scene (excluding the camera's bottom text
+overlay). Email filenames carry the minute after the capture, so an original
+taken at 15:31:13 arrives by email as `..._1532_...`. When both files have
+non-zero capture seconds, their exact timestamps must agree; versions with
+different timestamps must also differ in resolution.
 
 A uniquely matched higher-resolution image replaces the existing image **under
 the same filename**. Human species labels are preserved, but human boxes and

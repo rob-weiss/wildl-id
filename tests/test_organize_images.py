@@ -158,6 +158,52 @@ class OrganizerFilenameTimestampTests(unittest.TestCase):
             (backup / old.relative_to(self.root)).read_bytes(), old_bytes
         )
 
+    def test_email_copy_named_after_next_minute_is_replaced(self):
+        # Camera emails name images after the minute following the capture.
+        for email_time, original_time in (
+            (datetime(2026, 11, 6, 15, 32), datetime(2026, 11, 6, 15, 31, 13)),
+            (datetime(2026, 11, 4, 23, 15), datetime(2026, 11, 4, 23, 14)),
+        ):
+            with self.subTest(original_time=original_time):
+                old = self.version_image(
+                    self.images_dir / "2026/Grenzweg/image_0000001.jpg",
+                    (320, 240),
+                    email_time,
+                )
+                new = self.version_image(
+                    self.location_dir / "IMAG0580.JPG", (1280, 960), original_time
+                )
+                original = new.read_bytes()
+
+                organizer.organize_images(workers=1)
+
+                self.assertEqual(old.read_bytes(), original)
+                self.assertEqual(list(self.images_dir.rglob("*.jpg")), [old])
+
+    def test_versions_more_than_a_minute_apart_are_not_merged(self):
+        old, new = self.version_fixture()
+        organizer.write_exif_capture_time(old, datetime(2026, 10, 27, 19, 22))
+
+        organizer.organize_images(workers=1)
+
+        self.assertEqual(len(list(self.images_dir.rglob("*.jpg"))), 2)
+        with Image.open(old) as image:
+            self.assertEqual(image.size, (320, 240))
+
+    def test_same_size_images_in_adjacent_minutes_are_not_merged(self):
+        old, _ = self.version_fixture()
+        email = self.version_image(
+            self.location_dir / "Aufnahme_261027_1921_CAM1.jpg",
+            (320, 240),
+            datetime(2026, 10, 27, 19, 21),
+        )
+        (self.location_dir / "IMAG0580.JPG").unlink()
+
+        organizer.organize_images(workers=1)
+
+        self.assertFalse(email.exists())
+        self.assertEqual(len(list(self.images_dir.rglob("*.jpg"))), 2)
+
     def test_standalone_organizer_refuses_to_overlap_labelling(self):
         job_control = import_module("src.background.job_control")
         lock = self.logs_dir / "mail-job.lock"

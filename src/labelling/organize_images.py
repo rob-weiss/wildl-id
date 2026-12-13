@@ -27,7 +27,7 @@ import sys
 import unicodedata
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
@@ -80,6 +80,7 @@ CAMERA_FILENAME_PATTERN = re.compile(
 CAMERA_TIMEZONE = ZoneInfo("Europe/Berlin")
 STANDARD_TIMEZONE = EXIF_TIMEZONE
 DUPLICATE_HASH_VERSION = HASH_VERSION
+VERSION_TIME_TOLERANCE = timedelta(minutes=1)
 DUPLICATE_CACHE_FIELDS = ["image_path", "size", "mtime_ns", "hash_version", "sha256"]
 
 
@@ -558,10 +559,13 @@ def plan_image_versions(valid):
 
     for timestamp, location, _, path in valid:
         add(path, timestamp, location)
-    wanted = set(buckets)
+    wanted = {
+        (location, minute + offset)
+        for location, minute in buckets
+        for offset in (-VERSION_TIME_TOLERANCE, timedelta(0), VERSION_TIME_TOLERANCE)
+    }
     directories = {
-        IMAGES_DIR / str(timestamp.year) / location
-        for timestamp, location, _, _ in valid
+        IMAGES_DIR / str(minute.year) / location for location, minute in wanted
     }
     for directory in sorted(directories):
         for path in sorted(directory.glob("*")):
@@ -589,8 +593,14 @@ def plan_image_versions(valid):
     def matches(first, second):
         first_time, (width, height) = details[first]
         second_time, (other_width, other_height) = details[second]
-        # Filename-derived email timestamps omit seconds; precise times must agree.
-        if first_time.second and second_time.second and first_time != second_time:
+        # Email copies are named after the minute that follows the capture, so their
+        # second-less timestamps lag the original by up to one minute.
+        delta = abs(first_time - second_time)
+        if first_time.second and second_time.second and delta:
+            return False
+        if delta > VERSION_TIME_TOLERANCE:
+            return False
+        if delta and (width, height) == (other_width, other_height):
             return False
         if abs(width * other_height / (height * other_width) - 1) > 0.01:
             return False
@@ -608,9 +618,10 @@ def plan_image_versions(valid):
 
     neighbors = defaultdict(set)
     blocked = set()
-    for paths in buckets.values():
+    for (location, minute), paths in buckets.items():
+        following = buckets.get((location, minute + VERSION_TIME_TOLERANCE), [])
         for index, first in enumerate(paths):
-            for second in paths[index + 1 :]:
+            for second in paths[index + 1 :] + following:
                 if first not in incoming and second not in incoming:
                     continue
                 try:
