@@ -179,6 +179,18 @@ class SightingsQueryTests(unittest.TestCase):
         self.assertIn("1 image", facts)
         self.assertIn("night", facts.lower())
 
+    def test_raccoon_december_example_counts_only_december(self):
+        rows = [
+            {"location_id": "Oak", "image_file": "a.jpg", "class": "raccoon",
+             "timestamp_exif": "2025-12-01T10:00:00"},
+            {"location_id": "Oak", "image_file": "b.jpg", "class": "raccoon",
+             "timestamp_exif": "2026-12-01T10:00:00"},
+            {"location_id": "Oak", "image_file": "c.jpg", "class": "raccoon",
+             "timestamp_exif": "2026-11-01T10:00:00"},
+        ]
+        facts, _ = prepare_answer(rows, "How many raccoons in December?", lambda m: m)
+        self.assertIn("2 images", facts)
+
     def test_chat_rejects_unrecognized_condition_even_with_gallery_filter(self):
         with self.assertRaises(ValueError):
             prepare_answer(self.rows, "How many foxes at night with an injured leg?", lambda m: m)

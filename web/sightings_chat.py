@@ -117,14 +117,16 @@ def prepare_answer(rows, question, explain):
 def build_sightings_chat(csv_path):
     with ui.column().classes("w-full max-w-3xl mx-auto gap-4"):
         ui.label("Chat").classes("text-2xl font-semibold")
-        ui.label(
-            "Ask: When was the last fox sighting? Or: How many foxes at night? "
-            "Use gallery search filters for species, locations, dates and more."
-        )
+        with ui.element("div"):
+            ui.label(
+                "Ask: When was the last fox sighting? Or: How many raccoons in December? "
+                "Use "
+            ).classes("inline")
+            ui.link("gallery", "/gallery")
+            ui.label(" search filters for species, locations, dates and more.").classes("inline")
         ui.label(
             "The verified facts are authoritative. Model commentary may contain errors."
         ).classes("text-sm text-gray-700")
-        ui.label("Press Up Arrow in the input to recall your last prompt.").classes("text-sm text-gray-700")
         transcript = ui.column().classes("w-full")
         question = ui.input("Ask about sightings").props("maxlength=500").classes("w-full")
         last_prompt = ""

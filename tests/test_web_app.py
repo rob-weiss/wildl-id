@@ -297,6 +297,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 async with self.app_user("/sightings-chat") as user:
                     await user.should_see("Chat")
                     await user.should_see("Ask about sightings")
+                    await user.should_see("How many raccoons in December?")
+                    await user.should_not_see("How many foxes at night?")
+                    await user.should_not_see("Press Up Arrow in the input")
+                    link = next(iter(user.find(kind=ui.link, content="gallery").elements))
+                    self.assertEqual(link.props["href"], "/gallery")
 
     async def test_sightings_chat_is_isolated_and_reload_clears_history(self):
         rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",

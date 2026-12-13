@@ -158,7 +158,7 @@ can include conflicting records and original images without labels.
 Ask `When was the last fox sighted?`,
 `When were foxes last seen at Sauloch?`,
 `How many images were there of foxes?`, or
-`How many foxes at night in 2026?`. Chat uses the same species, location,
+`How many raccoons in December?`. Chat uses the same species, location,
 date, lighting, temperature and review filters as gallery search. Filters
 are shown with the answer. Unsupported wording, conflicting conditions and
 result limits are rejected rather than silently dropped. Chat recognizes
