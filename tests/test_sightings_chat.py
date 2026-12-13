@@ -61,6 +61,63 @@ class SightingsQueryTests(unittest.TestCase):
         self.assertIn("2. Jan 26 10:00", result)
         self.assertIn("conflict", result.lower())
 
+    def test_conflict_notice_only_appears_when_a_conflict_matches(self):
+        self.rows.append({"location_id": "Pine", "image_file": "c.jpg",
+                          "class": "hare", "timestamp_exif": "2026-01-04T10:00:00"})
+        self.assertNotIn("conflict", answer_query(self.rows, "count", "fox at Oak").lower())
+        self.assertIn("conflict", answer_query(self.rows, "count", "fox at Pine").lower())
+        _, messages = prepare_answer(
+            self.rows, "How many foxes at Oak?", lambda m: m
+        )
+        self.assertNotIn("conflicting image records", str(messages).lower())
+
+    def test_summary_counts_unique_images_by_effective_label_for_selected_filters(self):
+        rows = [
+            {"location_id": "Oak", "image_file": "a.jpg", "class": "fox",
+             "timestamp_exif": "2026-12-01T10:00:00"},
+            {"location_id": "Oak", "image_file": "a.jpg", "class": "fox",
+             "timestamp_exif": "2026-12-01T10:00:00"},
+            {"location_id": "Oak", "image_file": "b.jpg", "class": "fox",
+             "manual_label": "hare", "timestamp_exif": "2026-12-02T10:00:00"},
+            {"location_id": "Oak", "image_file": "c.jpg", "class": "fox",
+             "timestamp_exif": "2026-11-02T10:00:00"},
+            {"location_id": "Pine", "image_file": "d.jpg", "class": "fox",
+             "timestamp_exif": "2026-12-03T10:00:00"},
+            {"location_id": "Oak", "image_file": "e.jpg", "class": "fox",
+             "timestamp_exif": "2026-12-04T10:00:00"},
+            {"location_id": "Oak", "image_file": "e.jpg", "class": "hare",
+             "timestamp_exif": "2026-12-04T10:00:00"},
+        ]
+        facts, messages = prepare_answer(rows, "Summarise December at Oak.", lambda m: m)
+        self.assertIn("December (all years)", facts)
+        self.assertIn("2 images", facts)
+        self.assertIn("1 🦊 fox", facts)
+        self.assertIn("1 🐇 hare", facts)
+        self.assertIn("2. Dec 26 10:00", facts)
+        self.assertIn("conflict", facts.lower())
+        self.assertEqual(messages[-1]["content"], facts)
+
+    def test_summary_supports_date_year_and_empty_results(self):
+        rows = [
+            {"location_id": "Oak", "image_file": "a.jpg", "class": "fox",
+             "timestamp_exif": "2025-12-01T10:00:00"},
+            {"location_id": "Oak", "image_file": "b.jpg", "class": "hare",
+             "timestamp_exif": "2026-12-01T10:00:00"},
+        ]
+        facts, _ = prepare_answer(rows, "Summarize December 2026 at Oak?", lambda m: m)
+        self.assertIn("1 image", facts)
+        self.assertIn("🐇 hare", facts)
+        self.assertNotIn("🦊 fox", facts)
+        facts, _ = prepare_answer(rows, "Summary of December 2024 at Oak.", lambda m: m)
+        self.assertIn("0 images", facts)
+        self.assertNotIn("Latest", facts)
+
+    def test_summary_rejects_unrecognized_restrictions(self):
+        for question in ("Summarise December at Oak with injuries.",
+                         "Summarise December at Missing."):
+            with self.subTest(question=question), self.assertRaises(ValueError):
+                prepare_answer(self.rows, question, lambda m: m)
+
     def test_missing_image_identity_is_not_counted(self):
         self.rows.append({"location_id": "Pine", "image_file": "",
                           "class": "fox", "manual_label": "",

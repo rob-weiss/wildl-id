@@ -248,6 +248,32 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.open(link.props["href"])
                 await user.should_see("0 images · only 🦊 fox · 📅 1. Jan 25 – 31. Dec 25")
 
+    async def test_chat_summary_includes_verified_breakdown_and_gallery_link(self):
+        self.write_csv(
+            ["location_id", "image_file", "class", "timestamp_exif"],
+            [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
+              "timestamp_exif": "2026-12-01T10:00:00"},
+             {"location_id": "Oak", "image_file": "hare.jpg", "class": "hare",
+              "timestamp_exif": "2026-12-02T10:00:00"}],
+        )
+        with (
+            patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}),
+            patch("web.hailo_bridge.stream_chat", return_value=iter(["Summary."])),
+        ):
+            async with self.app_user("/chat") as user:
+                user.find("Ask about sightings").type("Summarise December at Oak.")
+                user.find("Send").click()
+                await user.should_see("Summary.")
+                facts = next(iter(user.find(kind=ui.expansion, content="Verified facts").elements))
+                self.assertTrue(any("1 🦊 fox" in getattr(item, "text", "")
+                                    and "1 🐇 hare" in getattr(item, "text", "")
+                                    for item in facts.descendants()))
+                link = next(iter(user.find(
+                    kind=ui.link, content="View matching images in gallery"
+                ).elements))
+                await user.open(link.props["href"])
+                await user.should_see("2 images · at Oak · in December")
+
     async def test_chat_enter_facts_and_prompt_recall_are_page_local(self):
         rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
                  "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]

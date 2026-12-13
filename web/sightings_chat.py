@@ -1,5 +1,6 @@
 """Read-only, validated queries over existing sighting labels."""
 
+from collections import Counter
 from pathlib import Path
 import re
 from urllib.parse import urlencode
@@ -16,7 +17,12 @@ MAX_QUESTION_LENGTH = 500
 def parse_question(question):
     if not isinstance(question, str) or len(question) > MAX_QUESTION_LENGTH:
         raise ValueError("Questions must be at most 500 characters")
-    text = question.strip().rstrip("?").strip()
+    text = question.strip().rstrip("?.!").strip()
+    summary = re.fullmatch(
+        r"(?:summari[sz]e|(?:a\s+)?summary\s+of)\s+"
+        r"(?:(?:sightings|images|photos|pictures)\s+(?:for\s+)?)?(.+)",
+        text, re.IGNORECASE,
+    )
     latest = re.fullmatch(
         r"when was the last (.+?) (?:sighting|sighted)\b(.*)",
         text, re.IGNORECASE,
@@ -41,7 +47,12 @@ def parse_question(question):
         return "latest", latest.group(1) + latest.group(2)
     if count:
         return "count", count.group(1)
-    raise ValueError("Try 'When was the last fox sighting?' or 'How many images of fox?'")
+    if summary:
+        return "summary", summary.group(1)
+    raise ValueError(
+        "Try 'When was the last fox sighting?', 'How many images of fox?', "
+        "or 'Summarise December at Eichelesgarten.'"
+    )
 
 
 def answer_query(rows, action, query):
@@ -63,14 +74,37 @@ def answer_query(rows, action, query):
         if key in signatures and signatures[key] != signature:
             conflicts.add(key)
         signatures[key] = signature
-    matching = filter_rows([row for row in complete_rows if image_key(row) not in conflicts], filters)
-    notice = " Conflicting image records were excluded." if conflicts else ""
+    matching = filter_rows(complete_rows, filters)
+    notice = (
+        " Conflicting image records were excluded."
+        if any(image_key(row) in conflicts for row in matching) else ""
+    )
+    matching = [row for row in matching if image_key(row) not in conflicts]
     if len(complete_rows) != len(rows):
         notice += " Incomplete image records were excluded."
     description = describe_filter(filters)
     if action == "count":
         count = len({image_key(row) for row in matching})
         return f"{description}: {count} image{'s' if count != 1 else ''}.{notice}"
+    if action == "summary":
+        if filters.months and not filters.start and not filters.end and filters.hours is None:
+            description += " (all years)"
+        unique = {}
+        for row in matching:
+            unique.setdefault(image_key(row), row)
+        count = len(unique)
+        result = f"{description}: {count} image{'s' if count != 1 else ''}."
+        if unique:
+            labels = Counter(normalize_text(row_label(row)) or "unlabelled" for row in unique.values())
+            breakdown = ", ".join(
+                f"{total} {species_emoji(label)} {label}"
+                for label, total in sorted(labels.items(), key=lambda item: (-item[1], item[0]))
+            )
+            result += f" Images by label: {breakdown}."
+            latest = next((row for row in unique.values() if row_datetime(row)), None)
+            if latest:
+                result += f" Latest image: {format_datetime(row_datetime(latest))} at {latest['location_id']}."
+        return result + notice
     for row in matching:
         taken = row_datetime(row)
         if taken:
@@ -81,12 +115,21 @@ def answer_query(rows, action, query):
 def prepare_answer(rows, question, explain):
     action, query = parse_question(question)
     facts = answer_query(rows, action, query)
+    instruction = (
+        "Summarize the image total, counts by label and latest image when present. "
+        if action == "summary" else "Use one short sentence. "
+    )
+    example_notice = (
+        " Conflicting image records were excluded."
+        if "Conflicting image records were excluded." in facts else ""
+    )
     messages = [
         {"role": "system", "content": (
-            "You summarize wildlife database results. Use one short sentence. "
+            "You summarize wildlife database results. "
+            + instruction +
             "Never invent or change a date, time, place, species, number, condition, "
             "or unit. Copy the date and time exactly as written. Images are photos, "
-            "not animals. Include any notice about excluded records. Do not add "
+            "not animals. Include any notice about excluded records only if present. Do not add "
             "information. Do not explain your answer. Output only the summary."
         )},
         {"role": "user", "content": (
@@ -96,12 +139,12 @@ def prepare_answer(rows, question, explain):
             "The latest hare sighting was on 4. Mar 25 at 17:20 at Pine."
         )},
         {"role": "user", "content": (
-            f"only {species_emoji('fox')} fox · 📅 1. Jan 26 – 31. Dec 26 · 🌙 night: 741 images. "
-            "Conflicting image records were excluded."
+            f"only {species_emoji('fox')} fox · 📅 1. Jan 26 – 31. Dec 26 · 🌙 night: 741 images."
+            + example_notice
         )},
         {"role": "assistant", "content": (
-            "There are 741 fox images at night from 1. Jan 26 – 31. Dec 26. "
-            "Conflicting image records were excluded."
+            "There are 741 fox images at night from 1. Jan 26 – 31. Dec 26."
+            + example_notice
         )},
         {"role": "user", "content": (
             f"only {species_emoji('badger')} badger · 📅 1. Jan 24 – 31. Dec 24: 0 images."
@@ -120,6 +163,7 @@ def build_sightings_chat(csv_path):
         with ui.element("div"):
             ui.label(
                 "Ask: When was the last fox sighting? Or: How many raccoons in December? "
+                "Or: Summarise December at Eichelesgarten. "
                 "Use "
             ).classes("inline")
             ui.link("gallery", "/gallery")
