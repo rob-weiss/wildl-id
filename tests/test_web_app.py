@@ -2889,6 +2889,34 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             await user.should_see("2 images · all images")
             await user.should_see("Unlabelled")
 
+    async def test_gallery_excludes_local_images_marked_deleted(self):
+        labels_dir = self.root / "repository" / "labels"
+        labels_dir.mkdir(parents=True)
+        human_csv = labels_dir / "human_labels.csv"
+        human_csv.write_text(
+            "location_id,image_file,box,manual_label\n", encoding="utf-8"
+        )
+        with (labels_dir / "deleted_images.csv").open(
+            "w", newline="", encoding="utf-8"
+        ) as target:
+            writer = csv.DictWriter(target, fieldnames=["location_id", "image_file"])
+            writer.writeheader()
+            writer.writerow(
+                {"location_id": "camera1", "image_file": "deleted.jpg"}
+            )
+        self.write_original_image("deleted.jpg", datetime.now())
+        self.write_original_image("current.jpg", datetime.now())
+
+        with (
+            patch.object(web_app, "DEFAULT_CSV", human_csv),
+            patch.object(gallery, "load_rows", return_value=[]),
+        ):
+            async with self.app_user("/gallery") as user:
+                await user.should_see("1 images · all images")
+                images = list(user.find(kind=ui.interactive_image).elements)
+                self.assertEqual(len(images), 1)
+                self.assertTrue(images[0].source.endswith("/current.jpg"))
+
     async def test_gallery_relevant_species_is_first_example_and_boxes_default_on(self):
         self.write_csv(
             ["location_id", "image_file", "timestamp_exif", "class"],

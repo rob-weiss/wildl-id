@@ -893,11 +893,15 @@ def load_rows(csv_path):
     return rows
 
 
-def rows_with_originals(rows, local_images):
+def rows_with_originals(rows, local_images, deleted_images=()):
     merged = [dict(row) for row in rows]
     known = {(nfc(row["location_id"]), row["image_file"]) for row in rows}
+    deleted_images = set(deleted_images)
     for location, image_file in local_images:
-        if (location, image_file) not in known:
+        key = label_data.image_key(
+            {"location_id": location, "image_file": image_file}
+        )
+        if key not in known and key not in deleted_images:
             merged.append(
                 {"location_id": location, "image_file": image_file, "class": ""}
             )
@@ -918,6 +922,19 @@ def rows_with_originals(rows, local_images):
         if taken is not None:
             row["timestamp_exif"] = taken.isoformat()
     return merged
+
+
+def deleted_image_keys(csv_path):
+    csv_path = Path(csv_path)
+    labels_dir = (
+        csv_path.parent.parent
+        if csv_path.parent.name.startswith("labels_")
+        else csv_path.parent
+    )
+    return {
+        label_data.image_key(row)
+        for row in label_data.read_records(labels_dir / "deleted_images.csv")
+    }
 
 
 def _manual_and_automatic(row):
@@ -1498,7 +1515,9 @@ async def build_recent_gallery(
             if not local_images:
                 raise
             rows = []
-        merged = rows_with_originals(rows, local_images)
+        merged = rows_with_originals(
+            rows, local_images, deleted_image_keys(csv_path)
+        )
         visits = top_recent_visits(merged)
         visit_keys = {key for visit in visits for key in visit.image_keys}
         detections = {}
@@ -1618,7 +1637,11 @@ async def build_gallery_page(
                 records.append(row)
                 distinct.append(row)
         local_images = image_paths(images_dir)
-        rows = with_visit_groups(rows_with_originals(distinct, local_images))
+        rows = with_visit_groups(
+            rows_with_originals(
+                distinct, local_images, deleted_image_keys(csv_path)
+            )
+        )
         return rows, local_images
 
     try:
