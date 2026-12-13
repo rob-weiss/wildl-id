@@ -646,7 +646,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reviewer.current_image_path, local_image)
         self.assertEqual(reviewer.image_size, (16, 16))
 
-    async def test_review_page_shows_two_modes_and_one_emoji_cleanup(self):
+    async def test_review_page_shows_two_modes_and_one_icon_cleanup(self):
         self.write_valid_review_data()
 
         async with self.app_user("/review") as user:
@@ -655,9 +655,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             await user.should_see("Remove irrelevant")
             toggle = next(iter(user.find(marker="navigation-toggle").elements))
             buttons = user.find(kind=ui.button).elements
-            self.assertTrue(
-                all(not button.props.get("icon") for button in buttons if button is not toggle)
-            )
+            cleanup = next(b for b in buttons if b.text == "Remove irrelevant")
+            self.assertEqual(cleanup.props.get("icon"), "delete")
             captions = {button.text for button in buttons}
             self.assertNotIn("🗑️ Remove empty", captions)
             self.assertNotIn("🗑️ Remove unknown", captions)

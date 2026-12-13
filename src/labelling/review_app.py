@@ -259,32 +259,33 @@ class ReviewApp:
                 with ui.column().classes("grow min-w-0").style("flex-basis: 600px"):
                     with ui.row().classes("w-full items-center gap-1"):
                         ui.button(
-                            "🔎",
+                            icon="zoom_in",
                             on_click=lambda: self.viewer.run_method("zoomIn"),
                         ).props("flat round dense aria-label='Zoom in'").tooltip(
-                            "🔎 Zoom in"
+                            "Zoom in"
                         )
                         ui.button(
-                            "➖",
+                            icon="zoom_out",
                             on_click=lambda: self.viewer.run_method("zoomOut"),
                         ).props("flat round dense aria-label='Zoom out'").tooltip(
-                            "➖ Zoom out"
+                            "Zoom out"
                         )
-                        ui.button("🖼️", on_click=self.fit_image).props(
+                        ui.button(icon="fit_screen", on_click=self.fit_image).props(
                             "flat round dense aria-label='Fit image'"
-                        ).tooltip("🖼️ Fit image")
+                        ).tooltip("Fit image")
                         self.subject_zoom_button = (
                             ui.button(
-                                "🎯",
+                                "Focus",
+                                icon="center_focus_strong",
                                 on_click=self.toggle_subject_focus,
                             )
                             .props(
-                                "flat round dense id=focus-subject-button aria-label='Focus subject' aria-pressed=false"
+                                "outline no-caps id=focus-subject-button aria-label='Focus subject' aria-pressed=false"
                             )
-                            .tooltip("🎯 Focus subject [Z]")
+                            .tooltip("Focus subject [Z]")
                         )
                         ui.toggle(
-                            {"box": "📦 Box", "pan": "✋ Pan"},
+                            {"box": "Box", "pan": "Pan"},
                             value="box",
                             on_change=lambda event: self.set_image_mode(event.value),
                         ).props("dense no-caps").classes("ml-auto")
@@ -311,30 +312,32 @@ class ReviewApp:
                     self.prediction = ui.label().classes("text-gray-700")
                     with ui.row().classes("w-full gap-2"):
                         self.accept_button = ui.button(
-                            "✅ Accept prediction", on_click=self.accept
-                        ).props("no-caps")
+                            "Accept prediction", icon="check", on_click=self.accept
+                        ).props("unelevated no-caps")
                         self.keep_manual_button = ui.button(
-                            "📌 Keep manual label",
+                            "Keep manual label",
+                            icon="push_pin",
                             on_click=self.keep_manual_label,
-                        ).props("no-caps")
+                        ).props("outline no-caps")
                         self.keep_manual_button.set_visibility(False)
                     with ui.row().classes("w-full gap-2"):
                         self.undo_button = ui.button(
-                            "↩️ Undo label", on_click=self.undo_label
-                        ).props("no-caps")
+                            "Undo label", icon="undo", on_click=self.undo_label
+                        ).props("outline no-caps")
                         self.undo_box_button = ui.button(
-                            "↩️ Undo box", on_click=self.undo_box
-                        ).props("no-caps")
+                            "Undo box", icon="undo", on_click=self.undo_box
+                        ).props("outline no-caps")
                     with ui.row().classes("w-full gap-2"):
                         self.remove_irrelevant_button = (
                             ui.button(
-                                "🗑️ Remove irrelevant",
+                                "Remove irrelevant",
+                                icon="delete",
                                 on_click=self.confirm_remove_irrelevant,
                             )
                             .props("outline no-caps")
                             .classes("text-red-700")
                         )
-                    ui.label("🏷️ Labels").classes("font-medium mt-2")
+                    ui.label("Labels").classes("font-medium mt-2")
                     with ui.grid(columns=2).classes("w-full gap-2"):
                         labels = sorted(
                             (
@@ -358,15 +361,15 @@ class ReviewApp:
                                 on_click=lambda label=label: self.choose_label(label),
                             ).props("outline no-caps dense")
                             self.label_buttons.append(button)
-                    self.custom_label = ui.input(label="✏️ Other label").classes(
+                    self.custom_label = ui.input(label="Other label").classes(
                         "w-full"
                     )
                     self.custom_label.on(
                         "keydown.enter", lambda event: self.save_custom_label()
                     )
                     self.save_label_button = ui.button(
-                        "💾 Save label", on_click=self.save_custom_label
-                    ).props("no-caps")
+                        "Save label", icon="save", on_click=self.save_custom_label
+                    ).props("unelevated no-caps")
         self.undo_box_button.disable()
         self.refresh()
 
@@ -522,12 +525,9 @@ class ReviewApp:
     def toggle_subject_focus(self):
         self.focus_subject = not self.focus_subject
         self.subject_zoom_button.props(
-            f"aria-pressed={str(self.focus_subject).lower()}"
-        )
-        self.subject_zoom_button.classes(
-            add="bg-green-100" if self.focus_subject else "",
-            remove="" if self.focus_subject else "bg-green-100",
-        )
+            "unelevated" if self.focus_subject else "outline",
+            remove="outline" if self.focus_subject else "unelevated",
+        ).props(f"aria-pressed={str(self.focus_subject).lower()}")
         self.viewer._props["focusSubject"] = self.focus_subject
         self.viewer.update()
 
@@ -688,11 +688,12 @@ class ReviewApp:
                 "Matching CSV rows will be removed after backups are saved. Deleted paths will be logged."
             ).classes("max-w-md")
             with ui.row().classes("w-full justify-end"):
-                ui.button("❌ Cancel", on_click=lambda: dialog.submit(False)).props(
-                    "flat no-caps"
-                )
                 ui.button(
-                    f"🗑️ Delete {len(candidates)} images",
+                    "Cancel", icon="close", on_click=lambda: dialog.submit(False)
+                ).props("flat no-caps")
+                ui.button(
+                    f"Delete {len(candidates)} images",
+                    icon="delete",
                     color="negative",
                     on_click=lambda: dialog.submit(True),
                 ).props("no-caps")

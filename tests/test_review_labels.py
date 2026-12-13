@@ -326,11 +326,11 @@ class RemoveEmptyImagesTests(unittest.TestCase):
                     table.call_args.kwargs["pagination"], {"rowsPerPage": 0}
                 )
                 self.assertEqual(
-                    {call.args[0] for call in buttons.call_args_list},
-                    {"❌ Cancel", "🗑️ Delete 5 images"},
-                )
-                self.assertTrue(
-                    all(not call.kwargs.get("icon") for call in buttons.call_args_list)
+                    {
+                        (call.args[0], call.kwargs.get("icon"))
+                        for call in buttons.call_args_list
+                    },
+                    {("Cancel", "close"), ("Delete 5 images", "delete")},
                 )
                 if confirmed:
                     remove.assert_awaited_once_with(
@@ -385,17 +385,23 @@ class RemoveEmptyImagesTests(unittest.TestCase):
             ["unseen.jpg", "animal.jpg", "squirrel.jpg", "mixed.jpg", "mixed.jpg"],
         )
 
-    def test_review_buttons_use_emojis_and_one_cleanup_control(self):
-        with patch.object(
-            review_app_module.ui, "button", wraps=review_app_module.ui.button
-        ) as button:
-            app = self.build_app()
-        self.assertEqual(app.remove_irrelevant_button.text, "🗑️ Remove irrelevant")
+    def test_review_controls_use_icons_and_one_cleanup_control(self):
+        app = self.build_app()
+        self.assertEqual(app.remove_irrelevant_button.text, "Remove irrelevant")
         self.assertFalse(hasattr(app, "remove_empty_button"))
         self.assertFalse(hasattr(app, "remove_unknown_button"))
-        self.assertTrue(button.call_args_list)
-        for call in button.call_args_list:
-            self.assertIsNone(call.kwargs.get("icon"))
+        controls = [
+            app.accept_button,
+            app.keep_manual_button,
+            app.undo_button,
+            app.undo_box_button,
+            app.remove_irrelevant_button,
+            app.save_label_button,
+            app.subject_zoom_button,
+        ]
+        for button in controls:
+            self.assertTrue(button.props.get("icon"))
+            self.assertTrue(button.text.isascii(), button.text)
 
     def test_gui_game_cleanup_reloads_rows_and_resets_undo(self):
         app = self.build_app()
@@ -1328,21 +1334,34 @@ class LabelReviewTests(unittest.TestCase):
         self.assertIn("🐾 machine class [e]", captions)
         self.assertTrue(all(caption.strip() for caption in captions))
         self.assertNotIn(" red deer ", captions)
-        self.assertEqual(app.accept_button.text, "✅ Accept prediction")
+        self.assertEqual(app.accept_button.text, "Accept prediction")
         self.assertIsNotNone(getattr(app, "keep_manual_button", None))
         self.assertIs(
             app.accept_button.parent_slot.parent,
             app.keep_manual_button.parent_slot.parent,
         )
         self.assertFalse(app.keep_manual_button.visible)
-        self.assertEqual(app.undo_button.text, "↩️ Undo label")
-        self.assertEqual(app.undo_box_button.text, "↩️ Undo box")
+        self.assertEqual(app.undo_button.text, "Undo label")
+        self.assertEqual(app.undo_box_button.text, "Undo box")
         self.assertIs(
             app.undo_button.parent_slot.parent,
             app.undo_box_button.parent_slot.parent,
         )
-        self.assertEqual(app.remove_irrelevant_button.text, "🗑️ Remove irrelevant")
-        self.assertEqual(app.save_label_button.text, "💾 Save label")
+        self.assertEqual(app.remove_irrelevant_button.text, "Remove irrelevant")
+        self.assertEqual(app.save_label_button.text, "Save label")
+        # Match the navigation icons and gallery filter buttons.
+        for button, icon, style in (
+            (app.accept_button, "check", "unelevated"),
+            (app.keep_manual_button, "push_pin", "outline"),
+            (app.undo_button, "undo", "outline"),
+            (app.undo_box_button, "undo", "outline"),
+            (app.remove_irrelevant_button, "delete", "outline"),
+            (app.save_label_button, "save", "unelevated"),
+        ):
+            with self.subTest(button=button.text):
+                self.assertEqual(button.props["icon"], icon)
+                self.assertIn(style, button.props)
+                self.assertIn("no-caps", button.props)
 
     def test_browser_label_buttons_hide_legacy_birds_and_shortcut_all_choices(self):
         with self.csv_path.open("a", newline="", encoding="utf-8") as target:
@@ -1846,9 +1865,9 @@ class LabelReviewTests(unittest.TestCase):
             with patch.object(app, "image_path_for", return_value=None):
                 app.build()
                 self.addCleanup(container.delete)
-                self.assertEqual(app.accept_button.text, "✅ Accept prediction")
+                self.assertEqual(app.accept_button.text, "Accept prediction")
                 app.change_mode("Latest model incorrect")
-                self.assertEqual(app.accept_button.text, "✅ Accept prediction")
+                self.assertEqual(app.accept_button.text, "Accept prediction")
                 self.assertIsNotNone(getattr(app, "keep_manual_button", None))
                 self.assertTrue(app.keep_manual_button.visible)
                 chosen = []
@@ -1974,10 +1993,30 @@ class LabelReviewTests(unittest.TestCase):
             element.text
             for element in app.subject_zoom_button._client().elements.values()
             if element.tag == "q-tooltip"
-            and element.text.startswith("🎯 Focus subject")
+            and element.text.startswith("Focus subject")
         ]
 
-        self.assertEqual(tooltips, ["🎯 Focus subject [Z]"])
+        self.assertEqual(tooltips, ["Focus subject [Z]"])
+
+    def test_subject_focus_button_matches_gallery_toggle_style(self):
+        app = review_app_module.ReviewApp(self.csv_path)
+        with review_app_module.ui.column() as container:
+            with patch.object(app, "image_path_for", return_value=None):
+                app.build()
+        self.addCleanup(container.delete)
+        button = app.subject_zoom_button
+
+        self.assertEqual(button.text, "Focus")
+        self.assertEqual(button.props["icon"], "center_focus_strong")
+        self.assertIn("outline", button.props)
+        self.assertNotIn("unelevated", button.props)
+        app.toggle_subject_focus()
+        self.assertIn("unelevated", button.props)
+        self.assertNotIn("outline", button.props)
+        self.assertEqual(button.props["aria-pressed"], "true")
+        app.toggle_subject_focus()
+        self.assertIn("outline", button.props)
+        self.assertEqual(button.props["aria-pressed"], "false")
 
     def test_letter_shortcut_selects_matching_label(self):
         app = review_app_module.ReviewApp(self.csv_path)
