@@ -42,6 +42,9 @@ class BackgroundStatusTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
+        requested_patch = patch.dict(background._requested_at, clear=True)
+        requested_patch.start()
+        self.addCleanup(requested_patch.stop)
         self.lock = self.root / "mail-job.lock"
         self.pause = self.root / "mail-job.paused"
         self.stdout = self.root / "stdout.log"
@@ -201,6 +204,26 @@ class BackgroundStatusTests(unittest.TestCase):
             background.request_job("image-publish", requests), "Image publishing is already requested"
         )
         self.assertEqual(background.job_state("image-publish", requests), "requested")
+
+    def test_consumed_request_counts_as_running_until_snapshot_catches_up(self):
+        requests = self.root / "requests"
+        host = self.root / "host.json"
+        host.write_text(json.dumps({"checked": time.time(), "image_job": "inactive"}))
+        with (
+            patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(host)}),
+            patch.object(background.time, "time", return_value=1000.0),
+        ):
+            background.request_job("image-publish", requests)
+        (requests / "image-publish").unlink()
+        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(host)}):
+            with patch.object(background.time, "time", return_value=1010.0):
+                self.assertEqual(background.job_state("image-publish", requests), "running")
+                self.assertEqual(
+                    background.request_job("image-publish", requests),
+                    "Image publishing is already running",
+                )
+            with patch.object(background.time, "time", return_value=1030.0):
+                self.assertEqual(background.job_state("image-publish", requests), "idle")
 
     def test_running_job_is_not_requested(self):
         requests = self.root / "requests"

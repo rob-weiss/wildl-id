@@ -444,6 +444,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             job_control_patch = patch.object(web_app.job_control, name, value)
             job_control_patch.start()
             self.addCleanup(job_control_patch.stop)
+        requested_patch = patch.dict(background._requested_at, clear=True)
+        requested_patch.start()
+        self.addCleanup(requested_patch.stop)
 
     @asynccontextmanager
     async def http_client(self):

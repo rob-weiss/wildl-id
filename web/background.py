@@ -247,12 +247,19 @@ JOB_HOST_KEYS = {
     "data-consistency": "consistency_job",
 }
 
+# The host snapshot refreshes every 15 seconds, so a consumed request may not
+# show as running yet.
+REQUEST_GRACE_SECONDS = 20
+_requested_at = {}
+
 
 def job_state(job, requests_dir=None, lock_path=None):
     """Return "requested", "running", or "idle" for one host job."""
     requests_dir = job_control.REQUESTS_DIR if requests_dir is None else requests_dir
     if job_control.request_path(job, requests_dir).exists():
         return "requested"
+    if time.time() - _requested_at.get(job, float("-inf")) < REQUEST_GRACE_SECONDS:
+        return "running"
     if os.environ.get("WILDL_ID_HOST_STATUS"):
         if _host_status(JOB_HOST_KEYS[job]).startswith("running"):
             return "running"
@@ -272,6 +279,7 @@ def request_job(job, requests_dir=None):
         return f"{title} is already running"
     if state == "requested" or not job_control.request_run(job, requests_dir):
         return f"{title} is already requested"
+    _requested_at[job] = time.time()
     return f"{title} requested"
 
 
