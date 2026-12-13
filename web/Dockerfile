@@ -40,7 +40,7 @@ COPY --from=builder --chown=app:app /app/src/alerting /app/src/alerting
 COPY --from=builder --chown=app:app /app/src/background /app/src/background
 COPY --from=builder --chown=app:app /app/src/forecasting /app/src/forecasting
 COPY --from=builder --chown=app:app /app/src/visits.py /app/src/visits.py
-COPY --chown=app:app config/ballistics.json config/camera_locations.json config/game_species.json config/relevant_species.json config/species_emojis.json /app/config/
+COPY --chown=app:app config/ballistics.json config/camera_locations.json config/game_species.json config/huntable_species.json config/relevant_species.json config/species_emojis.json /app/config/
 COPY --chown=app:app docs/assets /app/docs/assets
 
 USER app:app

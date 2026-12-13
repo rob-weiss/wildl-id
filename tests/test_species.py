@@ -202,6 +202,31 @@ class RelevantSpeciesTests(unittest.TestCase):
             },
         )
 
+    def test_huntable_species_are_relevant_species_plus_crow_and_pigeon(self):
+        configured = json.loads(
+            species.CONFIG_PATH.with_name("huntable_species.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        expected = {
+            "roe deer",
+            "wild boar",
+            "badger",
+            "marten",
+            "fox",
+            "hare",
+            "raccoon",
+            "crow",
+            "pigeon",
+        }
+
+        self.assertEqual(species.HUNTABLE_SPECIES, frozenset(configured))
+        self.assertEqual(species.HUNTABLE_SPECIES, expected)
+        self.assertEqual(
+            species.HUNTABLE_SPECIES,
+            species.RECENT_SPECIES | {"crow", "pigeon"},
+        )
+
     def test_normalize_species_keeps_crows_and_pigeons_separate_from_birds(self):
         for label in (
             "bird",

@@ -57,6 +57,7 @@ class VisitorComposeTests(unittest.TestCase):
                 "/app/config/ballistics.json",
                 "/app/config/camera_locations.json",
                 "/app/config/game_species.json",
+                "/app/config/huntable_species.json",
                 "/app/config/relevant_species.json",
                 "/app/config/species_emojis.json",
             }.issubset(visitor_mount_targets)
@@ -3209,7 +3210,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
     async def test_hunting_seasons_use_huntable_species_and_hide_summary_hint(self):
         self.write_csv(["location_id", "image_file", "class"], [])
         with (
-            patch.object(web_app, "HUNTABLE_SPECIES", {"fox", "pigeon"}, create=True),
+            patch.object(
+                web_app, "HUNTABLE_SPECIES", {"fox", "pigeon"}, create=True
+            ),
             patch.object(web_app, "datetime", wraps=datetime) as clock,
         ):
             clock.now.return_value = datetime(2026, 10, 15, 12)

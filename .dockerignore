@@ -16,6 +16,7 @@ config/*
 !config/ballistics.json
 !config/camera_locations.json
 !config/game_species.json
+!config/huntable_species.json
 !config/relevant_species.json
 !config/species_emojis.json
 !src/
