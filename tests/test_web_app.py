@@ -3206,6 +3206,26 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                             'style="font-size: 2rem; line-height: 1"', icons.content
                         )
 
+    async def test_hunting_seasons_use_huntable_species_and_hide_summary_hint(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        with (
+            patch.object(web_app, "HUNTABLE_SPECIES", {"fox", "pigeon"}, create=True),
+            patch.object(web_app, "datetime", wraps=datetime) as clock,
+        ):
+            clock.now.return_value = datetime(2026, 10, 15, 12)
+            async with self.app_user("/") as user:
+                chart = next(iter(user.find(marker="hunting-seasons-chart").elements))
+                icons = next(iter(user.find(marker="hunting-summary-icons").elements))
+                self.assertIn("Fox", chart.content)
+                self.assertIn("Pigeon", chart.content)
+                self.assertNotIn("Hare", chart.content)
+                self.assertNotIn("🐦‍⬛ Crow", chart.content)
+                self.assertIn("🕊️", icons.content)
+                self.assertNotIn("🐦‍⬛", icons.content)
+                self.assertNotIn(
+                    "Any listed category; legal conditions apply.", icons.content
+                )
+
     async def test_hunting_seasons_current_date_marker_respects_chart_range(self):
         self.write_csv(["location_id", "image_file", "class"], [])
         for today, expected in (
@@ -3268,11 +3288,14 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 "1. Jun 26 – 31. Dec 26", "Marten", "1. Oct 26 – 15. Feb 27",
                 "Fox", "1. Jul 26 – 15. Feb 27", "16. Apr 26 – 15. Feb 27",
                 "Hare", "1. Oct 26 – 31. Dec 26", "Raccoon",
+                "Pigeon", "1. Oct 26 – 10. Feb 27",
+                "Crow", "1. Aug 26 – 15. Jan 27",
                 "16. Feb 27 – 28. Feb 27", "Baden-Württemberg",
-                "14. Apr 26", "parent animals",
+                "14. Apr 26", "parent animals", "outside nature reserves",
             ):
                 with self.subTest(text=text):
                     self.assertIn(text, chart.content)
+            self.assertNotIn("Any listed category; legal conditions apply.", chart.content)
             self.assertRegex(
                 chart.content,
                 r'<details .*?<summary.*?Source and important information</summary>'
@@ -3693,6 +3716,22 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("Example filters")
                 user.find("Only foxes").click()
                 await user.should_see("1 images · only 🦊 fox")
+
+    async def test_example_filters_card_uses_status_panel_style(self):
+        self.write_csv(["location_id", "image_file", "timestamp_exif", "class"], [])
+        with patch("nicegui.ui.add_head_html", wraps=ui.add_head_html) as add_head_html:
+            async with self.app_user("/gallery") as user:
+                card = next(iter(
+                    user.find(marker="gallery-example-filters").elements
+                ))
+                self.assertIn("status-panel", card.classes)
+                self.assertNotIn("bg-green-50", card.classes)
+
+        self.assertTrue(any(
+            ".status-panel { border: 1px solid #dfe7df;" in call.args[0]
+            and "padding: 1.25rem;" in call.args[0]
+            for call in add_head_html.call_args_list
+        ))
 
     async def test_gallery_filter_guide_and_dropdown_examples(self):
         self.write_csv(

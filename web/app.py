@@ -19,7 +19,7 @@ from src.labelling.label_data import format_date, format_datetime, image_key
 from src.labelling.review_app import IMAGES_DIR, ReviewApp
 from src.labelling.review_labels import DEFAULT_CSV
 from src.labelling import species as species_config
-from src.labelling.species import RECENT_SPECIES, pluralize_species, species_emoji
+from src.labelling.species import HUNTABLE_SPECIES, pluralize_species, species_emoji
 from web import background, gallery, sightings_chat
 from web.ballistics import build_ballistics_page
 from web.branding import brand_svg
@@ -102,6 +102,8 @@ def add_navigation(current_path: str) -> None:
             color: color-mix(in srgb, var(--wildl-gold) 55%, black);
         }
         .q-notification.bg-positive, .q-notification.bg-warning { color: #1f2937; }
+        .status-panel { border: 1px solid #dfe7df; border-radius: 14px;
+                        box-shadow: 0 2px 10px #214a3a0d; padding: 1.25rem; }
         .gallery-thumbnail:hover, .gallery-thumbnail:focus-within {
             box-shadow: 0 0 0 2px #52694b66, 0 6px 16px #214a3a33;
             filter: brightness(1.05);
@@ -389,11 +391,19 @@ def build_hunting_seasons() -> None:
             "hare", "Hare", "1 Oct – 31 Dec",
             date(2026, 10, 1), date(2027, 1, 1),
         ),
+        (
+            "pigeon", "Pigeon", "1 Oct – 10 Feb",
+            date(2026, 10, 1), date(2027, 2, 11),
+        ),
+        (
+            "crow", "Crow", "1 Aug – 15 Jan",
+            date(2026, 8, 1), date(2027, 1, 16),
+        ),
         ("raccoon", "Raccoon", "Year-round", start, end),
     )
     rows = []
     for species, label, dates, season_start, season_end in seasons:
-        if species not in RECENT_SPECIES:
+        if species not in HUNTABLE_SPECIES:
             continue
         if dates != "Year-round":
             dates = f"{format_date(season_start)} – {format_date(season_end - timedelta(days=1))}"
@@ -452,7 +462,7 @@ def build_hunting_seasons() -> None:
         seen = set()
         for species, _, _, season_start, season_end in seasons:
             if (
-                species in RECENT_SPECIES
+                species in HUNTABLE_SPECIES
                 and species not in seen
                 and season_start <= today < season_end
             ):
@@ -461,9 +471,7 @@ def build_hunting_seasons() -> None:
                     f'<span title="{species}" style="font-size: 2rem; line-height: 1">'
                     f'{html.escape(species_emoji(species))}</span>'
                 )
-        return " ".join(active) + (
-            ' <small>Any listed category; legal conditions apply.</small>'
-        )
+        return " ".join(active)
 
     current_day = datetime.now(LOCAL_TIMEZONE).date()
     marker = today_marker(current_day)
@@ -511,6 +519,7 @@ def build_hunting_seasons() -> None:
             '<p>Wild boar may be hunted year-round until further notice under the African swine fever '
             'prevention exception. Raccoon is subject to the year-round non-native species exception. '
             'Marten dates apply to stone and pine martens; the app’s label may include other mustelids. '
+            'Crow dates apply outside nature reserves and natural monuments. '
             'Protection of parent animals needed to rear dependent young still applies.</p>'
             '<p>This is a summary, not legal advice. Check current law and local restrictions before hunting. '
             '<a href="https://www.landesjagdverband.de/fileadmin/Medien/LJV/Bilder/3__Jagdpraxis/Jagdzeiten/20260414_Jagdzeiten_2026.pdf" '
@@ -752,8 +761,6 @@ def status_page() -> None:
     add_brand_logo()
     ui.add_head_html("""
         <style>
-        .status-panel { border: 1px solid #dfe7df; border-radius: 14px;
-                        box-shadow: 0 2px 10px #214a3a0d; padding: 1.25rem; }
         .status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
                        gap: 1rem; width: 100%; }
         .status-grid-wide { grid-column: 1 / -1; }

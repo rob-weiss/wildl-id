@@ -1688,7 +1688,7 @@ async def build_gallery_page(
             )
     with ui.expansion("Filter guide", icon="info").classes("w-full"):
         ui.markdown(FILTER_GUIDE).classes("w-full")
-    with ui.card().classes("w-full gap-2 border border-green-200 bg-green-50"):
+    with ui.card().classes("status-panel w-full gap-2").mark("gallery-example-filters"):
         ui.label("Example filters").classes("font-medium")
         ui.label(
             "Selections combine across categories. Species and Locations allow "
