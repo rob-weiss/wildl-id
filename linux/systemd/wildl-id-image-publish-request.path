@@ -1,0 +1,9 @@
+[Unit]
+Description=Run image publishing when the status page requests it
+
+[Path]
+PathExists=%h/repos/wildl-id/logs/requests/image-publish
+Unit=wildl-id-image-publish.service
+
+[Install]
+WantedBy=default.target

@@ -15,6 +15,12 @@ import urllib.request
 from pathlib import Path
 
 
+REQUEST_PATH_UNITS = tuple(
+    f"wildl-id-{job}-request.path"
+    for job in ("mail-job", "labelling", "image-publish", "data-consistency")
+)
+
+
 def _unit_quote(value):
     if any(character in value for character in "\r\n\0"):
         raise ValueError("checkout path cannot contain a newline or NUL")
@@ -30,7 +36,7 @@ def render_unit(source, root):
             lines.append(line)
             continue
         key, value = line.rstrip("\n").split("=", 1)
-        if key in {"WorkingDirectory", "StandardOutput", "StandardError"}:
+        if key in {"WorkingDirectory", "StandardOutput", "StandardError", "PathExists"}:
             if any(character in root for character in "\r\n\0"):
                 raise ValueError("checkout path cannot contain a newline or NUL")
             value = value.replace(prefix, root.replace("%", "%%"))
@@ -156,6 +162,8 @@ def start_user_services(root, units_dir, confirm):
             "wildl-id-service-status.service", "wildl-id-service-status.timer",
             "wildl-id-image-publish.service", "wildl-id-image-publish.timer",
             "wildl-id-data-consistency.service", "wildl-id-data-consistency.timer",
+            "wildl-id-labelling.service",
+            *REQUEST_PATH_UNITS,
         ),
         "systemd-user": (
             "wildl-id-model.service", "wildl-id-sightings-bridge.service",
@@ -166,6 +174,7 @@ def start_user_services(root, units_dir, confirm):
             install_unit(root / "linux" / directory / name, units_dir / name, root, confirm)
     (root / "logs" / "mail-job").mkdir(parents=True, exist_ok=True)
     (root / "logs" / "image-publish").mkdir(parents=True, exist_ok=True)
+    (root / "logs" / "requests").mkdir(parents=True, exist_ok=True)
     units = [
         "wildl-id-mail-downloader.timer",
         "wildl-id-service-status.timer",
@@ -173,6 +182,7 @@ def start_user_services(root, units_dir, confirm):
         "wildl-id-data-consistency.timer",
         "wildl-id-model.service",
         "wildl-id-sightings-bridge.service",
+        *REQUEST_PATH_UNITS,
     ]
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
     subprocess.run(["systemctl", "--user", "enable", "--now", *units], check=True)

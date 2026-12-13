@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the data consistency check when the status page requests it
+
+[Path]
+PathExists=%h/repos/wildl-id/logs/requests/data-consistency
+Unit=wildl-id-data-consistency.service
+
+[Install]
+WantedBy=default.target

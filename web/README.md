@@ -25,6 +25,8 @@ Toggling bounding boxes changes only the overlay, not the carousel frame. Boxes
 are yellow before review, green when a human label agrees with the prediction,
 and red when it disagrees. Gallery pagination uses bounded page links, ellipses,
 and first/last controls for large datasets.
+These status colours use the same muted red, gold, and green as the hunting
+season chart and wind analysis throughout the app.
 **Focus** zooms thumbnails and the enlarged viewer to the primary detection,
 like Review. The control is shared between both views; images without a valid
 detection stay fitted. Boxes can be shown or hidden independently.
@@ -358,7 +360,7 @@ loss. Findings with examples can be expanded, and stay open during refresh.
 A failed or stale check is marked explicitly, and the last completed
 findings remain visible after a failure. A different image job holding the shared lock is
 identified separately from the scheduled mail job. Missing or stale snapshots
-are reported explicitly; the container cannot control host services.
+are reported explicitly; the container cannot control host services directly.
 Every 15 seconds, the host also publishes login-keyring lock state and mail
 readiness. Readiness checks only Secret Service item metadata: the mailbox
 password must be present and unlocked, and the ntfy topic is required when
@@ -369,9 +371,19 @@ keyring report "not ready". This does not test remote authentication or delivery
 the last mail result remains separate. Docker's web health check remains an
 independent HTTP liveness check, so a locked host keyring does not mark a working
 web container unhealthy.
-The pause switch still works through the shared pause file. Run manual download
-or labelling commands from the Pi terminal. For a manual download while paused,
-use `.venv/bin/python wildl_id.py --download --notify --manual`.
+The mail, image-publishing, and data-consistency tiles each have an automatic-runs
+switch and a **Run now** button. A switch creates or removes the job's pause
+file, `logs/mail-job.paused`, `logs/image-publish.paused`, or
+`logs/data-consistency.paused`; paused jobs skip scheduled runs. **Run now** and
+**Label all pending** only write a request file, `logs/requests/<job>` for
+`mail-job`, `labelling`, `image-publish`, or `data-consistency`. A systemd
+`wildl-id-<job>-request.path` unit installed by `linux/start.py` starts the matching
+service when the file appears, and the job deletes the file as it starts. A
+requested run ignores the pause file. If another image job holds the shared lock,
+the requested run is skipped or fails like a scheduled one, and the request is not
+kept; request it again later. From the Pi terminal, use
+`.venv/bin/python wildl_id.py --download --notify --manual` for a manual download
+while paused.
 
 ## Run Locally
 

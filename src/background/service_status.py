@@ -11,6 +11,7 @@ from .state_storage import write_json_atomic
 MAIL_UNIT = "wildl-id-mail-downloader"
 IMAGE_UNIT = "wildl-id-image-publish"
 CONSISTENCY_UNIT = "wildl-id-data-consistency"
+LABELLING_UNIT = "wildl-id-labelling"
 
 
 def _secret_metadata(*arguments):
@@ -98,6 +99,7 @@ def collect_status():
             f"{MAIL_UNIT}.timer", f"{MAIL_UNIT}.service",
             f"{IMAGE_UNIT}.timer", f"{IMAGE_UNIT}.service",
             f"{CONSISTENCY_UNIT}.timer", f"{CONSISTENCY_UNIT}.service",
+            f"{LABELLING_UNIT}.service",
             "--property=Id,LoadState,ActiveState,SubState,MainPID,Result,ExecMainStatus,"
             "ExecMainExitTimestamp,NextElapseUSecRealtime",
         ],
@@ -170,8 +172,18 @@ def collect_status():
         consistency_job = "not run yet"
     else:
         consistency_job = f"finished {consistency_service['ExecMainExitTimestamp']}"
+    labelling_service = units.get(f"{LABELLING_UNIT}.service", {})
+    if not labelling_service or labelling_service.get("LoadState") == "not-found":
+        labelling_job = "not installed"
+    elif int(labelling_service.get("MainPID", "0")):
+        labelling_job = f"running (pid {labelling_service['MainPID']})"
+    elif labelling_service.get("Result") not in (None, "", "success"):
+        labelling_job = f"failed; last result: {labelling_service['Result']}"
+    else:
+        labelling_job = "idle"
     return {
         "checked": time.time(), "scheduler": scheduler, "mail_job": mail_job,
+        "labelling_job": labelling_job,
         "image_scheduler": image_scheduler, "image_next": image_next,
         "image_job": image_job, "image_pid": image_pid,
         "consistency_scheduler": consistency_scheduler,

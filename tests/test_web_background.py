@@ -297,6 +297,23 @@ class BackgroundStatusTests(unittest.TestCase):
         ):
             self.assertEqual(publisher.collect_status()["mail_job"], "failed; last result: exit-code (exit 1)")
 
+    def test_host_snapshot_reports_labelling_job(self):
+        publisher = import_module("src.background.service_status")
+        output = (
+            "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-mail-downloader.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-image-publish.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-image-publish.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-labelling.service\nLoadState=loaded\nActiveState=active\n"
+            "MainPID=77\n"
+        )
+        with (
+            patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
+        ):
+            status = publisher.collect_status()
+        self.assertEqual(status["labelling_job"], "running (pid 77)")
+
     def test_missing_image_publisher_is_not_reported_as_success(self):
         publisher = import_module("src.background.service_status")
         output = (

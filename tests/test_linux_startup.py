@@ -13,6 +13,14 @@ from unittest.mock import Mock
 from unittest.mock import patch
 
 
+REQUEST_JOBS = {
+    "mail-job": "wildl-id-mail-downloader.service",
+    "labelling": "wildl-id-labelling.service",
+    "image-publish": "wildl-id-image-publish.service",
+    "data-consistency": "wildl-id-data-consistency.service",
+}
+
+
 class LinuxStartupTests(unittest.TestCase):
     def setUp(self):
         self.startup = importlib.import_module("linux.start")
@@ -115,6 +123,8 @@ class LinuxStartupTests(unittest.TestCase):
                 "wildl-id-service-status.service", "wildl-id-service-status.timer",
                 "wildl-id-image-publish.service", "wildl-id-image-publish.timer",
                 "wildl-id-data-consistency.service", "wildl-id-data-consistency.timer",
+                "wildl-id-labelling.service",
+                *(f"wildl-id-{job}-request.path" for job in REQUEST_JOBS),
             ],
             "systemd-user": ["wildl-id-model.service", "wildl-id-sightings-bridge.service"],
         }
@@ -133,9 +143,33 @@ class LinuxStartupTests(unittest.TestCase):
         self.assertIn("wildl-id-data-consistency.timer", enable)
         self.assertIn("wildl-id-model.service", enable)
         self.assertIn("wildl-id-sightings-bridge.service", enable)
+        for job in REQUEST_JOBS:
+            self.assertIn(f"wildl-id-{job}-request.path", enable)
         checks = [command for command in commands if "is-active" in command]
-        self.assertEqual(len(checks), 6)
-        self.assertEqual(len(list(self.units.iterdir())), 10)
+        self.assertEqual(len(checks), 10)
+        self.assertEqual(len(list(self.units.iterdir())), 15)
+        self.assertTrue((self.root / "logs" / "requests").is_dir())
+
+    def test_path_units_trigger_matching_services(self):
+        units = Path(__file__).resolve().parents[1] / "linux/systemd"
+        for job, service in REQUEST_JOBS.items():
+            text = (units / f"wildl-id-{job}-request.path").read_text()
+            fields = dict(
+                line.split("=", 1) for line in text.splitlines() if "=" in line
+            )
+            self.assertTrue(fields["PathExists"].endswith(f"logs/requests/{job}"))
+            self.assertEqual(fields["Unit"], service)
+            self.assertTrue((units / service).exists())
+
+    def test_rendered_request_path_keeps_spaced_checkout_literal(self):
+        template = (
+            Path(__file__).resolve().parents[1]
+            / "linux/systemd/wildl-id-image-publish-request.path"
+        )
+        rendered = self.startup.render_unit(template.read_text(), self.root)
+        self.assertIn(
+            f"PathExists={self.root.resolve()}/logs/requests/image-publish\n", rendered
+        )
 
     def test_missing_prerequisite_is_rechecked_after_prompt(self):
         check = Mock(side_effect=[False, True])

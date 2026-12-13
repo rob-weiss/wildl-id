@@ -1,0 +1,9 @@
+[Unit]
+Description=Run labelling when the status page requests it
+
+[Path]
+PathExists=%h/repos/wildl-id/logs/requests/labelling
+Unit=wildl-id-labelling.service
+
+[Install]
+WantedBy=default.target

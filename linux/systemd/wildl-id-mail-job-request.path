@@ -1,0 +1,9 @@
+[Unit]
+Description=Run mail download when the status page requests it
+
+[Path]
+PathExists=%h/repos/wildl-id/logs/requests/mail-job
+Unit=wildl-id-mail-downloader.service
+
+[Install]
+WantedBy=default.target
