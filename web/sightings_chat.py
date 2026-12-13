@@ -1,7 +1,6 @@
 """Read-only, validated queries over existing sighting labels."""
 
 from datetime import date
-from functools import partial
 from pathlib import Path
 import re
 
@@ -137,21 +136,37 @@ def build_sightings_chat(csv_path):
             send.disable()
             with transcript:
                 ui.chat_message(text=text, name="You", sent=True)
+                with ui.row().classes("items-center") as progress:
+                    ui.spinner(size="sm")
+                    ui.label("Generating response")
+            iterator = None
             try:
                 rows = await run.io_bound(load_rows, csv_path)
-                facts, explanation = await run.io_bound(
+                facts, messages = await run.io_bound(
                     prepare_answer,
                     rows,
                     text,
-                    partial(hailo_bridge.chat, str(Path(csv_path).parent / ".sightings-bridge.sock")),
+                    lambda messages: messages,
                 )
                 with transcript:
                     ui.chat_message(text=facts, name="Verified facts")
-                    ui.chat_message(text=explanation, name="Model commentary (unverified)")
+                    with ui.chat_message(name="Model commentary (unverified)"):
+                        commentary = ui.label("")
+                iterator = hailo_bridge.stream_chat(
+                    str(Path(csv_path).parent / ".sightings-bridge.sock"), messages
+                )
+                explanation = ""
+                while True:
+                    chunk = await run.io_bound(next, iterator, None)
+                    if chunk is None:
+                        break
+                    explanation += chunk
+                    commentary.set_text(explanation)
             except (ValueError, RuntimeError, OSError) as error:
                 with transcript:
                     ui.chat_message(text=str(error), name="Unable to answer")
             finally:
+                progress.delete()
                 send.enable()
 
         send = ui.button("Send", on_click=submit).props("no-caps")

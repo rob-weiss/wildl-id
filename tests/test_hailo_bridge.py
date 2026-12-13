@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from web.hailo_bridge import BridgeServer, chat
+from web import hailo_bridge
 
 
 class UnixConnection(http.client.HTTPConnection):
@@ -30,6 +31,24 @@ class FakeModel(BaseHTTPRequestHandler):
     def do_POST(self):
         self.server.requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
         time.sleep(self.server.response_delay)
+        if self.server.requests[-1].get("stream"):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson")
+            self.end_headers()
+            try:
+                self.wfile.write(b'{"message":{"content":"first"},"done":false}\n')
+                self.wfile.flush()
+                self.server.stream_started.set()
+                if not self.server.stream_continue.wait(5):
+                    return
+                if self.server.truncate_stream:
+                    return
+                self.wfile.write(b'{"message":{"content":" second"},"done":false}\n')
+                self.wfile.write(b'{"message":{"content":"!"},"done":true}\n')
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            return
         response = json.dumps(self.server.response_body).encode()
         try:
             self.send_response(200)
@@ -51,6 +70,10 @@ class BridgeTests(unittest.TestCase):
         self.model.requests = []
         self.model.response_delay = 0
         self.model.response_body = {"message": {"content": "answer"}, "done": True}
+        self.model.stream_started = threading.Event()
+        self.model.stream_continue = threading.Event()
+        self.model.truncate_stream = False
+        self.addCleanup(self.model.stream_continue.set)
         threading.Thread(target=self.model.serve_forever, daemon=True).start()
         self.addCleanup(self.model.server_close)
         self.addCleanup(self.model.shutdown)
@@ -110,6 +133,31 @@ class BridgeTests(unittest.TestCase):
     def test_chat_client_returns_model_content(self):
         response = chat(str(self.path), [{"role": "user", "content": "hello"}])
         self.assertEqual(response, "answer")
+
+    def test_stream_delivers_chunks_before_completion_and_remains_busy(self):
+        iterator = hailo_bridge.stream_chat(str(self.path), [{"role": "user", "content": "hello"}])
+        self.addCleanup(iterator.close)
+        self.assertEqual(next(iterator), "first")
+        self.assertTrue(self.model.stream_started.wait(2))
+        self.assertTrue(self.model.requests[0]["stream"])
+        status, response = self.request({"messages": [{"role": "user", "content": "another"}]})
+        self.assertEqual(status, 429)
+        self.assertIn("busy", response["error"].lower())
+        self.model.stream_continue.set()
+        self.assertEqual(list(iterator), [" second", "!"])
+
+    def test_stream_reports_upstream_failure(self):
+        self.bridge.port = 0
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            list(hailo_bridge.stream_chat(str(self.path), [{"role": "user", "content": "hello"}]))
+
+    def test_stream_reports_truncated_response_after_first_chunk(self):
+        self.model.truncate_stream = True
+        self.model.stream_continue.set()
+        iterator = hailo_bridge.stream_chat(str(self.path), [{"role": "user", "content": "hello"}])
+        self.assertEqual(next(iterator), "first")
+        with self.assertRaisesRegex(RuntimeError, "invalid response"):
+            next(iterator)
 
     def test_chat_client_reports_busy(self):
         self.bridge.gate.acquire()

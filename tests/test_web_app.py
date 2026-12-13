@@ -189,7 +189,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                  "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]
         with (
             patch("web.sightings_chat.load_rows", return_value=rows),
-            patch("web.hailo_bridge.chat", return_value="Model explanation."),
+            patch("web.hailo_bridge.stream_chat", return_value=iter(["Model explanation."])),
         ):
             async with self.http_client() as client:
                 first, second = User(client), User(client)
@@ -209,12 +209,58 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             with (
                 self.subTest(error=error),
                 patch("web.sightings_chat.load_rows", return_value=rows),
-                patch("web.hailo_bridge.chat", side_effect=RuntimeError(error)),
+                patch("web.hailo_bridge.stream_chat", side_effect=RuntimeError(error)),
             ):
                 async with self.app_user("/sightings-chat") as user:
                     user.find("Ask about sightings").type("When was the last fox sighting?")
                     user.find("Send").click()
                     await user.should_see(error)
+
+    async def test_sightings_chat_shows_loading_and_streams_before_completion(self):
+        rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
+                 "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]
+        resume = threading.Event()
+        self.addCleanup(resume.set)
+
+        def stream(_path, _messages):
+            yield "First"
+            if not resume.wait(5):
+                raise RuntimeError("Test stream timed out")
+            yield " second"
+
+        with (
+            patch("web.sightings_chat.load_rows", return_value=rows),
+            patch("web.hailo_bridge.stream_chat", side_effect=stream),
+        ):
+            async with self.app_user("/sightings-chat") as user:
+                user.find("Ask about sightings").type("When was the last fox sighting?")
+                user.find("Send").click()
+                await user.should_see("First")
+                await user.should_see("Generating response")
+                await user.should_see("Verified facts")
+                await user.should_not_see("First second")
+                resume.set()
+                await user.should_see("First second")
+                await user.should_not_see("Generating response")
+
+    async def test_sightings_chat_reports_interrupted_stream(self):
+        rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
+                 "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]
+
+        def stream(_path, _messages):
+            yield "Partial"
+            raise RuntimeError("Model stream interrupted")
+
+        with (
+            patch("web.sightings_chat.load_rows", return_value=rows),
+            patch("web.hailo_bridge.stream_chat", side_effect=stream),
+        ):
+            async with self.app_user("/sightings-chat") as user:
+                user.find("Ask about sightings").type("When was the last fox sighting?")
+                user.find("Send").click()
+                await user.should_see("Partial")
+                await user.should_see("Model stream interrupted")
+                await user.should_not_see("Generating response")
 
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()

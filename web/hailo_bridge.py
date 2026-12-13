@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 MAX_BODY = 16384
+MAX_STREAM_BODY = 131072
 MAX_MESSAGES = 12
 MODEL = "qwen2.5-coder:1.5b"
 
@@ -47,6 +48,40 @@ def chat(path, messages):
         connection.close()
 
 
+def stream_chat(path, messages):
+    connection = UnixConnection(path)
+    try:
+        body = json.dumps({"messages": messages, "stream": True})
+        connection.request("POST", "/chat", body, {"Content-Type": "application/json"})
+        response = connection.getresponse()
+        if response.status != 200:
+            payload = json.loads(response.read(MAX_BODY + 1))
+            raise RuntimeError(payload.get("error", "Model request failed"))
+        total = 0
+        while True:
+            line = response.readline(MAX_BODY + 1)
+            total += len(line)
+            if not line or len(line) > MAX_BODY or total > MAX_STREAM_BODY:
+                raise ValueError("Incomplete or oversized model response")
+            payload = json.loads(line)
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid response")
+            if "error" in payload:
+                raise RuntimeError(payload["error"])
+            content = payload["message"]["content"]
+            done = payload["done"]
+            if not isinstance(content, str) or not isinstance(done, bool):
+                raise ValueError("Invalid response")
+            if content:
+                yield content
+            if done:
+                return
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:
+        raise RuntimeError("Model service unavailable or returned an invalid response") from error
+    finally:
+        connection.close()
+
+
 class BridgeHandler(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
@@ -73,8 +108,11 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 self.respond(404, {"error": "Unsupported operation"})
                 return
             request = json.loads(body)
-            if not isinstance(request, dict) or set(request) != {"messages"}:
+            if not isinstance(request, dict) or set(request) not in ({"messages"}, {"messages", "stream"}):
                 raise ValueError("Invalid request")
+            streaming = request.get("stream", False)
+            if not isinstance(streaming, bool):
+                raise ValueError("Invalid streaming flag")
             messages = request["messages"]
             if not isinstance(messages, list) or not 1 <= len(messages) <= MAX_MESSAGES:
                 raise ValueError("Invalid messages")
@@ -99,13 +137,16 @@ class BridgeHandler(BaseHTTPRequestHandler):
             payload = json.dumps({
                 "model": MODEL,
                 "messages": messages,
-                "stream": False,
+                "stream": streaming,
                 "options": {"temperature": 0, "num_predict": 128},
             })
             connection = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=90)
             try:
                 connection.request("POST", "/api/chat", payload, {"Content-Type": "application/json"})
                 upstream = connection.getresponse()
+                if streaming:
+                    self.relay_stream(upstream)
+                    return
                 data = upstream.read(MAX_BODY + 1)
                 if upstream.status != 200 or len(data) > MAX_BODY:
                     self.respond(502, {"error": "Model request failed"})
@@ -121,6 +162,41 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.respond(502, {"error": "Model unavailable or returned an invalid response"})
         finally:
             self.server.gate.release()
+
+    def relay_stream(self, upstream):
+        if upstream.status != 200:
+            self.respond(502, {"error": "Model request failed"})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.end_headers()
+        total = 0
+        try:
+            while True:
+                line = upstream.readline(MAX_BODY + 1)
+                total += len(line)
+                if not line or total > MAX_STREAM_BODY or len(line) > MAX_BODY:
+                    raise ValueError("Incomplete or oversized model response")
+                result = json.loads(line)
+                if not isinstance(result, dict):
+                    raise ValueError("Invalid model response")
+                if result.get("error"):
+                    raise ValueError("Model returned an error")
+                content = result["message"]["content"]
+                done = result.get("done")
+                if not isinstance(content, str) or not isinstance(done, bool):
+                    raise ValueError("Invalid model response")
+                data = {"done": done, "message": {"content": content}}
+                self.wfile.write(json.dumps(data).encode() + b"\n")
+                self.wfile.flush()
+                if done:
+                    return
+        except (ValueError, KeyError, TypeError, http.client.HTTPException, OSError):
+            try:
+                self.wfile.write(b'{"error":"Model unavailable or returned an invalid response"}\n')
+                self.wfile.flush()
+            except OSError:
+                pass
 
 
 class BridgeServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
