@@ -337,6 +337,32 @@ class LabelDataTests(unittest.TestCase):
             "true",
         )
 
+    def test_reviewer_ignores_deleted_images_reappearing_on_disk(self):
+        from src.labelling.review_labels import LabelReview
+
+        label_data.write_records(self.human, [], label_data.HUMAN_COLUMNS)
+        label_data.write_records(
+            self.root / "labels/deleted_images.csv",
+            [{"location_id": "camera", "image_file": "deleted.jpg"}],
+            ("location_id", "image_file"),
+        )
+        label_data.write_records(
+            label_data.predictions_path(self.root),
+            [{"location_id": "camera", "image_file": "deleted.jpg", "class": "fox"}],
+            label_data.PREDICTION_COLUMNS,
+        )
+        images = self.root / "images/2026/camera"
+        images.mkdir(parents=True)
+        for name in ("deleted.jpg", "new.jpg"):
+            (images / name).touch()
+
+        review = LabelReview(self.human)
+
+        self.assertEqual(
+            [review.rows[index]["image_file"] for index in review.pending],
+            ["new.jpg"],
+        )
+
     def test_reviewer_skips_unchanged_saves_and_bounds_its_backups(self):
         from src.labelling.review_labels import LabelReview
 

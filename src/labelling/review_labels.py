@@ -260,6 +260,13 @@ class LabelReview:
         existing_images = {
             (nfc(row["location_id"]), row["image_file"]) for row in self.rows
         }
+        if self.human_only:
+            existing_images.update(
+                label_data.image_key(row)
+                for row in label_data.read_records(
+                    repo_dir / "labels/deleted_images.csv"
+                )
+            )
         for location_id, image_file in sorted(self._image_paths):
             if (nfc(location_id), image_file) in existing_images:
                 continue
