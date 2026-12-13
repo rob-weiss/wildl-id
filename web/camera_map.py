@@ -444,6 +444,10 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             ui.label().classes("text-sm text-gray-600").mark("sighting-status")
         )
         sighting_status.set_visibility(not compact)
+        ui.add_head_html(
+            "<style>.leaflet-container img.camera-map-tile "
+            "{ outline: 1px solid transparent; }</style>"
+        )
         leaflet = (
             ui.leaflet(center=center, zoom=zoom, options={"attributionControl": False})
             .classes("w-full h-80 sm:h-96" if compact else "w-full h-[60vh] min-h-80")
@@ -452,7 +456,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
         leaflet.clear_layers()
         leaflet.tile_layer(
             url_template=SATELLITE_TILES,
-            options={"maxZoom": 19},
+            options={"maxZoom": 19, "className": "camera-map-tile"},
         )
         markers = [
             (

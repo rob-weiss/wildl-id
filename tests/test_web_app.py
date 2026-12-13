@@ -1411,6 +1411,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_camera_map_shows_satellite_cameras_and_wind_slider(self):
         import pandas as pd
+        from nicegui import ui as nicegui_ui
         from web import camera_map
 
         locations = self.root / "camera_locations.json"
@@ -1435,6 +1436,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.dict(os.environ, {"WILDL_ID_CAMERA_LOCATIONS": str(locations)}),
             patch.object(camera_map, "fetch_wind", return_value=wind) as fetch,
+            patch("nicegui.ui.timer"),
+            patch(
+                "nicegui.ui.add_head_html",
+                wraps=nicegui_ui.add_head_html,
+            ) as add_head_html,
         ):
             async with self.app_user("/map") as user:
                 await user.should_see("Camera map")
@@ -1451,6 +1457,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(kinds.count("polygon"), 2)
                 self.assertEqual(kinds[:2], ["tileLayer", "circleMarker"])
                 self.assertIn("World_Imagery", leaflet.layers[0].url_template)
+                self.assertEqual(leaflet.layers[0].options["className"], "camera-map-tile")
+                self.assertTrue(any(
+                    "outline: 1px solid transparent" in call.args[0]
+                    for call in add_head_html.call_args_list
+                ))
                 self.assertEqual(
                     [camera.location_id for camera in fetch.call_args.args[0]],
                     ["North"],
