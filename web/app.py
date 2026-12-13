@@ -114,6 +114,8 @@ def add_navigation(current_path: str) -> None:
             flex-direction: column;
             justify-content: center;
         }
+        /* Stops seams between map tiles at fractional display scaling. */
+        .leaflet-container img.leaflet-tile { outline: 1px solid transparent; }
         </style>"""
     )
     ui.add_head_html(f"<style>{species_config.emoji_font_css()}</style>")
