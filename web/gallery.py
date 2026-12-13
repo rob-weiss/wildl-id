@@ -1,5 +1,6 @@
 """Image gallery with a smart filter that turns prompts into CSV row filters locally."""
 
+import asyncio
 import calendar
 import csv
 import logging
@@ -1395,10 +1396,10 @@ async def build_recent_gallery(
                 "image_count": visit.image_count,
                 "duration": format_observed_span(visit.observed_span_seconds),
                 "location": visit.location_id,
-                "started": format_datetime(
-                    visit.started_at.astimezone(CAMERA_TIMEZONE)
+                "started": visit.started_at.astimezone(CAMERA_TIMEZONE).strftime(
+                    "%H:%M"
                 ),
-                "ended": format_datetime(visit.ended_at.astimezone(CAMERA_TIMEZONE)),
+                "ended": visit.ended_at.astimezone(CAMERA_TIMEZONE).strftime("%H:%M"),
             }
             for visit in visits
         ]
@@ -1445,7 +1446,32 @@ async def build_recent_gallery(
         ]
         return visits, rows, available
 
-    async def refresh():
+    def source_signature():
+        path = Path(csv_path)
+        paths = [path]
+        if path.name == "human_labels.csv":
+            repo_dir = path.parent.parent
+            paths.extend(
+                (
+                    label_data.predictions_path(repo_dir),
+                    path.with_name("image_metadata.csv"),
+                    path.with_name("deleted_images.csv"),
+                )
+            )
+        signature = []
+        for path in paths:
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                signature.append((path, None))
+            else:
+                signature.append((path, stat.st_ino, stat.st_size, stat.st_mtime_ns))
+        return tuple(signature)
+
+    last_signature = None
+    refresh_lock = asyncio.Lock()
+
+    async def refresh_data():
         nonlocal missing_count
         try:
             visits, rows, available = await run.io_bound(load_recent_data)
@@ -1459,16 +1485,38 @@ async def build_recent_gallery(
             grid.clear()
             longest_section.clear()
             longest_section.set_visibility(False)
-            return
+            return False
         render_longest_sightings(visits)
         all_items[:] = available
         missing_count = len(rows) - len(all_items)
         update_counts()
         apply_species()
+        return True
+
+    async def refresh():
+        nonlocal last_signature
+        async with refresh_lock:
+            try:
+                signature = source_signature()
+            except OSError:
+                logger.exception("Could not inspect recent gallery data sources")
+                signature = None
+            if await refresh_data():
+                last_signature = signature
+
+    async def refresh_if_changed():
+        try:
+            changed = source_signature() != last_signature
+        except OSError:
+            logger.exception("Could not inspect recent gallery data sources")
+            changed = True
+        if changed:
+            await refresh()
 
     boxes.listeners.append(show_page)
     await refresh()
     ui.timer(60, refresh, immediate=False)
+    ui.timer(5, refresh_if_changed, immediate=False)
     return refresh_after_heading
 
 

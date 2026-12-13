@@ -1735,6 +1735,18 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(
                     [row["image_count"] for row in table.rows], [3, 2, 2]
                 )
+                self.assertEqual(
+                    table.rows[0]["started"],
+                    (now - timedelta(minutes=50)).astimezone(
+                        gallery.CAMERA_TIMEZONE
+                    ).strftime("%H:%M"),
+                )
+                self.assertEqual(
+                    table.rows[0]["ended"],
+                    (now - timedelta(minutes=10)).astimezone(
+                        gallery.CAMERA_TIMEZONE
+                    ).strftime("%H:%M"),
+                )
                 heading = next(
                     iter(user.find(kind=ui.label, content="Best seats now").elements)
                 )
@@ -1746,6 +1758,73 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await refresh()
                 await user.should_not_see(marker="longest-sightings-table")
                 await user.should_not_see(kind=ui.label, content="Longest visits")
+
+    async def test_longest_visits_track_saved_human_corrections_in_both_modes(self):
+        labels_dir = self.root / "labels"
+        human_csv = labels_dir / "human_labels.csv"
+        taken = datetime.now(UTC) - timedelta(minutes=1)
+        predictions = [
+            {
+                "location_id": "camera1",
+                "image_file": f"fox{index}.jpg",
+                "class": "fox",
+                "timestamp_exif": (taken - timedelta(minutes=minutes)).isoformat(),
+            }
+            for index, minutes in enumerate((40, 20, 0))
+        ]
+        gallery.label_data.write_records(
+            labels_dir / "labels_deepfaune_pretrained" / "predictions.csv",
+            predictions,
+            gallery.label_data.PREDICTION_COLUMNS,
+        )
+        for visitor in (False, True):
+            gallery.label_data.write_records(
+                human_csv, [], gallery.label_data.HUMAN_COLUMNS
+            )
+            with (
+                self.subTest(visitor=visitor),
+                patch.object(web_app, "VISITOR_MODE", visitor),
+                patch.object(web_app, "DEFAULT_CSV", human_csv),
+                patch.object(gallery.ui, "timer") as timer,
+            ):
+                async with self.app_user("/") as user:
+                    table = next(iter(user.find(marker="longest-sightings-table").elements))
+                    self.assertEqual(table.rows[0]["species"], "fox")
+                    self.assertEqual(table.rows[0]["duration"], "40 minutes")
+                    check_changes = next(
+                        call.args[1]
+                        for call in timer.call_args_list
+                        if call.args[0] == 5
+                        and call.args[1].__name__ == "refresh_if_changed"
+                    )
+                    gallery.label_data.write_records(
+                        human_csv,
+                        [{**predictions[1], "manual_label": "none"}],
+                        gallery.label_data.HUMAN_COLUMNS,
+                    )
+                    await check_changes()
+                    await user.should_not_see(marker="longest-sightings-table")
+                    gallery.label_data.write_records(
+                        human_csv,
+                        [{**row, "manual_label": "badger"} for row in predictions],
+                        gallery.label_data.HUMAN_COLUMNS,
+                    )
+                    await check_changes()
+                    table = next(
+                        iter(user.find(marker="longest-sightings-table").elements)
+                    )
+                    self.assertEqual(
+                        [
+                            (row["species"], row["image_count"], row["duration"])
+                            for row in table.rows
+                        ],
+                        [("badger", 3, "40 minutes")],
+                    )
+                    with patch.object(
+                        gallery, "load_rows", wraps=gallery.load_rows
+                    ) as load:
+                        await check_changes()
+                        load.assert_not_called()
 
     async def test_home_species_buttons_count_photos_and_survive_refresh(self):
         now = (datetime.now() - timedelta(minutes=1)).isoformat()
@@ -2027,7 +2106,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     running_pid=None, paused=False, progress=None
                 )
                 progress_timer = next(
-                    call.args[1] for call in timer.call_args_list if call.args[0] == 5
+                    call.args[1]
+                    for call in timer.call_args_list
+                    if call.args[0] == 5 and call.args[1].__name__ != "refresh_if_changed"
                 )
                 progress_timer()
                 await user.should_not_see(marker="home-job-progress")
@@ -2112,7 +2193,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(timer.call_args_list)
                 self.assertCountEqual(
                     [call.args[0] for call in timer.call_args_list],
-                    [60, 5, 60, 900, 60, 60],
+                    [60, 5, 5, 60, 900, 60, 60],
                 )
                 refresh = timer.call_args_list[0].args[1]
                 rows[0]["timestamp_exif"] = (now - timedelta(hours=25)).isoformat()

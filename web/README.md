@@ -43,7 +43,9 @@ and capture time. The count separator and temperature separator remain. Left/rig
 arrow keys navigate and Escape closes it. Navigation covers all
 matching images, including other thumbnail pages. An open viewer keeps its
 image list stable during refresh; reopen it to browse the latest results.
-The gallery reloads the CSV and image availability every minute
+The landing-page gallery checks label, prediction, metadata, and deletion files
+every five seconds and recomputes visits when they change. Human corrections
+take precedence over machine labels. It also reloads image availability every minute
 without reloading the page; older sightings drop out automatically. Data
 is prepared in a background thread, including initial home and gallery loads,
 so dataset reads and visit grouping do not block live WebSocket heartbeats.
@@ -54,9 +56,9 @@ weather requests, and initial chart calculations.
 Results are paginated when there are more than 48 images. Discovery is read-only and
 never creates or changes labels.
 
-Below the recent images, **Longest sightings** lists the longest positive
-observed span for each animal species in the last 24 hours, with its site and
-first/last detection times. It uses the same independent visits and EXIF-only
+Below the recent images, **Longest visits** lists the three longest positive
+observed spans in the last 24 hours, with their sites and first/last detection
+times shown as `HH:MM` in German local time. It uses the same independent visits and EXIF-only
 times as the gallery. Only detections inside the rolling window contribute to
 the span, even when a visit began earlier. Single-photo and zero-span visits,
 people and vehicles are omitted; an empty summary stays hidden. Ties select
