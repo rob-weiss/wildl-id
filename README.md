@@ -210,7 +210,8 @@ WILDL_ID_HOST_STATUS=/app/logs/state/service-status.json
 WILDL_ID_MAIL_LOG_DIR=/app/logs/mail-job
 ```
 
-The publisher refreshes systemd scheduler and job status every 15 seconds.
+The publisher refreshes systemd scheduler and job status every 15 seconds,
+including the image-publish timer, next run, and latest result.
 Snapshots older than 45 seconds show an explicit unavailable state. The web
 entry reports the running process serving the page, not Docker's healthcheck.
 No credentials, Docker socket, or systemd control socket are mounted.

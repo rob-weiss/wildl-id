@@ -43,6 +43,7 @@ class MailJobStatus:
     events: list[str] = field(default_factory=list)
     last_activity: datetime | None = None
     service_state: str | None = None
+    shared_job_pid: int | None = None
 
 
 def _plist(plist_path):
@@ -85,6 +86,12 @@ def mail_job_status(
         if line.strip().startswith(EVENT_PREFIXES)
     ]
     running_pid = job_control.running_pid(lock_path)
+    service_state = _host_status("mail_job") if os.environ.get("WILDL_ID_HOST_STATUS") else None
+    shared_job_pid = None
+    if running_pid is not None and service_state is not None:
+        if service_state != f"running (pid {running_pid})":
+            shared_job_pid = running_pid
+            running_pid = None
     progress = None
     if running_pid is not None:
         matches = PROGRESS.findall(_tail(stderr_path).replace("\r", "\n"))
@@ -101,7 +108,8 @@ def mail_job_status(
         progress=progress,
         events=events,
         last_activity=datetime.fromtimestamp(max(modified), UTC) if modified else None,
-        service_state=_host_status("mail_job") if os.environ.get("WILDL_ID_HOST_STATUS") else None,
+        service_state=service_state,
+        shared_job_pid=shared_job_pid,
     )
 
 
@@ -132,6 +140,16 @@ def keyring_status():
     if os.environ.get("WILDL_ID_HOST_STATUS"):
         return _host_status("keyring")
     return "unavailable (host readiness not configured)"
+
+
+def image_publish_status():
+    if not os.environ.get("WILDL_ID_HOST_STATUS"):
+        return None
+    return (
+        _host_status("image_scheduler"),
+        _host_status("image_next"),
+        _host_status("image_job"),
+    )
 
 
 def agent_status(label, runner=subprocess.run):

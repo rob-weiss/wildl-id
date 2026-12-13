@@ -212,7 +212,12 @@ class BackgroundStatusTests(unittest.TestCase):
         output = (
             "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
             "Id=wildl-id-mail-downloader.service\nActiveState=activating\n"
-            "MainPID=123\nResult=success\nExecMainStatus=0\n"
+            "MainPID=123\nResult=success\nExecMainStatus=0\n\n"
+            "Id=wildl-id-image-publish.timer\nLoadState=loaded\nActiveState=active\n"
+            "SubState=waiting\nNextElapseUSecRealtime=Mon 2026-12-14 03:00:00 CET\n\n"
+            "Id=wildl-id-image-publish.service\nLoadState=loaded\nActiveState=inactive\n"
+            "MainPID=0\nResult=success\nExecMainStatus=0\n"
+            "ExecMainExitTimestamp=Sun 2026-12-13 12:48:01 CET\n"
         )
         with (
             patch.object(publisher, "collect_mail_readiness", return_value={}),
@@ -221,6 +226,9 @@ class BackgroundStatusTests(unittest.TestCase):
             status = publisher.collect_status()
         self.assertEqual(status["scheduler"], "active (waiting)")
         self.assertEqual(status["mail_job"], "running (pid 123)")
+        self.assertEqual(status["image_scheduler"], "active (waiting)")
+        self.assertIn("Mon 2026-12-14 03:00:00 CET", status["image_next"])
+        self.assertIn("success", status["image_job"])
         output = output.replace("ActiveState=activating", "ActiveState=failed").replace(
             "MainPID=123\nResult=success\nExecMainStatus=0",
             "MainPID=0\nResult=exit-code\nExecMainStatus=1",
@@ -230,6 +238,77 @@ class BackgroundStatusTests(unittest.TestCase):
             patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
         ):
             self.assertEqual(publisher.collect_status()["mail_job"], "failed; last result: exit-code (exit 1)")
+
+    def test_missing_image_publisher_is_not_reported_as_success(self):
+        publisher = import_module("src.background.service_status")
+        output = (
+            "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-mail-downloader.service\nActiveState=inactive\nMainPID=0\n"
+            "Result=success\nExecMainStatus=0\n\n"
+            "Id=wildl-id-image-publish.timer\nLoadState=not-found\nActiveState=inactive\n"
+            "SubState=dead\n\n"
+            "Id=wildl-id-image-publish.service\nLoadState=not-found\nActiveState=inactive\n"
+            "MainPID=0\nResult=success\nExecMainStatus=0\n"
+        )
+        with (
+            patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
+        ):
+            status = publisher.collect_status()
+        self.assertEqual(status["image_scheduler"], "not installed")
+        self.assertEqual(status["image_job"], "not installed")
+
+    def test_publisher_reports_failed_and_never_run_states(self):
+        publisher = import_module("src.background.service_status")
+        base = (
+            "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-mail-downloader.service\nActiveState=inactive\nMainPID=0\n"
+            "Result=success\nExecMainStatus=0\n\n"
+            "Id=wildl-id-image-publish.timer\nLoadState=loaded\nActiveState=active\n"
+            "SubState=waiting\nNextElapseUSecRealtime=\n\n"
+            "Id=wildl-id-image-publish.service\nLoadState=loaded\nActiveState=inactive\n"
+            "MainPID=0\nResult={result}\nExecMainStatus={exit_code}\n"
+            "ExecMainExitTimestamp={finished}\n"
+        )
+        for result, exit_code, finished, expected in (
+            ("success", "0", "", "not run yet"),
+            ("exit-code", "1", "Sun 2026-12-13 12:48:01 CET", "failed; last result: exit-code (exit 1)"),
+        ):
+            with (
+                self.subTest(result=result),
+                patch.object(publisher, "collect_mail_readiness", return_value={}),
+                patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(
+                    stdout=base.format(result=result, exit_code=exit_code, finished=finished),
+                )),
+            ):
+                status = publisher.collect_status()
+            self.assertEqual(status["image_job"], expected)
+            self.assertEqual(status["image_next"], "not scheduled")
+
+    def test_publisher_status_reports_stale_snapshot(self):
+        snapshot = self.root / "services.json"
+        snapshot.write_text(json.dumps({
+            "checked": time.time() - 120,
+            "image_scheduler": "active (waiting)",
+            "image_next": "tomorrow",
+            "image_job": "success",
+        }))
+        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
+            self.assertTrue(all("stale" in value for value in background.image_publish_status()))
+
+    def test_publish_lock_is_not_reported_as_running_mail(self):
+        snapshot = self.root / "services.json"
+        with job_control.exclusive_run(self.lock):
+            pid = job_control.running_pid(self.lock)
+            snapshot.write_text(json.dumps({
+                "checked": time.time(),
+                "mail_job": "idle; last result: success (exit 0)",
+                "image_pid": str(pid),
+            }))
+            with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
+                status = self.status()
+        self.assertIsNone(status.running_pid)
+        self.assertIsNone(status.progress)
 
     def test_readiness_checks_metadata_without_reading_secrets(self):
         publisher = import_module("src.background.service_status")

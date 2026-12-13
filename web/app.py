@@ -778,7 +778,9 @@ def start_labelling_job() -> None:
 @ui.refreshable
 def mail_job_details() -> None:
     status = background.mail_job_status()
-    if status.running_pid is None:
+    if status.shared_job_pid is not None:
+        state = f"Another image job holds the lock (pid {status.shared_job_pid})"
+    elif status.running_pid is None:
         state = "Idle"
     else:
         state = f"Running (pid {status.running_pid})"
@@ -809,6 +811,11 @@ def service_details() -> None:
     if os.environ.get("WILDL_ID_HOST_STATUS"):
         ui.label(f"Mail readiness: {background.mail_readiness()}").classes("text-sm")
         ui.label(f"Keyring: {background.keyring_status()}").classes("text-sm")
+    if image_status := background.image_publish_status():
+        scheduler, next_run, result = image_status
+        ui.label(f"Image publish scheduler: {scheduler}").classes("text-sm")
+        ui.label(f"Next publish: {next_run}").classes("text-sm")
+        ui.label(f"Image publish: {result}").classes("text-sm")
     for title, label in (
         ("Mail job scheduler", background.MAIL_AGENT),
         ("Web app", background.WEB_AGENT),

@@ -886,6 +886,21 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("Keyring: locked")
                 await user.should_see("Web app: running (pid 7)")
 
+    async def test_status_shows_image_publish_schedule_and_result(self):
+        with patch.object(background, "image_publish_status", return_value=(
+            "active (waiting)", "Mon 2026-12-14 03:00:00 CET",
+            "last result: success (exit 0)",
+        )):
+            async with self.app_user("/status") as user:
+                await user.should_see("Image publish scheduler: active (waiting)")
+                await user.should_see("Next publish: Mon 2026-12-14 03:00:00 CET")
+                await user.should_see("Image publish: last result: success (exit 0)")
+
+    async def test_status_identifies_other_image_job_using_mail_lock(self):
+        self.job_status.shared_job_pid = 4242
+        async with self.app_user("/status") as user:
+            await user.should_see("Another image job holds the lock (pid 4242)")
+
     async def test_status_counts_recent_sends_when_latest_poll_sent_zero(self):
         log_path = self.root / "logs" / "push_alerts.csv"
         now = datetime.now(UTC)

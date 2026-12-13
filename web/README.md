@@ -343,8 +343,10 @@ Docker socket. Browser review offers only **Unseen**, **Latest model incorrect**
 On the Pi, Status reads a host-published systemd snapshot and the mail job's
 shared logs. Install the status publisher and set the two non-secret Compose
 environment settings as described in the root README. It shows scheduler
-state, the mail job's last result, and the serving web process. Missing or stale
-snapshots are reported explicitly; the container cannot control host services.
+state, the mail job's last result, the image-publish schedule and last result,
+and the serving web process. A different image job holding the shared lock is
+identified separately from the scheduled mail job. Missing or stale snapshots
+are reported explicitly; the container cannot control host services.
 Every 15 seconds, the host also publishes login-keyring lock state and mail
 readiness. Readiness checks only Secret Service item metadata: the mailbox
 password must be present and unlocked, and the ntfy topic is required when

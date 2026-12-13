@@ -9,6 +9,7 @@ from .job_control import LOG_DIR
 from .state_storage import write_json_atomic
 
 MAIL_UNIT = "wildl-id-mail-downloader"
+IMAGE_UNIT = "wildl-id-image-publish"
 
 
 def _secret_metadata(*arguments):
@@ -94,7 +95,9 @@ def collect_status():
         [
             "systemctl", "--user", "show",
             f"{MAIL_UNIT}.timer", f"{MAIL_UNIT}.service",
-            "--property=Id,LoadState,ActiveState,SubState,MainPID,Result,ExecMainStatus",
+            f"{IMAGE_UNIT}.timer", f"{IMAGE_UNIT}.service",
+            "--property=Id,LoadState,ActiveState,SubState,MainPID,Result,ExecMainStatus,"
+            "ExecMainExitTimestamp,NextElapseUSecRealtime",
         ],
         check=True,
         capture_output=True,
@@ -119,8 +122,34 @@ def collect_status():
             f"{state}; last result: {service.get('Result', 'unknown')} "
             f"(exit {service.get('ExecMainStatus', 'unknown')})"
         )
+    image_timer = units[f"{IMAGE_UNIT}.timer"]
+    image_service = units[f"{IMAGE_UNIT}.service"]
+    image_scheduler = f"{image_timer['ActiveState']} ({image_timer['SubState']})"
+    if image_timer.get("LoadState") == "not-found":
+        image_scheduler = "not installed"
+    image_next = image_timer.get("NextElapseUSecRealtime") or "not scheduled"
+    image_pid = image_service.get("MainPID", "0")
+    if image_service.get("LoadState") == "not-found":
+        image_job = "not installed"
+    elif int(image_pid):
+        image_job = f"running (pid {image_pid})"
+    elif image_service.get("Result") not in (None, "", "success"):
+        image_job = (
+            f"failed; last result: {image_service['Result']} "
+            f"(exit {image_service.get('ExecMainStatus', 'unknown')})"
+        )
+    elif not image_service.get("ExecMainExitTimestamp"):
+        image_job = "not run yet"
+    else:
+        image_job = (
+            f"last result: {image_service.get('Result', 'unknown')} "
+            f"(exit {image_service.get('ExecMainStatus', 'unknown')}); "
+            f"finished {image_service['ExecMainExitTimestamp']}"
+        )
     return {
         "checked": time.time(), "scheduler": scheduler, "mail_job": mail_job,
+        "image_scheduler": image_scheduler, "image_next": image_next,
+        "image_job": image_job, "image_pid": image_pid,
         **collect_mail_readiness(),
     }
 
