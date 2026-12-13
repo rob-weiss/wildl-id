@@ -11,7 +11,47 @@ aws login --profile wildl-id --region eu-central-1
 aws sts get-caller-identity --profile wildl-id --no-cli-pager
 ```
 
-The caller identity must be the intended IAM user, not root. Do not create access keys or put AWS credentials in the repository or web container.
+The caller identity must be the intended IAM user, not root. Never put AWS
+credentials in the repository or web container.
+
+### Linux Secret Service Alternative
+
+For an unlocked Linux Secret Service keyring, AWS CLI can retrieve a dedicated
+IAM user's access key without repeated console logins. Long-lived access keys
+carry greater risk than temporary credentials: grant only the required
+CloudFormation, S3, and CloudFront permissions, rotate the key, and revoke it
+if compromised. Do not use root credentials. The keyring must be unlocked and
+the user D-Bus session available whenever AWS runs.
+
+Create an access key for the IAM user in the AWS console. Store its two values
+interactively; do not put them in commands, shell history, chat, or project
+files:
+
+```bash
+secret-tool store --label="wildl-id AWS access key ID" \
+  service wildl-id-aws account access-key-id
+secret-tool store --label="wildl-id AWS secret access key" \
+  service wildl-id-aws account secret-access-key
+```
+
+From the repository root, set up a separate profile without changing the
+existing login:
+
+```bash
+aws configure set region eu-central-1 --profile wildl-id-keyring
+aws configure set credential_process "/usr/bin/python3 \"$PWD/src/labelling/aws_keyring_credentials.py\"" --profile wildl-id-keyring
+aws sts get-caller-identity --profile wildl-id-keyring --no-cli-pager
+```
+
+Check that the identity is the intended IAM user and verify access to the
+image stack and bucket before switching any existing profile. Use
+`--profile wildl-id-keyring` with `publish_images.py` to use this profile;
+the existing `wildl-id` login profile remains available. Do not run the
+credential helper directly: it outputs credentials for AWS CLI to consume.
+The helper's absolute path must be updated if the repository moves.
+If you make the keyring provider the `wildl-id` profile, first save the
+original login profile under another name (for example `wildl-id-login`) so
+you can still use `aws login --profile wildl-id-login`.
 
 The IAM user needs CloudFormation permission to validate and deploy the `wildl-id-images` stack, in addition to the existing S3 and CloudFront permissions. Scope stack operations to this stack where AWS supports resource-level permissions. `cloudformation:ValidateTemplate` requires `Resource: "*"`.
 

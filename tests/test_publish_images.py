@@ -1,5 +1,7 @@
 import json
+import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -39,6 +41,73 @@ class PublishImagesTests(unittest.TestCase):
             ]
         }
         return subprocess.CompletedProcess([], 0, json.dumps(response), "")
+
+    def test_keyring_credential_process_returns_aws_json(self):
+        helper = self.images_directory.parent / "secret-tool"
+        helper.write_text(
+            "#!/bin/sh\n"
+            "case \"$5\" in\n"
+            "  access-key-id) printf 'TESTACCESSKEY\\n';;\n"
+            "  secret-access-key) printf 'test-secret-value\\n';;\n"
+            "  *) exit 1;;\n"
+            "esac\n",
+            encoding="utf-8",
+        )
+        helper.chmod(0o700)
+        provider = Path(publisher.__file__).with_name("aws_keyring_credentials.py")
+        result = subprocess.run(
+            [sys.executable, str(provider)],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PATH": str(helper.parent)},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "Version": 1,
+            "AccessKeyId": "TESTACCESSKEY",
+            "SecretAccessKey": "test-secret-value",
+        })
+
+    def test_keyring_credential_process_fails_without_exposing_key(self):
+        helper = self.images_directory.parent / "secret-tool"
+        helper.write_text(
+            "#!/bin/sh\n"
+            "if [ \"$5\" = access-key-id ]; then printf 'TESTACCESSKEY\\n'; "
+            "else printf 'sensitive detail' >&2; exit 1; fi\n",
+            encoding="utf-8",
+        )
+        helper.chmod(0o700)
+        provider = Path(publisher.__file__).with_name("aws_keyring_credentials.py")
+        result = subprocess.run(
+            [sys.executable, str(provider)],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PATH": str(helper.parent)},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Secret Service", result.stderr)
+        self.assertNotIn("sensitive detail", result.stderr)
+        self.assertNotIn("TESTACCESSKEY", result.stderr)
+
+    def test_keyring_credential_process_rejects_empty_secret(self):
+        helper = self.images_directory.parent / "secret-tool"
+        helper.write_text(
+            "#!/bin/sh\n"
+            "if [ \"$5\" = access-key-id ]; then printf 'TESTACCESSKEY\\n'; fi\n",
+            encoding="utf-8",
+        )
+        helper.chmod(0o700)
+        provider = Path(publisher.__file__).with_name("aws_keyring_credentials.py")
+        result = subprocess.run(
+            [sys.executable, str(provider)],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PATH": str(helper.parent)},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("secret-access-key", result.stderr)
 
     def test_sync_command_mirrors_image_prefix_with_deletions_and_checksums(self):
         command = build_sync_command(
