@@ -1538,7 +1538,9 @@ async def build_recent_gallery(
     return refresh_after_heading
 
 
-async def build_gallery_page(csv_path, images_dir=None, image_base_url=None, today=None):
+async def build_gallery_page(
+    csv_path, images_dir=None, image_base_url=None, today=None, location=None
+):
     ui.label("Gallery").classes("text-xl font-semibold")
     images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
 
@@ -1570,6 +1572,9 @@ async def build_gallery_page(csv_path, images_dir=None, image_base_url=None, tod
     location_options = {
         f"at {location}": location for location in sorted(locations, key=normalize_text)
     }
+    if location is not None:
+        location = nfc(location)
+        location_options.setdefault(f"at {location}", location)
     date_options = dict(FILTER_EXAMPLES["Dates"])
     years = {taken.year for row in rows if (taken := row_datetime(row)) is not None}
     date_options.update({f"in {year}": str(year) for year in sorted(years)})
@@ -1601,7 +1606,10 @@ async def build_gallery_page(csv_path, images_dir=None, image_base_url=None, tod
             "multiple choices; clear a category to remove it. Quick examples "
             "remain below."
         ).classes("text-sm text-gray-600")
-        selections = {}
+        selections = {"Locations": [f"at {location}"]} if location is not None else {}
+        selection_prompt = f"at {location}" if location is not None else None
+        if selection_prompt is not None:
+            prompt.value = selection_prompt
         selectors = {}
         selection_order = (
             "Species",
@@ -1614,6 +1622,7 @@ async def build_gallery_page(csv_path, images_dir=None, image_base_url=None, tod
         )
 
         def update_selection(category, value):
+            nonlocal selection_prompt
             if value:
                 selections[category] = value if isinstance(value, list) else [value]
             else:
@@ -1623,6 +1632,7 @@ async def build_gallery_page(csv_path, images_dir=None, image_base_url=None, tod
                 for selected_category in selection_order
                 for fragment in selections.get(selected_category, [])
             )
+            selection_prompt = prompt.value
             prompt.update()
             apply()
 
@@ -1645,6 +1655,7 @@ async def build_gallery_page(csv_path, images_dir=None, image_base_url=None, tod
                     label=category,
                     multiple=multiple,
                     clearable=True,
+                    value=selections.get(category, [] if multiple else None),
                     on_change=lambda event, category=category: update_selection(
                         category, event.value
                     ),
@@ -1693,11 +1704,29 @@ async def build_gallery_page(csv_path, images_dir=None, image_base_url=None, tod
     def apply():
         close_image_viewer()
         text = prompt.value or ""
-        gallery_filter = parse_filter_prompt(text, labels, locations, today)
+        selected_locations = selections.get("Locations", [])
+        exact_selection = location is not None and selected_locations and text == selection_prompt
+        if exact_selection:
+            other_text = " ".join(
+                fragment
+                for category in selection_order if category != "Locations"
+                for fragment in selections.get(category, [])
+            )
+            gallery_filter = parse_filter_prompt(other_text, labels, locations, today)
+            gallery_filter.locations = {
+                location_options[fragment] for fragment in selected_locations
+            }
+        else:
+            gallery_filter = parse_filter_prompt(text, labels, locations, today)
         if text.strip() and gallery_filter.is_empty():
             ui.notify("Filter not understood; showing all images", type="warning")
         description = describe_filter(gallery_filter)
         matches = filter_rows(rows, gallery_filter)
+        if exact_selection:
+            matches = [
+                row for row in matches
+                if nfc(row["location_id"]) in gallery_filter.locations
+            ]
         items[:] = [
             (row, source)
             for row in matches
@@ -1717,7 +1746,9 @@ async def build_gallery_page(csv_path, images_dir=None, image_base_url=None, tod
             show_page()
 
     def select_example(example):
+        nonlocal selection_prompt
         selections.clear()
+        selection_prompt = None
         for category, selector in selectors.items():
             selector.value = [] if category in {"Species", "Locations"} else None
             selector.update()

@@ -1193,6 +1193,70 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("🕒 31. Oct 26 15:00 CET")
                 self.assertEqual(len(user.find(marker="seat-rank").elements), 1)
 
+    async def test_map_markers_link_to_the_exact_gallery_location(self):
+        from web import camera_map
+
+        locations = self.root / "camera_locations.json"
+        locations.write_text(
+            json.dumps({"cameras": [
+                {"location_id": "Fuchs & Eiche", "latitude": 48.64, "longitude": 9.01}
+            ]}),
+            encoding="utf-8",
+        )
+        self.write_csv(["location_id", "image_file", "class"], [])
+        with (
+            patch.dict(os.environ, {"WILDL_ID_CAMERA_LOCATIONS": str(locations)}),
+            patch.object(camera_map, "fetch_wind", return_value={}),
+            patch("nicegui.ui.timer"),
+        ):
+            for path, map_marker in (("/", "home-camera-map"), ("/map", "camera-map")):
+                with self.subTest(path=path):
+                    async with self.app_user(path) as user:
+                        leaflet = next(iter(user.find(marker=map_marker).elements))
+                        marker = next(
+                            layer for layer in leaflet.layers
+                            if layer.to_dict()["type"] == "circleMarker"
+                        )
+                        with patch.object(type(marker), "run_method") as calls:
+                            user.find(marker=map_marker).trigger("init", {})
+                        self.assertTrue(any(
+                            call.args[0] == ":on"
+                            and "/gallery?location=Fuchs%20%26%20Eiche" in call.args[2]
+                            for call in calls.call_args_list
+                        ))
+
+    async def test_gallery_location_query_selects_only_exact_site(self):
+        from urllib.parse import quote
+
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class"],
+            [
+                {"location_id": location, "image_file": f"{index}.jpg",
+                 "timestamp_exif": "2026-11-02T10:00:00", "class": "fox"}
+                for index, location in enumerate(
+                    ("Fuchs & Eiche", "Fuchs & Eiche Ost", "Other")
+                )
+            ],
+        )
+        with patch.dict(
+            os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
+        ):
+            for visitor in (False, True):
+                with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                    async with self.app_user("/gallery?location=" + quote("Fuchs & Eiche")) as user:
+                        await user.should_see("1 images · at Fuchs & Eiche")
+                        select = next(iter(user.find(kind=ui.select, content="Locations").elements))
+                        self.assertEqual(select.value, ["at Fuchs & Eiche"])
+                        user.find(kind=ui.select, content="Species").click()
+                        user.find("🦊 fox").click()
+                        await user.should_see("1 images · only 🦊 fox · at Fuchs & Eiche")
+                        with user.client:
+                            select.set_value([])
+                        await user.should_see("3 images · only 🦊 fox")
+
+            async with self.app_user("/gallery?location=Missing") as user:
+                await user.should_see("0 images · at Missing")
+
     async def test_home_seat_ranking_recovers_and_tracks_map_wind_refresh(self):
         import pandas as pd
         from web import camera_map

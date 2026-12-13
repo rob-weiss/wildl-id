@@ -520,14 +520,27 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
     def label_markers() -> None:
         state["map_ready"] = True
         for camera, marker in markers:
+            url = "/gallery?location=" + urllib.parse.quote(camera.location_id, safe="")
             marker.run_method(
                 "bindTooltip",
-                sighting_marker_label(
+                f'<a href="{html.escape(url, quote=True)}" '
+                'style="color:inherit;text-decoration:none">'
+                + sighting_marker_label(
                     camera,
                     state["sightings"].get(normalize("NFC", camera.location_id), ()),
-                ),
-                {"permanent": True, "direction": "top", "offset": [0, -8]},
+                )
+                + "</a>",
+                {"permanent": True, "direction": "top", "offset": [0, -8],
+                 "interactive": True},
             )
+
+    def initialize_markers() -> None:
+        for camera, marker in markers:
+            url = "/gallery?location=" + urllib.parse.quote(camera.location_id, safe="")
+            marker.run_method(
+                ":on", json.dumps("click"), f"() => window.location.assign({json.dumps(url)})"
+            )
+        label_markers()
 
     def render_sightings() -> None:
         days = 1 if compact else int(sighting_days.value)
@@ -615,7 +628,9 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                 state["arrows"].append(
                     leaflet.generic_layer(
                         name="polyline",
-                        args=[shaft, {"color": WIND_ARROW_COLOUR, "weight": 3}],
+                        args=[shaft, {
+                            "color": WIND_ARROW_COLOUR, "weight": 3, "interactive": False,
+                        }],
                     )
                 )
                 state["arrows"].append(
@@ -760,7 +775,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             slider.set_value(slider.props["max"])
         render()
 
-    leaflet.on("init", label_markers)
+    leaflet.on("init", initialize_markers)
     if not compact:
         sighting_days.on_value_change(lambda _: render_sightings())
         slider.on_value_change(lambda _: render())
