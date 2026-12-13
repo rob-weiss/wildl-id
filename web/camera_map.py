@@ -18,7 +18,6 @@ import pandas as pd
 from src.labelling.label_data import format_datetime, load_rows
 from src.labelling.review_labels import DEFAULT_CSV
 from src.labelling.species import (
-    LABEL_EMOJIS,
     RECENT_SPECIES,
     pluralize_species,
     species_emoji,
@@ -160,7 +159,7 @@ def recent_sighting_counts_by_location(rows, days, now=None):
 def sighting_icons(species):
     return "".join(
         f'<span role="img" aria-label="{html.escape(name, quote=True)}" '
-        f'title="{html.escape(name, quote=True)}" data-species="{html.escape(name, quote=True)}">{LABEL_EMOJIS[name]}</span>'
+        f'title="{html.escape(name, quote=True)}" data-species="{html.escape(name, quote=True)}">{html.escape(species_emoji(name))}</span>'
         for name in species
     )
 

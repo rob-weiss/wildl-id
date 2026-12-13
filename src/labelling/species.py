@@ -1,4 +1,4 @@
-"""Relevant species for the landing page, forecasts, and daily summaries."""
+"""Shared species lists and configurable emoji for the application."""
 
 import json
 from pathlib import Path
@@ -8,48 +8,28 @@ RECENT_SPECIES = frozenset(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
 GAME_SPECIES = frozenset(
     json.loads(CONFIG_PATH.with_name("game_species.json").read_text(encoding="utf-8"))
 )
-LABEL_EMOJIS = {
-    "roe deer": "🦌",
-    "red deer": "🦌",
-    "wild boar": "🐗",
-    "pigeon": "🕊️",
-    "badger": "🦡",
-    "dog": "🐕",
-    "fox": "🦊",
-    "hare": "🐇",
-    "squirrel": "🐿️",
-    "raccoon": "🦝",
-    "crow": "🐦‍⬛",
-    "human": "🧍",
-    "none": "🚫",
-    "unknown": "❓",
-    "cat": "🐈",
-    "vehicle": "🚗",
-    "bird": "🐦",
-    "marten": "🦦",
-    "bear": "🐻",
-    "beaver": "🦫",
-    "bison": "🦬",
-    "chamois": "🐐",
-    "cow": "🐄",
-    "fallow deer": "🦌",
-    "genet": "🐈",
-    "goat": "🐐",
-    "hedgehog": "🦔",
-    "horse": "🐎",
-    "ibex": "🐐",
-    "lynx": "🐈",
-    "marmot": "🦫",
-    "moose": "🫎",
-    "mouflon": "🐏",
-    "mouse": "🐁",
-    "nutria": "🦫",
-    "otter": "🦦",
-    "reindeer": "🦌",
-    "sheep": "🐑",
-    "wolf": "🐺",
-    "wolverine": "🦡",
-}
+EMOJI_CONFIG_PATH = CONFIG_PATH.with_name("species_emojis.json")
+
+
+def load_species_emojis(path: Path) -> tuple[str, dict[str, str]]:
+    config = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict) or set(config) != {"fallback", "species"}:
+        raise ValueError(f"{path}: expected fallback and species fields")
+    fallback = config["fallback"]
+    emojis = config["species"]
+    if not isinstance(fallback, str) or not fallback.strip():
+        raise ValueError(f"{path}: fallback must be a non-empty string")
+    if not isinstance(emojis, dict) or not emojis:
+        raise ValueError(f"{path}: species must be a non-empty mapping")
+    for label, emoji in emojis.items():
+        if not label or label != label.strip().lower():
+            raise ValueError(f"{path}: species names must be lowercase and trimmed")
+        if not isinstance(emoji, str) or not emoji.strip():
+            raise ValueError(f"{path}: emoji for {label!r} must be a non-empty string")
+    return fallback, emojis
+
+
+DEFAULT_EMOJI, LABEL_EMOJIS = load_species_emojis(EMOJI_CONFIG_PATH)
 
 
 def normalize_species(label):
@@ -73,7 +53,7 @@ def normalize_species(label):
 
 
 def species_emoji(label):
-    return LABEL_EMOJIS.get(normalize_species(label), "🐾")
+    return LABEL_EMOJIS.get(normalize_species(label), DEFAULT_EMOJI)
 
 
 def pluralize_species(label, count):

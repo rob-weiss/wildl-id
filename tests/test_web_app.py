@@ -20,6 +20,7 @@ from nicegui import core, run, ui
 from nicegui.testing.user import User
 from PIL import Image
 from src.labelling.label_data import format_datetime
+from src.labelling import species
 from web import app as web_app
 from web import background, gallery
 
@@ -56,6 +57,7 @@ class VisitorComposeTests(unittest.TestCase):
                 "/app/config/camera_locations.json",
                 "/app/config/game_species.json",
                 "/app/config/relevant_species.json",
+                "/app/config/species_emojis.json",
             }.issubset(visitor_mount_targets)
         )
         self.assertTrue(
@@ -2385,6 +2387,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         local = gallery.image_paths(self.source_images)
         source = web_app.notification_image_source(notice, [row], local)
         self.assertTrue(source.endswith("/camera1/first.jpg"))
+        with patch.dict(species.LABEL_EMOJIS, {"fox": "F"}):
+            self.assertEqual(
+                web_app.notification_image_source(notice, [row], local), source
+            )
         second = self.write_original_image("second.jpg", taken)
         local = gallery.image_paths(self.source_images)
         self.assertIsNone(
@@ -2407,6 +2413,21 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             self.assertIs(indicator.parent_slot.parent, heading)
             self.assertIs(heading.parent_slot.parent, icons.parent_slot.parent)
             self.assertLess(heading.id, icons.id)
+
+    async def test_hunting_seasons_use_configured_icons_as_text(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        with (
+            patch.dict(species.LABEL_EMOJIS, {"fox": "<F>"}),
+            patch.object(web_app, "datetime", wraps=datetime) as clock,
+        ):
+            clock.now.return_value = datetime(2026, 5, 15, 12)
+            async with self.app_user("/") as user:
+                icons = next(iter(user.find(marker="hunting-summary-icons").elements))
+                self.assertIn("&lt;F&gt;</span>", icons.content)
+                charts = user.find(kind=ui.html).elements
+                self.assertTrue(
+                    any("&lt;F&gt; Fox" in chart.content for chart in charts)
+                )
 
     async def test_collapsed_hunting_seasons_show_only_current_species(self):
         self.write_csv(["location_id", "image_file", "class"], [])

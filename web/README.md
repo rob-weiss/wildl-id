@@ -248,14 +248,32 @@ host, administrator account, or an exposed administrator service.
 
 The app serves an OFL-licensed subset of Noto Color Emoji 2.051 from its own
 origin and prioritizes it over system emoji fonts, so emoji render the same
-across browsers. When adding new emoji to the interface, update
+across browsers. Species icons are defined in `config/species_emojis.json`:
+change a value in `species` to switch that species' emoji, or change `fallback`
+for unrecognized species. Reviews, gallery captions and filters, maps, hunting
+seasons, forecasts, and newly generated alerts all use this shared mapping.
+Species aliases use the same icon as their canonical species.
+
+The config loads at process startup. Both Compose app instances mount it from
+the host; after editing it, apply changes with:
+
+```bash
+HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose --profile visitor restart web visitor
+```
+
+Restart any host notification process too. Existing notification history retains
+the original text. Invalid configuration stops startup rather than silently
+using another mapping.
+
+This changes emoji characters, not their font artwork. When adding emoji not
+already included in the bundled font, update
 `docs/assets/NotoColorEmoji.ttf` and retain the license in
 `docs/assets/OFL.txt`. The logo and navigation icon use vector animal
-illustrations for consistent rendering at every size.
+illustrations, separate from the species mapping.
 
 Build the image on each host's native architecture. Do not copy an image built
 for one architecture to another host.
-The image includes application modules and the four versioned JSON configuration
+The image includes application modules and the five versioned JSON configuration
 files. Compose mounts the host's `config/` directory over those defaults.
 
 ## Dataset Access

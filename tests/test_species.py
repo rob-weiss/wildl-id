@@ -1,11 +1,70 @@
 import json
+import tempfile
 import unittest
 from importlib import import_module
+from pathlib import Path
+from unittest.mock import patch
 
 species = import_module("src.labelling.species")
 
 
 class RelevantSpeciesTests(unittest.TestCase):
+    def test_emoji_config_supports_custom_species_and_fallback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "species_emojis.json"
+            path.write_text(
+                json.dumps({"fallback": "?", "species": {"fox": "F", "hare": "H"}}),
+                encoding="utf-8",
+            )
+            fallback, emojis = species.load_species_emojis(path)
+        with (
+            patch.object(species, "LABEL_EMOJIS", emojis),
+            patch.object(species, "DEFAULT_EMOJI", fallback),
+        ):
+            self.assertEqual(species.species_emoji(" FOX "), "F")
+            self.assertEqual(species.species_emoji("lagomorph"), "H")
+            self.assertEqual(species.species_emoji("new species"), "?")
+
+    def test_emoji_config_rejects_invalid_values(self):
+        invalid_configs = (
+            [],
+            {"fallback": "", "species": {"fox": "F"}},
+            {"fallback": "?", "species": []},
+            {"fallback": "?", "species": {"fox": 1}},
+            {"fallback": "?", "species": {"fox": ""}},
+            {"fallback": "?", "species": {" FOX ": "F"}},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "species_emojis.json"
+            for config in invalid_configs:
+                with self.subTest(config=config):
+                    path.write_text(json.dumps(config), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "species_emojis.json"):
+                        species.load_species_emojis(path)
+
+    def test_configured_emojis_reach_review_gallery_and_map(self):
+        review = import_module("src.labelling.review_app")
+        gallery = import_module("web.gallery")
+        camera_map = import_module("web.camera_map")
+        with (
+            patch.dict(species.LABEL_EMOJIS, {"fox": "<F>", "hare": "H"}),
+            patch.object(species, "DEFAULT_EMOJI", "?"),
+        ):
+            self.assertEqual(review.display_label(" FOX "), "<F> FOX")
+            self.assertEqual(gallery.display_label("lagomorph"), "H lagomorph")
+            self.assertEqual(review.display_label("new species"), "? new species")
+            icons = camera_map.sighting_icons(("fox", "lagomorph", "new species"))
+            self.assertIn("&lt;F&gt;</span>", icons)
+            self.assertIn(">H</span>", icons)
+            self.assertIn(">?</span>", icons)
+
+    def test_default_emoji_mapping_is_loaded_from_config(self):
+        configured = json.loads(
+            species.EMOJI_CONFIG_PATH.read_text(encoding="utf-8")
+        )
+        self.assertEqual(species.LABEL_EMOJIS, configured["species"])
+        self.assertEqual(species.DEFAULT_EMOJI, configured["fallback"])
+
     def test_class_emojis_match_approved_list(self):
         expected = {
             "badger": "\N{BADGER}",

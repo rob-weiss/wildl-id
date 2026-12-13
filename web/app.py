@@ -1,4 +1,5 @@
 import csv
+import html
 import logging
 import os
 import re
@@ -397,7 +398,7 @@ def build_hunting_seasons() -> None:
         rows.append(
             '<div style="display:grid;grid-template-columns:190px 1fr;'
             'align-items:center;min-height:44px">'
-            f'<div style="line-height:1.2;padding-right:8px">{species_emoji(species)} {label}'
+            f'<div style="line-height:1.2;padding-right:8px">{html.escape(species_emoji(species))} {label}'
             f'<br><small style="color:#53675d;padding-left:1.8em">{dates}</small></div>'
             '<div style="position:relative;height:12px;background:#e8ede8;border-radius:4px">'
             f'<span title="{label}: {dates}" style="position:absolute;left:{left:.3f}%;'
@@ -442,7 +443,7 @@ def build_hunting_seasons() -> None:
             ):
                 seen.add(species)
                 active.append(
-                    f'<span title="{species}">{species_emoji(species)}</span>'
+                    f'<span title="{species}">{html.escape(species_emoji(species))}</span>'
                 )
         return " ".join(active) + (
             ' <small>Any listed category; legal conditions apply.</small>'
@@ -554,11 +555,11 @@ def notification_image_source(
         ):
             continue
         species = gallery.row_label(row).strip().casefold()
-        titles = {
-            f"{species_emoji(species)} {pluralize_species(species, count).capitalize()} at {row['location_id']}"
+        title_suffixes = {
+            f" {pluralize_species(species, count).capitalize()} at {row['location_id']}"
             for count in (1, 2)
         }
-        if notification["title"] in titles:
+        if any(notification["title"].endswith(suffix) for suffix in title_suffixes):
             matches[image_key(row)] = row
     if len(matches) != 1:
         return None

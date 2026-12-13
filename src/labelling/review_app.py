@@ -24,7 +24,7 @@ from .review_labels import (
     bounding_box_color,
     box_from_drag,
 )
-from .species import GAME_SPECIES, LABEL_EMOJIS
+from .species import GAME_SPECIES, LABEL_EMOJIS, species_emoji
 
 IMAGES_DIR = Path(__file__).resolve().parents[2] / "images"
 IRRELEVANT_KEEP_SPECIES = GAME_SPECIES | {"squirrel"}
@@ -32,8 +32,7 @@ IRRELEVANT_KEEP_SPECIES = GAME_SPECIES | {"squirrel"}
 
 def display_label(label):
     label = str(label).strip()
-    emoji = LABEL_EMOJIS.get(label.casefold(), "🐾")
-    return f"{emoji} {label}"
+    return f"{species_emoji(label)} {label}"
 
 
 def format_annotation(true_label, predicted_label):
