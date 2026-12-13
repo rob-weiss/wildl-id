@@ -322,11 +322,16 @@ class LinuxStartupTests(unittest.TestCase):
             patch.object(self.startup, "prepare_compose"),
             patch.object(self.startup, "start_user_services"),
             patch.object(self.startup, "require_model"),
+            patch.object(self.startup.subprocess, "run") as run,
             patch.object(self.startup, "start_containers"),
             patch.object(self.startup, "check_running_containers", side_effect=RuntimeError("unhealthy visitor")),
         ):
             with self.assertRaisesRegex(RuntimeError, "unhealthy visitor"):
                 self.startup.run_setup(self.root, self.units.parent, {}, lambda _: False)
+        run.assert_called_once_with(
+            ["systemctl", "--user", "start", "wildl-id-service-status.service"],
+            check=True,
+        )
 
     def test_image_stack_requires_bucket_and_cloudfront_url(self):
         response = {"Stacks": [{"Outputs": [
