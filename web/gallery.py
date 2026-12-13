@@ -1589,6 +1589,11 @@ async def build_gallery_page(
         }
     )
     items = []
+    selected_species = set()
+    species_names = {
+        species: display_label(species) for species in sorted(RECENT_SPECIES)
+    }
+    species_buttons = {}
     boxes = BoxToggle(True)
     show_image, close_image_viewer = build_image_viewer(items, boxes)
 
@@ -1600,6 +1605,14 @@ async def build_gallery_page(
         )
         ui.button("Filter", icon="search", on_click=lambda: apply()).props("no-caps")
         boxes.button("gallery-boxes")
+    with ui.row().classes("w-full items-center gap-2"):
+        ui.label("Quick species filters").classes("text-sm font-medium")
+        for species, title in {"all": "All", **species_names}.items():
+            species_buttons[species] = (
+                ui.button(title, on_click=lambda species=species: toggle_species(species))
+                .props("no-caps dense")
+                .mark(f"gallery-species-{species.replace(' ', '-')}")
+            )
     with ui.expansion("Filter guide", icon="info").classes("w-full"):
         ui.markdown(FILTER_GUIDE).classes("w-full")
     with ui.card().classes("w-full gap-2 border border-green-200 bg-green-50"):
@@ -1714,6 +1727,15 @@ async def build_gallery_page(
 
     boxes.listeners.append(show_page)
 
+    def toggle_species(species):
+        if species == "all":
+            selected_species.clear()
+        elif species in selected_species:
+            selected_species.remove(species)
+        else:
+            selected_species.add(species)
+        apply()
+
     def apply():
         close_image_viewer()
         text = prompt.value or ""
@@ -1740,10 +1762,40 @@ async def build_gallery_page(
                 row for row in matches
                 if nfc(row["location_id"]) in gallery_filter.locations
             ]
-        items[:] = [
+        available = [
             (row, source)
             for row in matches
             if (source := image_source(row, local_images, images_dir, image_base_url))
+        ]
+        photos = {species: set() for species in species_buttons}
+        for row, _ in available:
+            key = label_data.image_key(row)
+            photos["all"].add(key)
+            species = normalize_text(row_label(row))
+            if species in species_names:
+                photos[species].add(key)
+        for species, button in species_buttons.items():
+            title = "All" if species == "all" else species_names[species]
+            button.set_text(f"{title} ({len(photos[species])})")
+            button.set_visibility(
+                species == "all" or bool(photos[species]) or species in selected_species
+            )
+            active = not selected_species if species == "all" else species in selected_species
+            button.props(
+                "unelevated" if active else "outline",
+                remove="outline" if active else "unelevated",
+            ).props(f'aria-pressed="{str(active).lower()}"')
+        if selected_species:
+            matches = [
+                row for row in matches
+                if normalize_text(row_label(row)) in selected_species
+            ]
+            description += " · quick species: " + ", ".join(
+                species_names[species] for species in sorted(selected_species)
+            )
+        items[:] = [
+            (row, source) for row, source in available
+            if not selected_species or normalize_text(row_label(row)) in selected_species
         ]
         missing = len(matches) - len(items)
         summary.set_text(

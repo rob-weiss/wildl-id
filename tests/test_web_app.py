@@ -1376,8 +1376,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("1 images · at Fuchs & Eiche · last 24 hours")
                 prompt = next(iter(user.find(kind=ui.input, content="Smart filter").elements))
                 self.assertEqual(prompt.value, "at Fuchs & Eiche last 24 hours")
-                user.find(kind=ui.select, content="Species").click()
-                user.find("🦊 fox").click()
+                species = next(iter(user.find(kind=ui.select, content="Species").elements))
+                with user.client:
+                    species.set_value(["only fox"])
                 await user.should_see(
                     "1 images · only 🦊 fox · at Fuchs & Eiche · last 24 hours"
                 )
@@ -1411,8 +1412,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         await user.should_see("1 images · at Fuchs & Eiche")
                         select = next(iter(user.find(kind=ui.select, content="Locations").elements))
                         self.assertEqual(select.value, ["at Fuchs & Eiche"])
-                        user.find(kind=ui.select, content="Species").click()
-                        user.find("🦊 fox").click()
+                        species = next(iter(user.find(kind=ui.select, content="Species").elements))
+                        with user.client:
+                            species.set_value(["only fox"])
                         await user.should_see("1 images · only 🦊 fox · at Fuchs & Eiche")
                         with user.client:
                             select.set_value([])
@@ -2702,6 +2704,57 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 user.find("Smart filter").trigger("keydown.enter")
                 await user.should_see("3 images · all images")
 
+    async def test_gallery_quick_species_filters_combine_with_map_window(self):
+        now = datetime.now().astimezone()
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class", "manual_label"],
+            [
+                {"location_id": location, "image_file": name,
+                 "timestamp_exif": (now - timedelta(hours=hours)).isoformat(),
+                 "class": automatic, "manual_label": manual}
+                for location, name, hours, automatic, manual in (
+                    ("Oak", "fox.jpg", 2, "fox", ""),
+                    ("Oak", "corrected.jpg", 3, "human", "fox"),
+                    ("Oak", "badger.jpg", 2, "fox", "badger"),
+                    ("Oak", "squirrel.jpg", 2, "squirrel", ""),
+                    ("Oak", "old.jpg", 25, "fox", ""),
+                    ("Pine", "elsewhere.jpg", 2, "fox", ""),
+                )
+            ],
+        )
+        with patch.dict(
+            os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
+        ):
+            async with self.app_user("/gallery?location=Oak&hours=24") as user:
+                await user.should_see("4 images · at Oak · last 24 hours")
+                fox = next(iter(user.find(marker="gallery-species-fox").elements))
+                badger = next(iter(user.find(marker="gallery-species-badger").elements))
+                all_species = next(iter(user.find(marker="gallery-species-all").elements))
+                self.assertIn("(2)", fox.text)
+                self.assertIn("(1)", badger.text)
+                self.assertIn("(4)", all_species.text)
+                user.find(marker="gallery-species-fox").click()
+                await user.should_see("2 images · at Oak · last 24 hours")
+                self.assertEqual(fox.props.get("aria-pressed"), "true")
+                user.find(marker="gallery-species-badger").click()
+                await user.should_see("3 images · at Oak · last 24 hours")
+                user.find(marker="gallery-species-fox").click()
+                await user.should_see("1 images · at Oak · last 24 hours")
+                user.find(marker="gallery-species-all").click()
+                await user.should_see("4 images · at Oak · last 24 hours")
+                self.assertEqual(all_species.props.get("aria-pressed"), "true")
+                user.find(marker="gallery-species-fox").click()
+                user.find("Smart filter").clear()
+                user.find("Smart filter").type("at Pine last 24 hours").trigger(
+                    "keydown.enter"
+                )
+                await user.should_see("1 images · at Pine · last 24 hours")
+                self.assertEqual(fox.props.get("aria-pressed"), "true")
+                self.assertIn("(1)", fox.text)
+                self.assertFalse(badger.visible)
+                user.find(marker="gallery-species-all").click()
+                await user.should_see("1 images · at Pine · last 24 hours")
+
     async def test_home_species_notification_has_emoji_only_in_title(self):
         log_path = self.root / "push_alerts.csv"
         notification_log.record_notification(
@@ -3447,8 +3500,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 )
                 user.find(kind=ui.select, content="Species").click()
                 await user.should_see("🦡 badger")
-                user.find("🦊 fox").click()
-                user.find("🐗 wild boar").click()
+                with user.client:
+                    species.set_value(["only fox", "only wild boar"])
 
                 user.find(kind=ui.select, content="Locations").click()
                 await user.should_see("camera2")

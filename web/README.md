@@ -567,6 +567,9 @@ read-only inside the container.
 ## Gallery
 
 Choose **Gallery** from the home page to browse the CSV's images, newest first.
+Quick species buttons refine the current filter and support multiple selections;
+**All** clears the quick selection. Counts show available photos before applying
+the quick selection.
 An empty smart filter shows all images. The first example, **Relevant species
 only**, limits results to the species in `config/relevant_species.json`.
 This phrase can be combined with dates, locations, and other filter conditions.
