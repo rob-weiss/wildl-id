@@ -244,6 +244,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(any(item is facts for item in descendants))
                 self.assertTrue(any(item is link for item in descendants))
                 self.assertFalse(facts.value)
+                self.assertTrue(response.props["sent"])
                 self.assertEqual(len(user.find(kind=ui.chat_message).elements), 2)
 
     async def test_chat_examples_follow_search_guidance(self):
@@ -429,8 +430,12 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 user.find("Send").click()
                 await user.should_see("First")
                 await user.should_see("Generating response")
-                await user.should_see("Verified facts")
-                await user.should_see("View matching images in gallery")
+                await user.should_not_see("Verified facts")
+                await user.should_not_see("View matching images in gallery")
+                response = next(iter(
+                    user.find(marker="chat-assistant-response").elements
+                ))
+                self.assertTrue(response.props["sent"])
                 user.find("Ask about sightings").type("How many foxes?").trigger("keydown.enter")
                 await asyncio.sleep(0.05)
                 self.assertEqual(model.call_count, 1)
@@ -440,6 +445,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 resume.set()
                 await user.should_see("First second")
                 await user.should_not_see("Generating response")
+                await user.should_see("Verified facts")
+                await user.should_see("View matching images in gallery")
 
     async def test_sightings_chat_reports_interrupted_stream(self):
         rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
@@ -459,6 +466,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("Partial")
                 await user.should_see("Model stream interrupted")
                 await user.should_not_see("Generating response")
+                await user.should_not_see("Verified facts")
+                await user.should_not_see("View matching images in gallery")
 
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()

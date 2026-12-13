@@ -218,18 +218,10 @@ def build_sightings_chat(csv_path):
                 _, query = parse_question(text)
                 with transcript:
                     with ui.chat_message(
-                        name="Model commentary (unverified)"
+                        name="Model commentary (unverified)", sent=True
                     ).mark("chat-assistant-response"):
-                        with ui.column().classes("w-full gap-2"):
+                        with ui.column().classes("w-full gap-2") as response_content:
                             commentary = ui.label("")
-                            ui.link(
-                                "View matching images in gallery",
-                                f"/gallery?{urlencode({'q': query})}",
-                            ).mark("chat-gallery-link")
-                            with ui.expansion("Verified facts", value=False).classes(
-                                "w-full"
-                            ).mark("chat-verified-facts"):
-                                ui.label(facts)
                 iterator = hailo_bridge.stream_chat(
                     str(Path(csv_path).parent / ".sightings-bridge.sock"), messages
                 )
@@ -240,6 +232,15 @@ def build_sightings_chat(csv_path):
                         break
                     explanation += chunk
                     commentary.set_text(explanation)
+                with response_content:
+                    ui.link(
+                        "View matching images in gallery",
+                        f"/gallery?{urlencode({'q': query})}",
+                    ).mark("chat-gallery-link")
+                    with ui.expansion("Verified facts", value=False).classes(
+                        "w-full"
+                    ).mark("chat-verified-facts"):
+                        ui.label(facts)
             except (ValueError, RuntimeError, OSError) as error:
                 with transcript:
                     ui.chat_message(text=str(error), name="Unable to answer")
