@@ -68,9 +68,31 @@ def prepare_answer(rows, question, explain):
     facts = answer_query(rows, action, query)
     messages = [
         {"role": "system", "content": (
-            "Explain the supplied wildlife sighting facts briefly. Do not invent "
-            "new facts. Preserve dates as supplied, using German local time. "
-            "A count is a count of images, not individual animals."
+            "You summarize wildlife database results. Use one short sentence. "
+            "Never invent or change a date, time, place, species, number, condition, "
+            "or unit. Copy the date and time exactly as written. Images are photos, "
+            "not animals. Include any notice about excluded records. Do not add "
+            "information. Do not explain your answer. Output only the summary."
+        )},
+        {"role": "user", "content": (
+            "Latest hare: 🕒 4. Mar 25 17:20 at Pine (filters: only 🐇 hare)."
+        )},
+        {"role": "assistant", "content": (
+            "The latest hare sighting was on 4. Mar 25 at 17:20 at Pine."
+        )},
+        {"role": "user", "content": (
+            "only 🦊 fox · 📅 1. Jan 26 – 31. Dec 26 · 🌙 night: 741 images. "
+            "Conflicting image records were excluded."
+        )},
+        {"role": "assistant", "content": (
+            "There are 741 fox images at night from 1. Jan 26 – 31. Dec 26. "
+            "Conflicting image records were excluded."
+        )},
+        {"role": "user", "content": (
+            "only 🦡 badger · 📅 1. Jan 24 – 31. Dec 24: 0 images."
+        )},
+        {"role": "assistant", "content": (
+            "There are no badger images from 1. Jan 24 – 31. Dec 24."
         )},
         {"role": "user", "content": facts},
     ]

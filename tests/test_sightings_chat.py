@@ -100,6 +100,19 @@ class SightingsQueryTests(unittest.TestCase):
         self.assertEqual(explanation, "A possible explanation.")
         self.assertIn(facts, requests[0][-1]["content"])
 
+    def test_summary_prompt_limits_response_to_supplied_facts(self):
+        question = "When were foxes last seen?"
+        facts, messages = prepare_answer(self.rows, question, lambda messages: messages)
+
+        instructions = messages[0]["content"].lower()
+        self.assertIn("output only the summary", instructions)
+        self.assertIn("do not add information", instructions)
+        self.assertIn("copy the date and time exactly", instructions)
+        self.assertIn("images are photos, not animals", instructions)
+        self.assertEqual(messages[-1], {"role": "user", "content": facts})
+        self.assertNotIn(question, [message["content"] for message in messages])
+        self.assertTrue(any(message["role"] == "assistant" for message in messages))
+
     def test_unsupported_question_does_not_invoke_model(self):
         def unexpected(_messages):
             self.fail("unsupported questions must not invoke the model")

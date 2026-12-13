@@ -156,10 +156,11 @@ Verified facts come from the existing labels, using manual labels where
 available. Counts are photos, not individual animals or visits. Conflicting or
 incomplete image records are excluded. Camera times come from EXIF. Labels can be wrong,
 and the separately marked model commentary can make mistakes. Do not enter
-private information. The local model receives only the resulting facts, not
-the question or transcript. A deterministic parser and search produce the
-verified facts; the model does not generate the search query. It only explains
-those facts. A generating indicator appears while the answer is prepared, and
+private information. The local model receives the resulting facts and fixed
+example summaries, not the question or transcript. A deterministic parser and
+search produce the verified facts; the model does not generate the search query.
+It is asked to summarize those facts without adding information, but can still
+make mistakes. A generating indicator appears while the answer is prepared, and
 model commentary streams into the chat as it is generated.
 
 The bridge shares one model request at a time between both sites; a busy or
