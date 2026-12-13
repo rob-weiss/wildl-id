@@ -3953,6 +3953,19 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 web_app.notification_display_title("🦊 Fox at Badger at Oak"),
                 "F Fox at Badger at Oak",
             )
+        with patch.object(species, "DEFAULT_EMOJI", "🐾"):
+            self.assertEqual(
+                web_app.notification_display_title("🦫 Mystery animal at Oak"),
+                "🐾 Mystery animal at Oak",
+            )
+            self.assertEqual(
+                web_app.notification_display_title("Meeting at Oak"),
+                "Meeting at Oak",
+            )
+            self.assertEqual(
+                web_app.notification_display_title("📍 Meeting at Oak"),
+                "📍 Meeting at Oak",
+            )
 
     async def test_emoji_font_is_served_and_referenced(self):
         self.csv_path.write_text("location_id,image_file,class\n")

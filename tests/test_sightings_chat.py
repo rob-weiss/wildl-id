@@ -1,9 +1,24 @@
 import unittest
+from unittest.mock import patch
 
+from src.labelling import species
 from web.sightings_chat import answer_query, parse_question, prepare_answer
 
 
 class SightingsQueryTests(unittest.TestCase):
+    def test_examples_follow_configured_species_emojis(self):
+        with patch.dict(
+            species.LABEL_EMOJIS, {"fox": "🐈", "hare": "🐐", "badger": "🐻"}
+        ):
+            _, messages = prepare_answer(
+                self.rows, "When was the last fox sighting?", lambda value: value
+            )
+        examples = " ".join(message["content"] for message in messages[:-1])
+        self.assertIn("only 🐈 fox", examples)
+        self.assertIn("only 🐐 hare", examples)
+        self.assertIn("only 🐻 badger", examples)
+        self.assertNotIn("🦊", examples)
+
     def setUp(self):
         self.rows = [
             {"location_id": "Oak", "image_file": "a.jpg", "class": "fox",

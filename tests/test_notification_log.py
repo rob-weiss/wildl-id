@@ -4,8 +4,10 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from pathlib import Path
+from unittest.mock import patch
 
 notification_log = import_module("src.alerting.notification_log")
+species = import_module("src.labelling.species")
 
 
 class NotificationLogTests(unittest.TestCase):
@@ -190,6 +192,34 @@ class NotificationLogTests(unittest.TestCase):
             notification_log.recent_notifications(1, self.path)[0]["message"],
             message,
         )
+
+    def test_daily_summary_uses_current_species_emojis_without_changing_history(self):
+        message = (
+            "🕒 11. Dec 26 07:00 CET – 12. Dec 26 07:00 CET\n"
+            "Total: 4 sightings\n"
+            "By species: 2 foxes 🦊, 1 roe deer 🦌, 1 wild boar 🐗\n"
+            "Foxes at Oak: 2 foxes 🦊, 1 unknown species 🐾"
+        )
+        notification_log.record_notification(
+            "Wildl-ID daily summary", message, datetime.now(UTC), self.path
+        )
+        original = self.path.read_bytes()
+        with (
+            patch.dict(
+                species.LABEL_EMOJIS,
+                {"fox": "🐈", "roe deer": "🐐", "wild boar": "🐻"},
+            ),
+            patch.object(species, "DEFAULT_EMOJI", "🐕"),
+        ):
+            recent = notification_log.recent_notifications(1, self.path)
+        self.assertEqual(
+            recent[0]["message"],
+            "🕒 11. Dec 26 07:00 CET – 12. Dec 26 07:00 CET\n"
+            "Total: 4 sightings\n"
+            "By species: 2 foxes 🐈, 1 roe deer 🐐, 1 wild boar 🐻\n"
+            "Foxes at Oak: 2 foxes 🐈, 1 unknown species 🐕",
+        )
+        self.assertEqual(self.path.read_bytes(), original)
 
     def test_notification_status_is_saved_and_read(self):
         status_path = self.path.with_name("push_alerts_status.json")

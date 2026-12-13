@@ -8,9 +8,10 @@ import re
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-
-from src.labelling.label_data import format_datetime
 from zoneinfo import ZoneInfo
+
+from src.labelling import species
+from src.labelling.label_data import format_datetime
 
 LOG_PATH = Path(__file__).resolve().parents[2] / "logs" / "push_alerts.csv"
 FIELDS = ("sent", "title", "message")
@@ -80,12 +81,34 @@ def _display_message(title, message):
     if not isinstance(message, str):
         return message
     if title == "Wildl-ID daily summary":
-        return re.sub(
+        message = re.sub(
             r"^(🕒 [^\n]+? [–-] )🕒 (?=\d{1,2}\. [A-Za-z]{3} \d{2} \d{2}:\d{2})",
             r"\1",
             message,
             count=1,
         )
+        labels = {
+            species.pluralize_species(label, count): label
+            for label in species.LABEL_EMOJIS
+            for count in (1, 2)
+        }
+        lines = []
+        for line in message.split("\n"):
+            heading, separator, details = line.partition(": ")
+            entries = []
+            for entry in details.split(","):
+                match = re.fullmatch(r"(\s*\d+\s+)(.+?)(\s+)(\S+)(\s*)", entry)
+                if match:
+                    label = labels.get(match[2].casefold())
+                    old_emoji = re.search(
+                        r"[\U0001f000-\U0001faff\u2600-\u27bf]", match[4]
+                    )
+                    if label is not None or old_emoji:
+                        emoji = species.species_emoji(label or match[2])
+                        entry = f"{match[1]}{match[2]}{match[3]}{emoji}{match[5]}"
+                entries.append(entry)
+            lines.append(heading + separator + ",".join(entries))
+        return "\n".join(lines)
     timestamp = message
     match = re.fullmatch(
         r"\d+ (?P<species>.+) at (?P<timestamp>.+)",

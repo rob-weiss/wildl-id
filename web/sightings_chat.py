@@ -5,6 +5,7 @@ import re
 
 from nicegui import run, ui
 from src.labelling.label_data import format_datetime, image_key
+from src.labelling.species import species_emoji
 from web import hailo_bridge
 from web.gallery import describe_filter, filter_rows, load_rows, normalize_text, parse_filter_prompt, row_datetime, row_label
 
@@ -88,13 +89,13 @@ def prepare_answer(rows, question, explain):
             "information. Do not explain your answer. Output only the summary."
         )},
         {"role": "user", "content": (
-            "Latest hare: 🕒 4. Mar 25 17:20 at Pine (filters: only 🐇 hare)."
+            f"Latest hare: 🕒 4. Mar 25 17:20 at Pine (filters: only {species_emoji('hare')} hare)."
         )},
         {"role": "assistant", "content": (
             "The latest hare sighting was on 4. Mar 25 at 17:20 at Pine."
         )},
         {"role": "user", "content": (
-            "only 🦊 fox · 📅 1. Jan 26 – 31. Dec 26 · 🌙 night: 741 images. "
+            f"only {species_emoji('fox')} fox · 📅 1. Jan 26 – 31. Dec 26 · 🌙 night: 741 images. "
             "Conflicting image records were excluded."
         )},
         {"role": "assistant", "content": (
@@ -102,7 +103,7 @@ def prepare_answer(rows, question, explain):
             "Conflicting image records were excluded."
         )},
         {"role": "user", "content": (
-            "only 🦡 badger · 📅 1. Jan 24 – 31. Dec 24: 0 images."
+            f"only {species_emoji('badger')} badger · 📅 1. Jan 24 – 31. Dec 24: 0 images."
         )},
         {"role": "assistant", "content": (
             "There are no badger images from 1. Jan 24 – 31. Dec 24."

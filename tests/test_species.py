@@ -1,3 +1,4 @@
+import io
 import json
 import re
 import tempfile
@@ -5,6 +6,9 @@ import unittest
 from importlib import import_module
 from pathlib import Path
 from unittest.mock import patch
+
+from fontTools.ttLib import TTFont
+from PIL import Image, ImageDraw, ImageFont
 
 species = import_module("src.labelling.species")
 
@@ -87,6 +91,36 @@ class RelevantSpeciesTests(unittest.TestCase):
                 second = re.search(r'url\("([^"]+)"\)', species.emoji_font_css())[1]
         self.assertTrue(first.startswith("/assets/NotoColorEmoji.ttf?"))
         self.assertNotEqual(first, second)
+
+    def test_apple_color_font_renders_same_emoji_artwork(self):
+        font = TTFont(species.EMOJI_FONT_PATH)
+        self.assertIn("sbix", font)
+        self.assertIn("glyf", font)
+        self.assertIn("loca", font)
+        del font["CBDT"]
+        del font["CBLC"]
+        apple_font = io.BytesIO()
+        font.save(apple_font)
+        apple_font.seek(0)
+        original = ImageFont.truetype(species.EMOJI_FONT_PATH, 109)
+        apple = ImageFont.truetype(apple_font, 109)
+        emojis = set(species.LABEL_EMOJIS.values()) | {
+            species.DEFAULT_EMOJI, "📍", "🕒", "📅", "☀️", "🌙", "🌡️"
+        }
+        for emoji in emojis:
+            with self.subTest(emoji=emoji):
+                for character in emoji:
+                    if character not in ("\u200d", "\ufe0f"):
+                        self.assertIn(ord(character), font.getBestCmap())
+                images = []
+                for face in (original, apple):
+                    image = Image.new("RGBA", (160, 160))
+                    ImageDraw.Draw(image).text(
+                        (0, 0), emoji, font=face, embedded_color=True
+                    )
+                    images.append(image)
+                self.assertIsNotNone(images[0].getbbox())
+                self.assertEqual(images[0].tobytes(), images[1].tobytes())
 
     def test_class_emojis_match_approved_list(self):
         expected = {

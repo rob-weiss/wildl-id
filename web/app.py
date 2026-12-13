@@ -584,6 +584,13 @@ def notification_display_title(title: str) -> str:
             name = pluralize_species(label, count).capitalize()
             if heading.endswith(f" {name}"):
                 return f"{species_emoji(label)} {name} at {location}"
+    match = re.fullmatch(
+        r"[\U0001f400-\U0001f43f\U0001f980-\U0001f9ae\U0001f54a\U0001face]"
+        r"[\U0001f000-\U0001faff\u2600-\u27bf\u200d\ufe0e\ufe0f]* (.+)",
+        heading,
+    )
+    if match:
+        return f"{species_emoji(match[1])} {match[1]} at {location}"
     return title
 
 
