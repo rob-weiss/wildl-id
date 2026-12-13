@@ -1,4 +1,4 @@
-"""Single-instance lock and pause switch for the scheduled mail job."""
+"""Shared image-job lock, per-job pause switches and manual run requests."""
 
 import fcntl
 import os
@@ -8,6 +8,8 @@ from pathlib import Path
 LOG_DIR = Path(__file__).resolve().parents[2] / "logs"
 LOCK_PATH = LOG_DIR / "mail-job.lock"
 PAUSE_PATH = LOG_DIR / "mail-job.paused"
+REQUESTS_DIR = LOG_DIR / "requests"
+JOBS = ("mail-job", "labelling", "image-publish", "data-consistency")
 
 
 @contextmanager
@@ -59,3 +61,37 @@ def set_paused(paused, path=PAUSE_PATH):
         path.touch()
     else:
         path.unlink(missing_ok=True)
+
+
+def _job(job):
+    if job not in JOBS:
+        raise ValueError(f"Unknown job: {job!r}")
+    return job
+
+
+def pause_path(job, log_dir=LOG_DIR):
+    return Path(log_dir) / f"{_job(job)}.paused"
+
+
+def request_path(job, requests_dir=REQUESTS_DIR):
+    return Path(requests_dir) / _job(job)
+
+
+def request_run(job, requests_dir=REQUESTS_DIR):
+    """Create the job's run request; return False if one is already pending."""
+    path = request_path(job, requests_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.open("x").close()
+    except FileExistsError:
+        return False
+    return True
+
+
+def consume_request(job, requests_dir=REQUESTS_DIR):
+    """Remove the job's run request; return True if one was pending."""
+    try:
+        request_path(job, requests_dir).unlink()
+    except FileNotFoundError:
+        return False
+    return True
