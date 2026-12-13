@@ -222,6 +222,52 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                              else "foxes at Fuchs & Eiche in 2026"),
                         )
 
+    async def test_chat_response_contains_facts_and_gallery_link(self):
+        self.write_csv(
+            ["location_id", "image_file", "class", "timestamp_exif"],
+            [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
+              "timestamp_exif": "2026-01-02T10:00:00"}],
+        )
+        with patch("web.hailo_bridge.stream_chat", return_value=iter(["Answer."])):
+            async with self.app_user("/chat") as user:
+                user.find("Ask about sightings").type("When was the last fox sighting?")
+                user.find("Send").click()
+                await user.should_see("Answer.")
+                response = next(iter(
+                    user.find(marker="chat-assistant-response").elements
+                ))
+                facts = next(iter(
+                    user.find(marker="chat-verified-facts").elements
+                ))
+                link = next(iter(user.find(marker="chat-gallery-link").elements))
+                descendants = list(response.descendants())
+                self.assertTrue(any(item is facts for item in descendants))
+                self.assertTrue(any(item is link for item in descendants))
+                self.assertFalse(facts.value)
+                self.assertEqual(len(user.find(kind=ui.chat_message).elements), 2)
+
+    async def test_chat_examples_follow_search_guidance(self):
+        async with self.app_user("/chat") as user:
+            guidance = next(iter(user.find(marker="chat-search-guidance").elements))
+            examples = next(iter(user.find(marker="chat-examples").elements))
+            self.assertLess(guidance.id, examples.id)
+            await user.should_see("search filters for species, locations, dates and more.")
+            await user.should_see("When was the last fox sighting?")
+            self.assertIn("text-sm", examples.classes)
+            self.assertIn("leading-relaxed", examples.classes)
+
+    async def test_chat_prompt_uses_compact_padding(self):
+        with patch("nicegui.ui.add_head_html", wraps=ui.add_head_html) as add_head_html:
+            async with self.app_user("/chat") as user:
+                await user.should_see("Ask about sightings")
+        styles = "\n".join(call.args[0] for call in add_head_html.call_args_list)
+        self.assertIn(
+            ".sightings-chat-transcript .q-message-text--sent",
+            styles,
+        )
+        self.assertIn("padding-block: 4px", styles)
+        self.assertIn("min-height: 0", styles)
+
     async def test_chat_gallery_links_preserve_empty_results_and_reject_bad_queries(self):
         self.write_csv(
             ["location_id", "image_file", "class", "timestamp_exif"],

@@ -159,20 +159,29 @@ def prepare_answer(rows, question, explain):
 
 
 def build_sightings_chat(csv_path):
+    ui.add_head_html("""
+        <style>
+        .sightings-chat-transcript .q-message-text--sent {
+            min-height: 0;
+            padding-block: 4px;
+        }
+        </style>
+    """)
     with ui.column().classes("w-full max-w-3xl mx-auto gap-4"):
         ui.label("Chat").classes("text-2xl font-semibold")
-        with ui.element("div"):
-            ui.label(
-                "Ask: When was the last fox sighting? Or: How many raccoons in December? "
-                "Or: Summarise December at Eichelesgarten. "
-                "Use "
-            ).classes("inline")
+        with ui.element("div").mark("chat-search-guidance"):
+            ui.label("Use ").classes("inline")
             ui.link("gallery", "/gallery")
             ui.label(" search filters for species, locations, dates and more.").classes("inline")
+        ui.markdown(
+            "**Try:** “When was the last fox sighting?” · "
+            "“How many raccoons in December?” · "
+            "“Summarise December at Eichelesgarten.”"
+        ).classes("text-sm text-gray-600 leading-relaxed").mark("chat-examples")
         ui.label(
             "The verified facts are authoritative. Model commentary may contain errors."
         ).classes("text-sm text-gray-700")
-        transcript = ui.column().classes("w-full")
+        transcript = ui.column().classes("w-full sightings-chat-transcript")
         question = ui.input("Ask about sightings").props("maxlength=500").classes("w-full")
         last_prompt = ""
         busy = False
@@ -208,14 +217,19 @@ def build_sightings_chat(csv_path):
                 )
                 _, query = parse_question(text)
                 with transcript:
-                    with ui.expansion("Verified facts").classes("w-full"):
-                        ui.label(facts)
-                    with ui.chat_message(name="Model commentary (unverified)"):
-                        commentary = ui.label("")
-                        ui.link(
-                            "View matching images in gallery",
-                            f"/gallery?{urlencode({'q': query})}",
-                        )
+                    with ui.chat_message(
+                        name="Model commentary (unverified)"
+                    ).mark("chat-assistant-response"):
+                        with ui.column().classes("w-full gap-2"):
+                            commentary = ui.label("")
+                            ui.link(
+                                "View matching images in gallery",
+                                f"/gallery?{urlencode({'q': query})}",
+                            ).mark("chat-gallery-link")
+                            with ui.expansion("Verified facts", value=False).classes(
+                                "w-full"
+                            ).mark("chat-verified-facts"):
+                                ui.label(facts)
                 iterator = hailo_bridge.stream_chat(
                     str(Path(csv_path).parent / ".sightings-bridge.sock"), messages
                 )
