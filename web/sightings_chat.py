@@ -101,7 +101,7 @@ def prepare_answer(rows, question, explain):
 
 def build_sightings_chat(csv_path):
     with ui.column().classes("w-full max-w-3xl mx-auto gap-4"):
-        ui.label("Sightings chat").classes("text-2xl font-semibold")
+        ui.label("Chat").classes("text-2xl font-semibold")
         ui.label(
             "Ask: When was the last fox sighting? Or: How many foxes at night? "
             "Use gallery search filters for species, locations, dates and more."
@@ -111,8 +111,13 @@ def build_sightings_chat(csv_path):
         ).classes("text-sm text-gray-700")
         transcript = ui.column().classes("w-full")
         question = ui.input("Ask about sightings").props("maxlength=500").classes("w-full")
+        last_prompt = ""
+        busy = False
 
         async def submit():
+            nonlocal last_prompt, busy
+            if busy:
+                return
             text = (question.value or "").strip()
             if not text:
                 return
@@ -121,6 +126,9 @@ def build_sightings_chat(csv_path):
                 with transcript:
                     ui.chat_message(text="Questions must be at most 500 characters", name="Unable to answer")
                 return
+            last_prompt = text
+            edit.enable()
+            busy = True
             send.disable()
             with transcript:
                 ui.chat_message(text=text, name="You", sent=True)
@@ -137,7 +145,8 @@ def build_sightings_chat(csv_path):
                     lambda messages: messages,
                 )
                 with transcript:
-                    ui.chat_message(text=facts, name="Verified facts")
+                    with ui.expansion("Verified facts").classes("w-full"):
+                        ui.label(facts)
                     with ui.chat_message(name="Model commentary (unverified)"):
                         commentary = ui.label("")
                 iterator = hailo_bridge.stream_chat(
@@ -155,6 +164,13 @@ def build_sightings_chat(csv_path):
                     ui.chat_message(text=str(error), name="Unable to answer")
             finally:
                 progress.delete()
+                busy = False
                 send.enable()
 
+        def edit_last_prompt():
+            question.value = last_prompt
+
         send = ui.button("Send", on_click=submit).props("no-caps")
+        edit = ui.button("Edit last prompt", on_click=edit_last_prompt).props("flat no-caps")
+        edit.disable()
+        question.on("keydown.enter", submit)

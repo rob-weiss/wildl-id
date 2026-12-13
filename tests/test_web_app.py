@@ -180,11 +180,48 @@ class FakeFilteredPlotRunStore:
 
 
 class WebAppTests(unittest.IsolatedAsyncioTestCase):
+    async def test_chat_enter_facts_and_prompt_recall_are_page_local(self):
+        rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
+                 "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]
+        with (
+            patch("web.sightings_chat.load_rows", return_value=rows),
+            patch("web.hailo_bridge.stream_chat",
+                  side_effect=[iter(["First answer."]), iter(["Second answer."])]),
+        ):
+            async with self.http_client() as client:
+                first, second = User(client), User(client)
+                await first.open("/chat")
+                await second.open("/chat")
+                await first.should_see("Chat")
+                prompt = next(iter(first.find("Ask about sightings").elements))
+                first.find("Ask about sightings").type("When was the last fox sighting?")
+                first.find("Ask about sightings").trigger("keydown.enter")
+                await first.should_see("First answer.")
+                facts = next(iter(first.find(kind=ui.expansion, content="Verified facts").elements))
+                self.assertFalse(facts.value)
+                self.assertTrue(any("2. Jan 26" in getattr(item, "text", "")
+                                    for item in facts.descendants()))
+                self.assertEqual(prompt.value, "")
+                first.find("Edit last prompt").click()
+                self.assertEqual(prompt.value, "When was the last fox sighting?")
+                first.find("Ask about sightings").clear().type("How many foxes?")
+                first.find("Send").click()
+                await first.should_see("Second answer.")
+                first.find("Edit last prompt").click()
+                self.assertEqual(prompt.value, "How many foxes?")
+                second_prompt = next(iter(second.find("Ask about sightings").elements))
+                self.assertEqual(second_prompt.value, "")
+                self.assertTrue(next(iter(second.find("Edit last prompt").elements)).props.get("disable"))
+                await first.open("/chat")
+                self.assertEqual(next(iter(first.find("Ask about sightings").elements)).value, "")
+                self.assertTrue(next(iter(first.find("Edit last prompt").elements)).props.get("disable"))
+                await first.should_not_see("First answer.")
+
     async def test_sightings_chat_is_available_in_both_site_modes(self):
         for visitor in (False, True):
             with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
                 async with self.app_user("/sightings-chat") as user:
-                    await user.should_see("Sightings chat")
+                    await user.should_see("Chat")
                     await user.should_see("Ask about sightings")
 
     async def test_sightings_chat_is_isolated_and_reload_clears_history(self):
@@ -233,7 +270,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch("web.sightings_chat.load_rows", return_value=rows),
-            patch("web.hailo_bridge.stream_chat", side_effect=stream),
+            patch("web.hailo_bridge.stream_chat", side_effect=stream) as model,
         ):
             async with self.app_user("/sightings-chat") as user:
                 user.find("Ask about sightings").type("When was the last fox sighting?")
@@ -241,6 +278,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("First")
                 await user.should_see("Generating response")
                 await user.should_see("Verified facts")
+                user.find("Ask about sightings").type("How many foxes?").trigger("keydown.enter")
+                await asyncio.sleep(0.05)
+                self.assertEqual(model.call_count, 1)
+                self.assertEqual(next(iter(user.find("Ask about sightings").elements)).value,
+                                 "How many foxes?")
                 await user.should_not_see("First second")
                 resume.set()
                 await user.should_see("First second")
@@ -562,7 +604,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             "/",
             "/review",
             "/gallery",
-            "/sightings-chat",
+            "/chat",
             "/visualisations",
             "/predictions",
             "/map",
@@ -597,7 +639,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                             "/",
                             "/review",
                             "/gallery",
-                            "/sightings-chat",
+                            "/chat",
                             "/visualisations",
                             "/predictions",
                             "/map",

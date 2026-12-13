@@ -162,8 +162,8 @@ def add_navigation(current_path: str) -> None:
                     "Browse wildlife images and filter your sightings.",
                 ),
                 (
-                    "Sightings chat",
-                    "/sightings-chat",
+                    "Chat",
+                    "/chat",
                     "chat",
                     "Ask about wildlife sightings.",
                 ),
@@ -697,8 +697,9 @@ async def predictions_page() -> None:
 
 
 @ui.page("/sightings-chat")
+@ui.page("/chat")
 def sightings_chat_page() -> None:
-    add_navigation("/sightings-chat")
+    add_navigation("/chat")
     add_brand_logo()
     sightings_chat.build_sightings_chat(DEFAULT_CSV)
 

@@ -3,7 +3,7 @@
 The home page at <http://127.0.0.1:8080> centres the logo and the summary
 "Explore wildlife sightings, camera images, activity trends, forecasts, maps,
 and ballistics." above recent sightings. The side navigation on
-the other pages links to Review, Gallery, Sightings chat, Visualisations,
+the other pages links to Review, Gallery, Chat, Visualisations,
 Predictions, and Camera map. It starts collapsed to icons; hover for a page name and summary, or
 expand it to show the navigation labels.
 
@@ -143,8 +143,11 @@ LAN or internet. There is no login, so other local processes may access it.
 
 ## Sightings Chat
 
-Both site modes include **Sightings chat**. Each page load starts an empty
-conversation; messages are not saved and are not shared between pages.
+Both site modes include **Chat** at `/chat`. Each page load starts an empty
+conversation; messages are not saved and are not shared between pages. Press
+Enter to send or use **Send**. Select **Edit last prompt** to restore the most
+recent prompt for corrections; it is forgotten when the page reloads. Open
+**Verified facts** under an answer to see the query result.
 Ask `When were foxes last seen at Sauloch?` or
 `How many foxes at night in 2026?`. Chat uses the same species, location,
 date, lighting, temperature and review filters as gallery search. Filters
