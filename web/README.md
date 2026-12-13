@@ -191,9 +191,12 @@ started model servers may log them. Service failures remain visible in
 systemd status.
 
 On the Pi, install the Hailo server and `qwen2.5-coder:1.5b` as described in
-the Pi setup documentation. Configure its unauthenticated API to listen on
-`127.0.0.1:8000`, never on a public interface. For a checkout at
-`~/repos/wildl-id`, enable the user services:
+the [Pi setup](https://github.com/rob-weiss/home/blob/main/pi/README.md).
+Configure its unauthenticated API to listen on `127.0.0.1:8000`, never on a
+public interface. For the complete Linux startup, including these services,
+run `python3 linux/start.py` from the repository root; see the root README for
+prerequisites. To start only these components manually from a checkout at
+`~/repos/wildl-id`:
 
 ```bash
 cd ~/repos/wildl-id
@@ -341,8 +344,8 @@ Docker socket. Browser review offers only **Unseen**, **Latest model incorrect**
 **Latest model correct**.
 
 On the Pi, Status reads a host-published systemd snapshot and the mail job's
-shared logs. Install the status publisher and set the two non-secret Compose
-environment settings as described in the root README. It shows scheduler
+shared logs. The Linux startup command configures the publisher and Compose
+settings; manual setup is described in the root README. It shows scheduler
 state, the mail job's last result, the image-publish schedule and last result,
 and the serving web process. A different image job holding the shared lock is
 identified separately from the scheduled mail job. Missing or stale snapshots
@@ -358,7 +361,8 @@ the last mail result remains separate. Docker's web health check remains an
 independent HTTP liveness check, so a locked host keyring does not mark a working
 web container unhealthy.
 The pause switch still works through the shared pause file. Run manual download
-or labelling commands from the Pi terminal.
+or labelling commands from the Pi terminal. For a manual download while paused,
+use `.venv/bin/python wildl_id.py --download --notify --manual`.
 
 ## Run Locally
 

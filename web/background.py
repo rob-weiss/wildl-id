@@ -183,7 +183,7 @@ def run_now(
     if job_control.running_pid(lock_path) is not None:
         return "Mail job is already running"
     if os.environ.get("WILDL_ID_HOST_STATUS"):
-        return "Run on the Pi: systemctl --user start wildl-id-mail-downloader.service"
+        return "Run on the Pi: .venv/bin/python wildl_id.py --download --notify --manual"
     plist = _plist(plist_path)
     if plist is None:
         return "Mail job is not installed on this machine"

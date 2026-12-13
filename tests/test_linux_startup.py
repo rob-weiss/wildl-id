@@ -1,0 +1,309 @@
+import importlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+import shutil
+import subprocess
+from types import SimpleNamespace
+from unittest.mock import Mock
+from unittest.mock import patch
+
+
+class LinuxStartupTests(unittest.TestCase):
+    def setUp(self):
+        self.startup = importlib.import_module("linux.start")
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name) / "checkout with spaces"
+        self.units = Path(self.temporary.name) / "units"
+
+    def test_unit_paths_are_quoted_for_nonstandard_checkout(self):
+        source = (
+            "[Service]\n"
+            "WorkingDirectory=%h/repos/wildl-id\n"
+            "ExecStart=%h/repos/wildl-id/.venv/bin/python -m example\n"
+            "StandardOutput=append:%h/repos/wildl-id/logs/output.log\n"
+        )
+        rendered = self.startup.render_unit(source, self.root)
+        self.assertIn(f'WorkingDirectory={self.root}', rendered)
+        self.assertIn(f'ExecStart="{self.root}/.venv/bin/python" -m example', rendered)
+        self.assertIn(f'StandardOutput=append:{self.root}/logs/output.log', rendered)
+
+    def test_custom_unit_is_preserved_if_replacement_declined(self):
+        template = Path(self.temporary.name) / "template.service"
+        template.write_text("[Service]\nExecStart=/bin/true\n")
+        target = self.units / "test.service"
+        target.parent.mkdir()
+        target.write_text("[Service]\nExecStart=/bin/false\n")
+        with self.assertRaisesRegex(RuntimeError, "custom"):
+            self.startup.install_unit(template, target, self.root, confirm=lambda _: False)
+        self.assertEqual(target.read_text(), "[Service]\nExecStart=/bin/false\n")
+
+    def test_existing_repository_unit_is_updated_without_prompt(self):
+        template = Path(self.temporary.name) / "template.service"
+        template.write_text("[Service]\nWorkingDirectory=%h/repos/wildl-id\n")
+        target = self.units / "test.service"
+        target.parent.mkdir()
+        target.write_text(template.read_text())
+        self.startup.install_unit(
+            template, target, self.root,
+            confirm=lambda _: self.fail("unmodified unit should not prompt"),
+        )
+        self.assertIn(f'WorkingDirectory={self.root}', target.read_text())
+
+    def test_locked_keyring_rejects_unencrypted_unlock_without_prompt(self):
+        helper = importlib.import_module("linux.unlock_keyring")
+        service = SimpleNamespace(get_session_algorithms=lambda: "plain")
+        bus = SimpleNamespace(call_sync=lambda *args: SimpleNamespace(unpack=lambda: (True,)))
+        variant = Mock()
+        glib = SimpleNamespace(Variant=variant, Error=Exception)
+        gio = SimpleNamespace(DBusCallFlags=SimpleNamespace(NONE=0))
+        prompt = Mock()
+        with self.assertRaisesRegex(RuntimeError, "unencrypted"):
+            helper.unlock(service, bus, None, gio, glib, prompt)
+        prompt.assert_not_called()
+
+    def test_unlock_reports_wrong_password(self):
+        helper = importlib.import_module("linux.unlock_keyring")
+        service = SimpleNamespace(
+            get_session_algorithms=lambda: "dh-ietf1024-sha256-aes128-cbc-pkcs7",
+            encode_dbus_secret=lambda value: value,
+        )
+        bus = SimpleNamespace(call_sync=lambda *args: SimpleNamespace(unpack=lambda: (True,)))
+        variant = Mock()
+        variant.new_tuple.return_value = object()
+        glib = SimpleNamespace(Variant=variant)
+        gio = SimpleNamespace(DBusCallFlags=SimpleNamespace(NONE=0))
+        secret = SimpleNamespace(Value=SimpleNamespace(new=lambda *args: object()))
+        with self.assertRaisesRegex(RuntimeError, "remains locked"):
+            helper.unlock(service, bus, secret, gio, glib, lambda _: "test password")
+
+    def test_missing_secret_service_typelib_has_install_guidance(self):
+        helper = importlib.import_module("linux.unlock_keyring")
+        gi = SimpleNamespace(require_version=Mock(side_effect=ValueError("Secret unavailable")))
+        errors = io.StringIO()
+        with patch.dict(sys.modules, {"gi": gi}), redirect_stderr(errors):
+            self.assertEqual(helper.main(), 1)
+        self.assertIn("gir1.2-secret-1", errors.getvalue())
+
+    def test_stopped_tunnel_requires_access_confirmation_before_start(self):
+        run = Mock(return_value=SimpleNamespace(stdout=""))
+        with patch.object(self.startup.subprocess, "run", run):
+            with self.assertRaisesRegex(RuntimeError, "Cloudflare Access"):
+                self.startup.start_containers(self.root, {}, lambda _: False)
+        self.assertFalse(any("up" in call.args[0] for call in run.call_args_list))
+
+    def test_running_tunnel_is_not_recreated_or_reconfirmed(self):
+        output = '{"Service":"tunnel","State":"running"}\n'
+        run = Mock(return_value=SimpleNamespace(stdout=output))
+        with patch.object(self.startup.subprocess, "run", run):
+            self.startup.start_containers(
+                self.root, {}, lambda _: self.fail("running tunnel should not prompt"),
+            )
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertTrue(any("web" in cmd and "visitor" in cmd and "up" in cmd for cmd in commands))
+        self.assertFalse(any("tunnel" in cmd[cmd.index("up") + 1:] for cmd in commands if "up" in cmd))
+
+    def test_install_starts_timers_and_model_services(self):
+        names = {
+            "systemd": [
+                "wildl-id-mail-downloader.service", "wildl-id-mail-downloader.timer",
+                "wildl-id-service-status.service", "wildl-id-service-status.timer",
+                "wildl-id-image-publish.service", "wildl-id-image-publish.timer",
+            ],
+            "systemd-user": ["wildl-id-model.service", "wildl-id-sightings-bridge.service"],
+        }
+        for directory, files in names.items():
+            path = self.root / "linux" / directory
+            path.mkdir(parents=True)
+            for name in files:
+                (path / name).write_text("[Unit]\nDescription=Test\n")
+        with patch.object(self.startup.subprocess, "run") as run:
+            self.startup.start_user_services(self.root, self.units, lambda _: False)
+        commands = [call.args[0] for call in run.call_args_list]
+        enable = next(command for command in commands if "enable" in command)
+        self.assertIn("wildl-id-image-publish.timer", enable)
+        self.assertIn("wildl-id-mail-downloader.timer", enable)
+        self.assertIn("wildl-id-service-status.timer", enable)
+        self.assertIn("wildl-id-model.service", enable)
+        self.assertIn("wildl-id-sightings-bridge.service", enable)
+        checks = [command for command in commands if "is-active" in command]
+        self.assertEqual(len(checks), 5)
+        self.assertEqual(len(list(self.units.iterdir())), 8)
+
+    def test_missing_prerequisite_is_rechecked_after_prompt(self):
+        check = Mock(side_effect=[False, True])
+        prompt = Mock(return_value="")
+        self.startup.require_prerequisite("Docker", check, "Install Docker", prompt)
+        self.assertEqual(check.call_count, 2)
+        self.assertIn("Install Docker", prompt.call_args.args[0])
+
+    def test_missing_prerequisite_can_abort_without_success(self):
+        with self.assertRaisesRegex(RuntimeError, "Docker"):
+            self.startup.require_prerequisite(
+                "Docker", lambda: False, "Install Docker", lambda _: "q",
+            )
+
+    def test_incomplete_host_reports_missing_requirements(self):
+        publisher = importlib.import_module("src.background.service_status")
+        original_require = self.startup.require_prerequisite
+
+        def stop_on_missing(name, check, guidance):
+            original_require(name, check, guidance, lambda _: "q")
+
+        for missing in ("aws", "Classifier model", "Image data", "Private Hailo configuration", "Mail credentials"):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory) / "checkout"
+                home = Path(directory) / "home"
+                weights = root / "models/deepfaune_finetuned_test/weights.pt"
+                weights.parent.mkdir(parents=True)
+                if missing != "Classifier model":
+                    weights.touch()
+                (root / "images").mkdir()
+                (root / "labels").mkdir()
+                if missing != "Image data":
+                    (root / "labels/image_metadata.csv").touch()
+                config = home / ".config/hailo-ollama/hailo-ollama.json"
+                config.parent.mkdir(parents=True)
+                config.write_text('{"server":{"host":"%s","port":8000}}' % (
+                    "0.0.0.0" if missing == "Private Hailo configuration" else "127.0.0.1",
+                ))
+                alerts = home / ".config/wildl-id/push-alerts.json"
+                alerts.parent.mkdir(parents=True)
+                alerts.write_text("{}")
+                result = SimpleNamespace(returncode=0, stdout="yes\n")
+                readiness = {"mail_readiness": "missing password" if missing == "Mail credentials" else "ready for mail"}
+                with (
+                    patch.object(self.startup, "require_prerequisite", side_effect=stop_on_missing),
+                    patch.object(self.startup.os, "geteuid", return_value=1000),
+                    patch.object(self.startup.os, "access", return_value=True),
+                    patch.object(self.startup.shutil, "which", side_effect=lambda name, **_: None if name == missing else "/bin/tool"),
+                    patch.object(self.startup, "_command_ready", return_value=True),
+                    patch.object(self.startup.subprocess, "run", return_value=result),
+                    patch.object(publisher, "collect_mail_readiness", return_value=readiness),
+                    patch.object(sys, "path", sys.path.copy()),
+                ):
+                    with self.assertRaisesRegex(RuntimeError, missing):
+                        self.startup.check_prerequisites(root, home, {"PATH": "/bin"}, lambda _: False)
+
+    def test_inaccessible_image_bucket_blocks_compose_preparation(self):
+        config = {
+            "services": {"web": {"environment": {}}},
+            "secrets": {"tunnel_token": {"file": str(self.root / "token")}},
+        }
+        original_require = self.startup.require_prerequisite
+        with (
+            patch.object(self.startup.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(config))),
+            patch.object(self.startup, "image_stack", return_value=("bucket", "https://example.invalid")),
+            patch.object(self.startup, "_command_ready", return_value=False),
+            patch.object(self.startup, "require_prerequisite",
+                         side_effect=lambda name, check, guidance: original_require(name, check, guidance, lambda _: "q")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "AWS image bucket"):
+                self.startup.prepare_compose(self.root, self.units.parent, {})
+
+    def test_container_health_requires_all_app_services(self):
+        states = {
+            "web": {"State": "running", "Health": "healthy"},
+            "visitor": {"State": "running", "Health": "unhealthy"},
+            "tunnel": {"State": "running", "Health": ""},
+        }
+        with self.assertRaisesRegex(RuntimeError, "visitor"):
+            self.startup.verify_containers(states)
+        states["visitor"]["Health"] = "healthy"
+        self.startup.verify_containers(states)
+        del states["tunnel"]
+        with self.assertRaisesRegex(RuntimeError, "tunnel"):
+            self.startup.verify_containers(states)
+
+    def test_model_server_requires_private_loopback_configuration(self):
+        config = Path(self.temporary.name) / "hailo.json"
+        config.write_text('{"server":{"host":"0.0.0.0","port":8000}}')
+        self.assertFalse(self.startup.private_model_config(config))
+        config.write_text('{"server":{"host":"127.0.0.1","port":8000}}')
+        self.assertTrue(self.startup.private_model_config(config))
+        config.write_text("{")
+        self.assertFalse(self.startup.private_model_config(config))
+
+    def test_missing_status_settings_are_supplied_without_overwriting_custom_values(self):
+        env = {"WILDL_ID_MAIL_LOG_DIR": "/custom/logs"}
+        effective = {"WILDL_ID_HOST_STATUS": "", "WILDL_ID_MAIL_LOG_DIR": "/custom/logs"}
+        self.startup.configure_status_environment(env, effective)
+        self.assertEqual(env["WILDL_ID_HOST_STATUS"], "/app/logs/state/service-status.json")
+        self.assertEqual(env["WILDL_ID_MAIL_LOG_DIR"], "/custom/logs")
+
+    def test_confirmed_stopped_tunnel_is_started(self):
+        run = Mock(return_value=SimpleNamespace(stdout=""))
+        with patch.object(self.startup.subprocess, "run", run):
+            self.startup.start_containers(self.root, {}, lambda _: True)
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertTrue(any("up" in cmd and cmd[-1] == "tunnel" for cmd in commands))
+
+    def test_model_readiness_requires_the_expected_model(self):
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read.return_value = b'{"models":[{"name":"other"}]}'
+        with patch.object(self.startup.urllib.request, "urlopen", return_value=response):
+            self.assertFalse(self.startup.model_ready())
+        response.read.return_value = b'{"models":[{"name":"qwen2.5-coder:1.5b"}]}'
+        with patch.object(self.startup.urllib.request, "urlopen", return_value=response):
+            self.assertTrue(self.startup.model_ready())
+
+    @unittest.skipUnless(shutil.which("systemd-analyze"), "systemd is required")
+    def test_rendered_unit_with_spaces_is_accepted_by_systemd(self):
+        executable = self.root / ".venv/bin/python"
+        executable.parent.mkdir(parents=True)
+        executable.write_text("#!/bin/sh\nexit 0\n")
+        executable.chmod(0o755)
+        template = Path(__file__).resolve().parents[1] / "linux/systemd/wildl-id-image-publish.service"
+        rendered = self.startup.render_unit(template.read_text(), self.root)
+        unit = Path(self.temporary.name) / "wildl-id-image-publish.service"
+        unit.write_text(rendered)
+        result = subprocess.run(
+            ["systemd-analyze", "--user", "verify", str(unit)],
+            text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+
+    def test_setup_stops_before_starting_services_if_prerequisites_fail(self):
+        with (
+            patch.object(self.startup, "check_prerequisites", side_effect=RuntimeError("missing Docker")),
+            patch.object(self.startup, "start_user_services") as start,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "missing Docker"):
+                self.startup.run_setup(self.root, self.units.parent, {}, lambda _: False)
+        start.assert_not_called()
+
+    def test_setup_verifies_model_and_containers_before_success(self):
+        with (
+            patch.object(self.startup, "check_prerequisites"),
+            patch.object(self.startup, "prepare_compose"),
+            patch.object(self.startup, "start_user_services"),
+            patch.object(self.startup, "require_model"),
+            patch.object(self.startup, "start_containers"),
+            patch.object(self.startup, "check_running_containers", side_effect=RuntimeError("unhealthy visitor")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "unhealthy visitor"):
+                self.startup.run_setup(self.root, self.units.parent, {}, lambda _: False)
+
+    def test_image_stack_requires_bucket_and_cloudfront_url(self):
+        response = {"Stacks": [{"Outputs": [
+            {"OutputKey": "ImagesBucketName", "OutputValue": "bucket"},
+            {"OutputKey": "CloudFrontImageBaseUrl", "OutputValue": "https://example.invalid/images"},
+        ]}]}
+        with patch.object(self.startup.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(response))):
+            self.assertEqual(self.startup.image_stack({}), ("bucket", "https://example.invalid/images"))
+        response["Stacks"][0]["Outputs"].pop()
+        with patch.object(self.startup.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(response))):
+            with self.assertRaisesRegex(RuntimeError, "image stack"):
+                self.startup.image_stack({})
+
+
+if __name__ == "__main__":
+    unittest.main()

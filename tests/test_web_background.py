@@ -130,6 +130,12 @@ class BackgroundStatusTests(unittest.TestCase):
 
         self.assertEqual(message, "Mail job is already running")
 
+    def test_linux_manual_run_bypasses_automatic_pause(self):
+        snapshot = self.root / "services.json"
+        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
+            message = background.run_now(self.plist, self.lock)
+        self.assertIn("wildl_id.py --download --notify --manual", message)
+
     def test_manual_relabelling_starts_label_command_without_download(self):
         calls = []
 

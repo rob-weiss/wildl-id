@@ -18,6 +18,47 @@ Copy camera exports into `data/<location>/` before organising images.
 Email downloads can be fetched manually or scheduled with a macOS LaunchAgent
 or Linux systemd user timer after setup.
 
+### Start all services on Linux
+
+From the repository root, run:
+
+```bash
+python3 linux/start.py
+```
+
+The command checks prerequisites, securely prompts to unlock the login
+keyring if needed, installs the user units, and starts or verifies the mail,
+status and image-publish timers, model, bridge, private and visitor apps, and
+visitor tunnel. It can be rerun after a reboot without resetting the mail
+pause setting or replacing custom units without approval. Before starting a
+stopped tunnel, it asks you to confirm that Cloudflare Access is configured and
+tested. Open <http://localhost:8080/status> for service details.
+
+On a new Linux host, install systemd, Docker with Compose, AWS CLI v2,
+`libsecret-tools`, `python3-gi` and `gir1.2-secret-1`. Install `uv` and run
+`uv sync --locked`. Restore `images/`, `labels/` (including
+`labels/image_metadata.csv`), the trained `models/` files, and `logs/state/`
+from the existing installation. Restoring mail state prevents rescanning old
+messages. Install the Hailo runtime and model using the
+[Pi setup](https://github.com/rob-weiss/home/blob/main/pi/README.md), and
+configure the model server for `127.0.0.1:8000`.
+
+Configure the mailbox and push alerts below, the `wildl-id` AWS profile and
+keyring credentials in [Cloud Image Storage](docs/image-storage.md), and the
+Cloudflare tunnel token and Access policy in [Web setup](web/README.md). The
+AWS helper path must match this checkout. Startup checks AWS identity, stack
+outputs and bucket listing; it does not prove upload or invalidation
+permissions. It reports missing requirements and lets you retry after fixing
+them. Keep credentials and tunnel tokens out of Git and command history.
+
+The command uses the existing Docker image; it does not rebuild app code.
+After updating the checkout, rebuild the app image before rerunning startup:
+
+```bash
+HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose build web
+python3 linux/start.py
+```
+
 The easiest way to use this system is through the main interface:
 
 ```bash
@@ -157,8 +198,8 @@ before the first run to preserve mailbox checkpoints and avoid rescanning old
 messages and potentially reimporting deleted images. These files are ignored by
 Git. Old image-hash entries move to a separate `.archive.json` cache after two
 calendar months; mailbox checkpoints and undated entries are retained.
-The LaunchAgent scheduler and web status controls below are macOS-specific;
-they do not start or control a Linux mail job.
+The LaunchAgent scheduler below is macOS-specific. On Linux, Status can pause
+automatic mail runs but cannot directly start or stop host services.
 
 On Linux, store the ntfy topic in the same keyring (enter it at the prompt):
 
@@ -169,8 +210,9 @@ secret-tool store --label="wildl-id ntfy topic" service wildl-id-ntfy account to
 On Linux, a missing ntfy topic or an unavailable or locked keyring is reported
 as a Secret Service error. On macOS, the error names macOS Keychain.
 
-Run download and push alerts every minute with a systemd user timer. After a
-reboot, unlock the keyring first (see above); until then runs fail quickly.
+`python3 linux/start.py` installs this timer and prompts to unlock the keyring
+when necessary. Until the keyring is unlocked after a reboot, mail runs fail
+quickly. To install the timer manually instead:
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -188,8 +230,8 @@ The timer waits one minute after each completed run, so long jobs do not overlap
 Interactive downloads also use the shared job lock and do not run concurrently
 with scheduled downloads, organisation, labelling, or standalone push alerts.
 
-For the container's Status page on the Pi, install the read-only host status
-publisher as well:
+The startup command also installs the read-only host status publisher and
+supplies its Compose settings for that invocation. To configure it manually:
 
 ```bash
 cp linux/systemd/wildl-id-service-status.* ~/.config/systemd/user/
@@ -215,8 +257,14 @@ including the image-publish timer, next run, and latest result.
 Snapshots older than 45 seconds show an explicit unavailable state. The web
 entry reports the running process serving the page, not Docker's healthcheck.
 No credentials, Docker socket, or systemd control socket are mounted.
-The automatic-run pause switch uses the existing shared pause file; manual
-download and labelling commands must be run in the Pi terminal.
+The automatic-run pause switch uses the existing shared pause file. Run a
+manual download and notification even while automatic runs are paused with:
+
+```bash
+.venv/bin/python wildl_id.py --download --notify --manual
+```
+
+Run manual labelling commands from the Pi terminal as well.
 
 Run a one-time download with:
 
