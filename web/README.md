@@ -16,10 +16,10 @@ The home page also shows a mini gallery of sightings captured in the last
 24 hours, newest first. It shows only the relevant species listed in
 `config/relevant_species.json` (roe deer, wild boar, badger, marten, fox, hare,
 and raccoon), using manual labels when available to select species.
-Compact species buttons allow multiple selections; **All** resets the filter.
-Button counts and the short summary
-count each photo once per species, not each bounding box. Selections persist
-through minute refreshes. There is no search field, guide or examples on home.
+Below the full-gallery link, compact species buttons allow multiple selections;
+**All** resets the filter. Button counts count each photo once per species, not
+each bounding box. Selections persist through minute refreshes. There is no
+search field, guide or examples on home.
 Thumbnails and enlarged photos retain their original aspect ratios.
 Toggling bounding boxes changes only the overlay, not the carousel frame. Boxes
 are yellow before review, green when a human label agrees with the prediction,

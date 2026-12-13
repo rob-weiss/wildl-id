@@ -1278,6 +1278,10 @@ async def build_recent_gallery(
     with ui.column().classes("w-full gap-3"):
         ui.label("Last 24 hours").classes("text-xl font-semibold")
         refresh_after_heading = after_heading() if after_heading else None
+        with ui.row().classes("items-center gap-4"):
+            ui.link("View full gallery", "/gallery").mark("recent-full-gallery")
+            if show_review:
+                ui.link("Review labels", "/review").mark("recent-review-labels")
         with ui.row().classes("w-full items-center gap-2"):
             for species, title in {"all": "All", **species_names}.items():
                 species_buttons[species] = (
@@ -1288,10 +1292,6 @@ async def build_recent_gallery(
                     .mark(f"recent-species-{species.replace(' ', '-')}")
                 )
             boxes.button("recent-boxes").props("dense")
-        with ui.row().classes("items-center gap-4"):
-            ui.link("View full gallery", "/gallery").mark("recent-full-gallery")
-            if show_review:
-                ui.link("Review labels", "/review").mark("recent-review-labels")
         status = ui.label().classes("text-sm text-gray-600")
         grid = ui.grid(
             columns="repeat(auto-fit, minmax(min(100%, 220px), 1fr))"
@@ -1350,19 +1350,18 @@ async def build_recent_gallery(
             for row, source in all_items
             if not selected_species or species_key(row) in selected_species
         ]
-        status.set_text(
-            f"{len(items)} images"
-            if items
-            else (
+        if missing_count:
+            message = f"{missing_count} not available locally or in the cloud"
+        elif not items:
+            message = (
                 "No sightings for selected species"
                 if selected_species
                 else "No sightings in the last 24 hours"
             )
-        )
-        if missing_count:
-            status.set_text(
-                f"{len(items)} images · {missing_count} not available locally or in the cloud"
-            )
+        else:
+            message = ""
+        status.set_text(message)
+        status.set_visibility(bool(message))
         pagination.max = max(1, math.ceil(len(items) / PAGE_SIZE))
         pagination.set_visibility(pagination.max > 1)
         pagination.set_value(1 if reset_page else min(pagination.value, pagination.max))
@@ -1496,6 +1495,7 @@ async def build_recent_gallery(
         except OSError, ValueError, csv.Error:
             logger.exception("Could not load recent gallery data")
             status.set_text("Recent images unavailable")
+            status.set_visibility(True)
             all_items.clear()
             items.clear()
             update_counts()

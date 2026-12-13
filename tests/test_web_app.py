@@ -2029,9 +2029,6 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 full_gallery_link = next(
                     iter(user.find(marker="recent-full-gallery").elements)
                 )
-                status = next(
-                    iter(user.find(kind=ui.label, content="4 images").elements)
-                )
                 self.assertEqual(full_gallery_link.props.get("href"), "/gallery")
                 review_link = next(
                     iter(user.find(marker="recent-review-labels").elements)
@@ -2039,15 +2036,17 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(review_link.text, "Review labels")
                 self.assertEqual(review_link.props.get("href"), "/review")
                 self.assertIs(review_link.parent_slot, full_gallery_link.parent_slot)
-                self.assertLess(full_gallery_link.id, status.id)
+                self.assertLess(full_gallery_link.id, fox.id)
+                await user.should_not_see(kind=ui.label, content="4 images")
                 user.find(marker="recent-species-fox").click()
-                await user.should_see("3 images")
+                self.assertEqual(len(user.find(marker="visit-frame").elements), 3)
+                await user.should_not_see(kind=ui.label, content="3 images")
                 user.find(marker="recent-species-badger").click()
-                await user.should_see("4 images")
+                self.assertEqual(len(user.find(marker="visit-frame").elements), 4)
                 user.find(marker="recent-species-fox").click()
-                await user.should_see("1 images")
+                self.assertEqual(len(user.find(marker="visit-frame").elements), 1)
                 user.find(marker="recent-species-all").click()
-                await user.should_see("4 images")
+                self.assertEqual(len(user.find(marker="visit-frame").elements), 4)
                 user.find(marker="recent-species-fox").click()
                 rows.append(
                     {
@@ -2059,7 +2058,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.write_csv(fields, rows)
                 await timer.call_args_list[0].args[1]()
-                await user.should_see("4 images")
+                self.assertEqual(len(user.find(marker="visit-frame").elements), 4)
                 self.assertIn("(3)", fox.text)
                 self.assertEqual(fox.props.get("aria-pressed"), "true")
 
@@ -2093,10 +2092,21 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             patch.object(gallery.ui, "timer"),
         ):
             async with self.app_user("/") as user:
-                await user.should_see("1 images")
+                await user.should_see("fox (1)")
                 await user.should_see("🦊 fox")
                 for marker in ("unknown", "unlabelled", "none", "squirrel"):
                     await user.should_not_see(marker=f"recent-species-{marker}")
+
+    async def test_home_reports_missing_images_without_total_count(self):
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class"],
+            [{"location_id": "camera1", "image_file": "missing.jpg",
+              "timestamp_exif": datetime.now().isoformat(), "class": "fox"}],
+        )
+        with patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": ""}):
+            async with self.app_user("/") as user:
+                await user.should_see("1 not available locally or in the cloud")
+                await user.should_not_see(kind=ui.label, content="0 images")
 
     async def test_home_preserves_portrait_image_ratio_in_thumbnail_and_viewer(self):
         taken = datetime.now() - timedelta(minutes=1)
@@ -2331,7 +2341,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         ):
             async with self.app_user("/") as user:
                 await user.should_see("Last 24 hours")
-                await user.should_see("1 images")
+                await user.should_see("fox (1)")
                 image = next(iter(user.find(kind=ui.interactive_image).elements))
                 self.assertTrue(image.source.endswith("/camera1/fox.jpg"))
                 user.find(kind=ui.interactive_image).trigger(
@@ -2367,7 +2377,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.write_csv(fields, rows)
                 await refresh()
-                await user.should_see("1 images")
+                await user.should_see("wild boar (1)")
                 sources = [
                     image.source
                     for image in user.find(kind=ui.interactive_image).elements
@@ -2414,7 +2424,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     ],
                 )
                 await timer.call_args_list[0].args[1]()
-                await user.should_see("1 images")
+                await user.should_see("badger (1)")
                 await user.should_see("🦡 badger")
                 await user.should_not_see("Automatic:")
                 self.assertFalse(
@@ -2430,7 +2440,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("<text", image.content)
                 self.write_original_image("new-arrival.jpg", now)
                 await timer.call_args_list[0].args[1]()
-                await user.should_see("1 images")
+                await user.should_see("badger (1)")
 
     def test_original_capture_time_preserves_embedded_exif_offset(self):
         import piexif
@@ -2843,7 +2853,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
         ):
             async with self.app_user("/") as user:
-                await user.should_see("1 images")
+                await user.should_see("badger (1)")
                 await user.should_see("🦡 badger")
                 await user.should_not_see("Manual:")
                 await user.should_not_see("🦊 fox")
@@ -2947,7 +2957,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             patch.object(gallery.ui, "timer") as timer,
         ):
             async with self.app_user("/") as user:
-                await user.should_see("49 images")
+                await user.should_see("fox (49)")
                 self.assertEqual(len(user.find(kind=ui.interactive_image).elements), 48)
                 pagination = next(iter(user.find(kind=ui.pagination).elements))
                 pagination.set_value(2)
