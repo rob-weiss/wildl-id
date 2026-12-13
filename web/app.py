@@ -691,12 +691,12 @@ def review_page() -> None:
 
 
 @ui.page("/gallery", response_timeout=60)
-async def gallery_page(location: str | None = None) -> None:
+async def gallery_page(location: str | None = None, q: str | None = None) -> None:
     add_navigation("/gallery")
     add_brand_logo()
     await build_gallery_page(
         DEFAULT_CSV, image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
-        location=location,
+        location=location, search=q,
     )
 
 

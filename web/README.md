@@ -151,6 +151,10 @@ conversation; messages are not saved and are not shared between pages. Press
 Enter to send or use **Send**. Press Up Arrow in the input to restore the most
 recent prompt for corrections; it is forgotten when the page reloads. Open
 **Verified facts** under an answer to see the query result.
+Use **View matching images in gallery** to open the gallery with that answer's
+filters applied. The gallery evaluates the filters again when opened; results
+may change as data or relative dates change. Unlike chat counts, the gallery
+can include conflicting records and original images without labels.
 Ask `When was the last fox sighted?`,
 `When were foxes last seen at Sauloch?`,
 `How many images were there of foxes?`, or

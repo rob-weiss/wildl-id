@@ -1539,7 +1539,8 @@ async def build_recent_gallery(
 
 
 async def build_gallery_page(
-    csv_path, images_dir=None, image_base_url=None, today=None, location=None
+    csv_path, images_dir=None, image_base_url=None, today=None, location=None,
+    search=None,
 ):
     ui.label("Gallery").classes("text-xl font-semibold")
     images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
@@ -1610,6 +1611,8 @@ async def build_gallery_page(
         selection_prompt = f"at {location}" if location is not None else None
         if selection_prompt is not None:
             prompt.value = selection_prompt
+        elif search is not None:
+            prompt.value = search
         selectors = {}
         selection_order = (
             "Species",

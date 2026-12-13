@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import re
+from urllib.parse import urlencode
 
 from nicegui import run, ui
 from src.labelling.label_data import format_datetime, image_key
@@ -158,11 +159,16 @@ def build_sightings_chat(csv_path):
                     text,
                     lambda messages: messages,
                 )
+                _, query = parse_question(text)
                 with transcript:
                     with ui.expansion("Verified facts").classes("w-full"):
                         ui.label(facts)
                     with ui.chat_message(name="Model commentary (unverified)"):
                         commentary = ui.label("")
+                        ui.link(
+                            "View matching images in gallery",
+                            f"/gallery?{urlencode({'q': query})}",
+                        )
                 iterator = hailo_bridge.stream_chat(
                     str(Path(csv_path).parent / ".sightings-bridge.sock"), messages
                 )

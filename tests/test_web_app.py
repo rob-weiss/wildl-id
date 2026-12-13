@@ -180,6 +180,74 @@ class FakeFilteredPlotRunStore:
 
 
 class WebAppTests(unittest.IsolatedAsyncioTestCase):
+    async def test_chat_gallery_link_opens_matching_filters_in_both_modes(self):
+        self.write_csv(
+            ["location_id", "image_file", "class", "timestamp_exif"],
+            [
+                {"location_id": "Fuchs & Eiche", "image_file": "match.jpg",
+                 "class": "fox", "timestamp_exif": "2026-01-02T10:00:00"},
+                {"location_id": "Fuchs & Eiche", "image_file": "hare.jpg",
+                 "class": "hare", "timestamp_exif": "2026-01-02T10:00:00"},
+                {"location_id": "Oak", "image_file": "fox.jpg",
+                 "class": "fox", "timestamp_exif": "2026-01-02T10:00:00"},
+                {"location_id": "Fuchs & Eiche", "image_file": "old.jpg",
+                 "class": "fox", "timestamp_exif": "2025-01-02T10:00:00"},
+            ],
+        )
+        with (
+            patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}),
+            patch("web.hailo_bridge.stream_chat", side_effect=lambda *_: iter(["Answer."])),
+        ):
+            for visitor in (False, True):
+                with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                    async with self.app_user("/chat") as user:
+                        question = (
+                            "When was the last fox sighted at Fuchs & Eiche in 2026?"
+                            if visitor else "How many foxes at Fuchs & Eiche in 2026?"
+                        )
+                        user.find("Ask about sightings").type(question)
+                        user.find("Send").click()
+                        await user.should_see("Answer.")
+                        link = next(iter(user.find(
+                            kind=ui.link, content="View matching images in gallery"
+                        ).elements))
+                        await user.open(link.props["href"])
+                        await user.should_see(
+                            "1 images · only 🦊 fox · at Fuchs & Eiche · 📅 1. Jan 26 – 31. Dec 26"
+                        )
+                        self.assertEqual(
+                            next(iter(user.find("Smart filter").elements)).value,
+                            ("fox at Fuchs & Eiche in 2026" if visitor
+                             else "foxes at Fuchs & Eiche in 2026"),
+                        )
+
+    async def test_chat_gallery_links_preserve_empty_results_and_reject_bad_queries(self):
+        self.write_csv(
+            ["location_id", "image_file", "class", "timestamp_exif"],
+            [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
+              "timestamp_exif": "2026-01-02T10:00:00"}],
+        )
+        with (
+            patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}),
+            patch("web.hailo_bridge.stream_chat", side_effect=lambda *_: iter(["Answer."])),
+        ):
+            async with self.app_user("/chat") as user:
+                user.find("Ask about sightings").type("How many foxes in 2025?")
+                user.find("Send").click()
+                await user.should_see("Answer.")
+                link = next(iter(user.find(
+                    kind=ui.link, content="View matching images in gallery"
+                ).elements))
+                user.find("Ask about sightings").type("How many foxes with injured legs?")
+                user.find("Send").click()
+                await user.should_see("Unsupported or unrecognized search condition")
+                self.assertEqual(
+                    len(user.find(kind=ui.link, content="View matching images in gallery").elements),
+                    1,
+                )
+                await user.open(link.props["href"])
+                await user.should_see("0 images · only 🦊 fox · 📅 1. Jan 25 – 31. Dec 25")
+
     async def test_chat_enter_facts_and_prompt_recall_are_page_local(self):
         rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
                  "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]
@@ -284,6 +352,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("First")
                 await user.should_see("Generating response")
                 await user.should_see("Verified facts")
+                await user.should_see("View matching images in gallery")
                 user.find("Ask about sightings").type("How many foxes?").trigger("keydown.enter")
                 await asyncio.sleep(0.05)
                 self.assertEqual(model.call_count, 1)
