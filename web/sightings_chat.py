@@ -15,13 +15,26 @@ def parse_question(question):
     if not isinstance(question, str) or len(question) > MAX_QUESTION_LENGTH:
         raise ValueError("Questions must be at most 500 characters")
     text = question.strip().rstrip("?").strip()
-    latest = re.fullmatch(r"when was the last (.+?) sighting(.*)", text, re.IGNORECASE)
+    latest = re.fullmatch(
+        r"when was the last (.+?) (?:sighting|sighted)\b(.*)",
+        text, re.IGNORECASE,
+    )
     if not latest:
         latest = re.fullmatch(
-            r"when (?:did|were|was) (.+?) last (?:seen|appear|spotted)(.*)",
+            r"when (?:did|were|was) (.+?) last (?:seen|appear|spotted|sighted)\b(.*)",
             text, re.IGNORECASE,
         )
-    count = re.fullmatch(r"how many (?:images of |photos of )?(.+)", text, re.IGNORECASE)
+    count = re.fullmatch(
+        r"how many (?:images|photos|pictures) (?:were|are) there of (.+)",
+        text, re.IGNORECASE,
+    )
+    if not count:
+        count = re.fullmatch(
+            r"how many (?:images|photos|pictures) of (.+?) (?:were|are) there",
+            text, re.IGNORECASE,
+        )
+    if not count:
+        count = re.fullmatch(r"how many (?:(?:images|photos|pictures) of )?(.+)", text, re.IGNORECASE)
     if latest:
         return "latest", latest.group(1) + latest.group(2)
     if count:

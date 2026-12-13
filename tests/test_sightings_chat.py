@@ -61,6 +61,39 @@ class SightingsQueryTests(unittest.TestCase):
     def test_latest_question(self):
         self.assertEqual(parse_question("When was the last fox sighting?"), ("latest", "fox"))
 
+    def test_latest_sighted_wording_preserves_gallery_filters(self):
+        for question, expected in (
+            ("When was the last fox sighted?", "4. Jan 26 10:00"),
+            ("When was the last fox sighted at Oak?", "2. Jan 26 10:00"),
+            ("When were foxes last sighted at Pine?", "4. Jan 26 10:00"),
+        ):
+            with self.subTest(question=question):
+                facts, _ = prepare_answer(self.rows, question, lambda messages: messages)
+                self.assertIn(expected, facts)
+
+    def test_count_questions_with_were_there_preserve_gallery_filters(self):
+        for question, expected in (
+            ("How many images were there of foxes?", "2 images"),
+            ("How many photos were there of foxes at Oak?", "1 image"),
+            ("How many images were there of foxes from 2026-01-03 to 2026-01-05?", "1 image"),
+            ("How many images of foxes were there?", "2 images"),
+        ):
+            with self.subTest(question=question):
+                facts, _ = prepare_answer(self.rows, question, lambda messages: messages)
+                self.assertIn(expected, facts)
+
+    def test_new_question_wording_rejects_unrecognized_restrictions(self):
+        def unexpected(_messages):
+            self.fail("unsupported questions must not invoke the model")
+
+        for question in (
+            "When was the last fox sighted with an injured leg?",
+            "How many images were there of foxes with an injured leg?",
+            "How many images of foxes with an injured leg were there?",
+        ):
+            with self.subTest(question=question), self.assertRaises(ValueError):
+                prepare_answer(self.rows, question, unexpected)
+
     def test_oversized_question_is_rejected_server_side(self):
         with self.assertRaisesRegex(ValueError, "500"):
             parse_question("How many images of " + "x" * 501)
