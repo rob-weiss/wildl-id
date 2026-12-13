@@ -738,11 +738,41 @@ def status_page() -> None:
         raise HTTPException(status_code=404)
     add_navigation("/status")
     add_brand_logo()
-    with ui.column().classes("w-full max-w-3xl mx-auto p-4 gap-4"):
-        ui.label("Background jobs").classes("text-xl font-semibold")
-        with ui.card().classes("w-full gap-2"):
-            ui.label("Mail download and labelling").classes("font-medium")
-            with ui.row().classes("items-center gap-4"):
+    ui.add_head_html("""
+        <style>
+        .status-panel { border: 1px solid #dfe7df; border-radius: 14px;
+                        box-shadow: 0 2px 10px #214a3a0d; padding: 1.25rem; }
+        .status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+                       gap: 1rem; width: 100%; }
+        .status-grid-wide { grid-column: 1 / -1; }
+        .status-row { display: grid; grid-template-columns: minmax(8rem, 0.9fr) minmax(0, 1.3fr);
+                      gap: 0.75rem; width: 100%; padding: 0.55rem 0;
+                      border-bottom: 1px solid #edf1ed; }
+        .status-row:last-child { border-bottom: 0; }
+        .status-value { overflow-wrap: anywhere; min-width: 0; }
+        .status-warning { color: #854d0e; }
+        .status-findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+                           gap: 0.5rem; width: 100%; }
+        .status-finding { background: #f5f8f5; border: 1px solid #e3ebe3;
+                          border-radius: 8px; overflow-wrap: anywhere; }
+        .status-finding-attention { background: #fff9ec; border-color: #f1dfb6; }
+        @media (max-width: 700px) {
+            .status-grid, .status-findings { grid-template-columns: minmax(0, 1fr); }
+            .status-grid-wide { grid-column: auto; }
+            .status-row { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+        }
+        </style>
+    """)
+    expanded_findings: dict[str, bool] = {}
+    with ui.column().classes("w-full max-w-6xl mx-auto p-4 gap-4"):
+        with ui.column().classes("gap-1"):
+            ui.label("Background jobs").classes("text-2xl font-semibold")
+            ui.label("Monitor services, data checks and notifications.").classes(
+                "text-sm text-gray-600"
+            )
+        with ui.card().classes("status-panel w-full gap-3"):
+            ui.label("Mail download and labelling").classes("text-lg font-semibold")
+            with ui.row().classes("w-full items-center gap-3"):
                 ui.switch(
                     "Automatic runs every minute",
                     value=not background.mail_job_status().paused,
@@ -751,15 +781,13 @@ def status_page() -> None:
                 ui.button("Run now", icon="play_arrow", on_click=start_mail_job).props(
                     "no-caps"
                 ).mark("run-now")
-            ui.button(
-                "Label all pending with latest model",
-                icon="model_training",
-                on_click=start_labelling_job,
-            ).props("no-caps").mark("relabel-now")
+                ui.button(
+                    "Label all pending with latest model",
+                    icon="model_training",
+                    on_click=start_labelling_job,
+                ).props("outline no-caps").mark("relabel-now")
             mail_job_details()
-        with ui.card().classes("w-full gap-1"):
-            ui.label("Services").classes("font-medium")
-            service_details()
+        service_details(expanded_findings)
         build_notification_status()
     ui.timer(5, mail_job_details.refresh)
     ui.timer(5, service_details.refresh)
@@ -786,97 +814,152 @@ def mail_job_details() -> None:
         state = f"Running (pid {status.running_pid})"
     if status.paused:
         state += " · automatic runs paused"
-    ui.label(state).classes("text-sm")
-    if status.service_state:
-        ui.label(status.service_state).classes("text-sm")
-    if status.progress:
-        done, total, remaining = status.progress
-        ui.linear_progress(value=done / total, show_value=False)
-        ui.label(f"Labelling {done} / {total} images · about {remaining} left").classes(
-            "text-sm"
-        )
-    if status.events:
-        ui.label("Latest run").classes("text-sm font-medium")
-        for event in status.events:
-            ui.label(event).classes("text-sm text-gray-700")
-    if status.last_activity:
-        activity = status.last_activity.astimezone(LOCAL_TIMEZONE)
-        ui.label(f"Last activity {format_datetime(activity)}").classes(
-            "text-xs text-gray-600"
-        )
+    with ui.element("div").classes("w-full"):
+        status_row("Current job", state)
+        if status.service_state:
+            status_row(
+                "Last service result", status.service_state,
+                warning=status_needs_attention(status.service_state),
+            )
+        if status.last_activity:
+            activity = status.last_activity.astimezone(LOCAL_TIMEZONE)
+            status_row("Last activity", format_datetime(activity))
+        if status.progress:
+            done, total, remaining = status.progress
+            with ui.column().classes("w-full gap-1 mt-2"):
+                ui.label(f"Labelling {done} / {total} images · about {remaining} left").classes(
+                    "text-sm"
+                )
+                ui.linear_progress(value=done / total, show_value=False)
+        if status.events:
+            with ui.column().classes("w-full gap-1 mt-3"):
+                ui.label("Latest run").classes("text-sm font-semibold")
+                for event in status.events:
+                    ui.label(event).classes("text-sm text-gray-700")
+
+
+def status_row(label: str, value: str, *, warning: bool = False) -> None:
+    with ui.element("div").classes("status-row"):
+        ui.label(label).classes("text-sm text-gray-600")
+        classes = "status-value text-sm font-medium"
+        if warning:
+            classes += " status-warning"
+        ui.label(value).classes(classes)
+
+
+def status_needs_attention(value: str) -> bool:
+    value = value.casefold()
+    return value.startswith((
+        "failed", "unavailable", "not ", "inactive", "disabled", "unknown", "locked", "stale",
+    )) or "last result: exit-code" in value
 
 
 @ui.refreshable
-def service_details() -> None:
-    if os.environ.get("WILDL_ID_HOST_STATUS"):
-        ui.label(f"Mail readiness: {background.mail_readiness()}").classes("text-sm")
-        ui.label(f"Keyring: {background.keyring_status()}").classes("text-sm")
-    if image_status := background.image_publish_status():
-        scheduler, next_run, result = image_status
-        ui.label(f"Image publish scheduler: {scheduler}").classes("text-sm")
-        ui.label(f"Next publish: {next_run}").classes("text-sm")
-        ui.label(f"Image publish: {result}").classes("text-sm")
-    if schedule := background.consistency_schedule():
-        scheduler, next_run, job = schedule
-        ui.label(f"Data check scheduler: {scheduler}").classes("text-sm")
-        ui.label(f"Next data check: {next_run}").classes("text-sm")
-        ui.label(f"Data check job: {job}").classes("text-sm")
-        result = background.consistency_result()
-        ui.label(f"Data check: {result['status']}").classes("text-sm")
-        if checked := result.get("checked"):
-            ui.label(f"Checked {format_datetime(datetime.fromtimestamp(checked, LOCAL_TIMEZONE))}").classes("text-sm")
-        if result.get("findings_status"):
-            previous = datetime.fromtimestamp(result["findings_checked"], LOCAL_TIMEZONE)
-            ui.label(f"Findings from {result['findings_status']}: {format_datetime(previous)}").classes("text-sm")
-        for key, title in (
-            ("duplicate_annotations", "Exact duplicate annotations"),
-            ("differing_annotations", "Differing annotations (review candidates)"),
-            ("missing_originals", "Missing local originals"),
-            ("local_only", "Local-only paths"),
-            ("cloud_only", "Cloud-only paths"),
-        ):
-            if findings := result.get("findings"):
-                finding = findings[key]
-                ui.label(f"{title}: {finding['count']}").classes("text-sm")
-                for example in finding["examples"]:
-                    ui.label(example).classes("text-xs text-gray-600")
-        if result.get("findings"):
-            ui.label("One-sided paths can reflect pending uploads or retained cloud images.").classes("text-xs")
-    for title, label in (
-        ("Mail job scheduler", background.MAIL_AGENT),
-        ("Web app", background.WEB_AGENT),
-    ):
-        ui.label(f"{title}: {background.agent_status(label)}").classes("text-sm")
+def service_details(expanded_findings: dict[str, bool]) -> None:
+    image_status = background.image_publish_status()
+    with ui.element("div").classes("status-grid"):
+        service_classes = "status-panel w-full gap-1"
+        if image_status is None:
+            service_classes += " status-grid-wide"
+        with ui.card().classes(service_classes):
+            ui.label("Services").classes("text-lg font-semibold")
+            if os.environ.get("WILDL_ID_HOST_STATUS"):
+                readiness = background.mail_readiness()
+                keyring = background.keyring_status()
+                status_row("Mail readiness", readiness, warning=status_needs_attention(readiness))
+                status_row("Keyring", keyring, warning=status_needs_attention(keyring))
+            for title, label in (
+                ("Mail job scheduler", background.MAIL_AGENT),
+                ("Web app", background.WEB_AGENT),
+            ):
+                state = background.agent_status(label)
+                status_row(title, state, warning=status_needs_attention(state))
+        if image_status:
+            with ui.card().classes("status-panel w-full gap-1"):
+                ui.label("Image publishing").classes("text-lg font-semibold")
+                scheduler, next_run, result = image_status
+                status_row("Scheduler", scheduler, warning=status_needs_attention(scheduler))
+                status_row("Next publish", next_run, warning=status_needs_attention(next_run))
+                status_row("Last result", result, warning=status_needs_attention(result))
+        if schedule := background.consistency_schedule():
+            with ui.card().classes("status-panel status-grid-wide w-full gap-2"):
+                ui.label("Data consistency").classes("text-lg font-semibold")
+                scheduler, next_run, job = schedule
+                result = background.consistency_result()
+                status_row("Scheduler", scheduler, warning=status_needs_attention(scheduler))
+                status_row("Next check", next_run, warning=status_needs_attention(next_run))
+                status_row("Job", job, warning=status_needs_attention(job))
+                status_row(
+                    "Check result", result["status"], warning=result["status"] != "complete",
+                )
+                if checked := result.get("checked"):
+                    status_row(
+                        "Checked", format_datetime(datetime.fromtimestamp(checked, LOCAL_TIMEZONE)),
+                    )
+                if result.get("findings_status"):
+                    previous = datetime.fromtimestamp(result["findings_checked"], LOCAL_TIMEZONE)
+                    status_row(
+                        "Findings", f"{result['findings_status']}: {format_datetime(previous)}",
+                    )
+                if findings := result.get("findings"):
+                    ui.label("Findings").classes("font-semibold mt-2")
+                    with ui.element("div").classes("status-findings"):
+                        for key, title in (
+                            ("duplicate_annotations", "Exact duplicate annotations"),
+                            ("differing_annotations", "Differing annotations (review candidates)"),
+                            ("missing_originals", "Missing local originals"),
+                            ("local_only", "Local-only paths"),
+                            ("cloud_only", "Cloud-only paths"),
+                        ):
+                            finding = findings[key]
+                            heading = f"{title}: {finding['count']}"
+                            classes = "status-finding"
+                            if finding["count"]:
+                                classes += " status-finding-attention"
+                            if finding["examples"]:
+                                def set_expanded(event, finding_key=key):
+                                    expanded_findings[finding_key] = event.value
+
+                                with ui.expansion(
+                                    heading,
+                                    value=expanded_findings.get(key, False),
+                                    on_value_change=set_expanded,
+                                ).classes(f"{classes} w-full").mark(f"finding-{key}"):
+                                    for example in finding["examples"]:
+                                        ui.label(example).classes("status-value text-xs text-gray-700")
+                            else:
+                                ui.label(heading).classes(f"{classes} text-sm p-3")
+                    ui.label(
+                        "One-sided paths can reflect pending uploads or retained cloud images."
+                    ).classes("text-xs text-gray-600")
 
 
 def build_notification_status() -> None:
-    ui.label("Notification status").classes("text-xl font-semibold")
-
     @ui.refreshable
     def notification_status() -> None:
         status = notification_log.latest_status()
-        with ui.card().classes("w-full gap-1"):
+        with ui.card().classes("status-panel w-full gap-1"):
+            ui.label("Notification status").classes("text-lg font-semibold")
             recent = notification_log.recent_notifications(None, hours=24)
-            ui.label(f"{len(recent)} sent in the last 24 hours").classes("text-sm")
+            status_row("Last 24 hours", f"{len(recent)} sent")
             if status is None:
                 ui.label("No runs recorded yet").classes("text-sm text-gray-600")
                 return
-            ui.label("Configured" if status["enabled"] else "Not configured").classes(
-                "font-medium"
+            status_row(
+                "Configuration", "Configured" if status["enabled"] else "Not configured",
+                warning=not status["enabled"],
             )
             checked = status["checked"].astimezone(LOCAL_TIMEZONE)
-            ui.label(f"Last run {format_datetime(checked)}").classes("text-sm")
-            ui.label(f"{status['sent']} sent in last run").classes("text-sm")
+            status_row("Last run", format_datetime(checked))
+            status_row("Last run sent", f"{status['sent']} sent")
             failures = status["failures"]
             if failures:
                 count = len(failures)
-                ui.label(f"{count} failure{'s' if count != 1 else ''}").classes(
-                    "text-sm"
-                )
+                status_row("Failures", f"{count} failure{'s' if count != 1 else ''}", warning=True)
                 for failure in failures:
                     ui.label(failure).classes("text-sm text-gray-700")
             else:
-                ui.label("No failures").classes("text-sm text-gray-600")
+                status_row("Failures", "No failures")
 
     notification_status()
     ui.timer(60, notification_status.refresh, immediate=False)

@@ -866,12 +866,15 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         )
         async with self.app_user("/status") as user:
             await user.should_see("Background jobs")
+            await user.should_see("Current job")
             await user.should_see("Running (pid 4242)")
             await user.should_see("Labelling 24 / 100 images · about 02:26 left")
             await user.should_see("Downloaded 2 images; skipped 1 duplicates")
             await user.should_see("idle; last result: success (exit 0)")
-            await user.should_see("Last activity 🕒 1. Nov 26 16:45")
-            await user.should_see("Web app: running (pid 7)")
+            await user.should_see("Last activity")
+            await user.should_see("🕒 1. Nov 26 16:45")
+            await user.should_see("Web app")
+            await user.should_see("running (pid 7)")
             switch = next(iter(user.find(marker="automatic-runs").elements))
             self.assertTrue(switch.value)
 
@@ -882,9 +885,16 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             patch.object(background, "keyring_status", return_value="locked"),
         ):
             async with self.app_user("/status") as user:
-                await user.should_see("Mail readiness: not ready (keyring locked)")
-                await user.should_see("Keyring: locked")
-                await user.should_see("Web app: running (pid 7)")
+                await user.should_see("Mail readiness")
+                await user.should_see("not ready (keyring locked)")
+                await user.should_see("Keyring")
+                await user.should_see("locked")
+                await user.should_see("Web app")
+                await user.should_see("running (pid 7)")
+                readiness = next(iter(user.find(
+                    content="not ready (keyring locked)", kind=ui.label
+                ).elements))
+                self.assertIn("status-warning", readiness.classes)
 
     async def test_status_shows_image_publish_schedule_and_result(self):
         with patch.object(background, "image_publish_status", return_value=(
@@ -892,9 +902,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             "last result: success (exit 0)",
         )):
             async with self.app_user("/status") as user:
-                await user.should_see("Image publish scheduler: active (waiting)")
-                await user.should_see("Next publish: Mon 2026-12-14 03:00:00 CET")
-                await user.should_see("Image publish: last result: success (exit 0)")
+                await user.should_see("Image publishing")
+                await user.should_see("active (waiting)")
+                await user.should_see("Mon 2026-12-14 03:00:00 CET")
+                await user.should_see("last result: success (exit 0)")
 
     async def test_status_shows_consistency_findings_without_claiming_data_loss(self):
         result = {
@@ -913,11 +924,62 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             patch.object(background, "consistency_result", return_value=result),
         ):
             async with self.app_user("/status") as user:
-                await user.should_see("Data check scheduler: active (waiting)")
-                await user.should_see("Data check: complete")
+                await user.should_see("Data consistency")
+                await user.should_see("active (waiting)")
+                await user.should_see("complete")
                 await user.should_see("Exact duplicate annotations: 1")
                 await user.should_see("Forest/image.jpg")
                 await user.should_see("Cloud-only paths: 1")
+
+    async def test_status_keeps_finding_examples_open_during_refresh(self):
+        result = {
+            "status": "complete",
+            "checked": datetime(2026, 12, 13, tzinfo=UTC).timestamp(),
+            "findings": {
+                "duplicate_annotations": {"count": 0, "examples": []},
+                "differing_annotations": {"count": 0, "examples": []},
+                "missing_originals": {"count": 1, "examples": ["Forest/missing.jpg"]},
+                "local_only": {"count": 0, "examples": []},
+                "cloud_only": {"count": 0, "examples": []},
+            },
+        }
+        with (
+            patch.object(background, "consistency_schedule", return_value=("active", "tomorrow", "finished")),
+            patch.object(background, "consistency_result", return_value=result),
+        ):
+            async with self.app_user("/status") as user:
+                details = next(iter(user.find(marker="finding-missing_originals").elements))
+                self.assertFalse(details.value)
+                details.value = True
+                await web_app.service_details.refresh()
+                details = next(iter(user.find(marker="finding-missing_originals").elements))
+                self.assertTrue(details.value)
+                await user.should_see("Forest/missing.jpg")
+
+    async def test_status_shows_failed_check_with_older_findings(self):
+        result = {
+            "status": "failed: cloud unavailable",
+            "checked": datetime(2026, 12, 13, tzinfo=UTC).timestamp(),
+            "findings_status": "previous complete check (stale)",
+            "findings_checked": datetime(2026, 12, 10, tzinfo=UTC).timestamp(),
+            "findings": {
+                "duplicate_annotations": {"count": 0, "examples": []},
+                "differing_annotations": {"count": 0, "examples": []},
+                "missing_originals": {"count": 1, "examples": ["Forest/missing.jpg"]},
+                "local_only": {"count": 0, "examples": []},
+                "cloud_only": {"count": 0, "examples": []},
+            },
+        }
+        with (
+            patch.object(background, "consistency_schedule", return_value=("active", "tomorrow", "failed")),
+            patch.object(background, "consistency_result", return_value=result),
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("failed: cloud unavailable")
+                await user.should_see("previous complete check (stale)")
+                await user.should_see("Missing local originals: 1")
+                issue = next(iter(user.find(content="failed: cloud unavailable", kind=ui.label).elements))
+                self.assertIn("status-warning", issue.classes)
 
     async def test_status_identifies_other_image_job_using_mail_lock(self):
         self.job_status.shared_job_pid = 4242
@@ -940,8 +1002,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(notification_log, "LOG_PATH", log_path):
             async with self.app_user("/status") as user:
-                await user.should_see("7 sent in the last 24 hours")
-                await user.should_see("0 sent in last run")
+                await user.should_see("7 sent")
+                await user.should_see("0 sent")
             async with self.app_user("/") as user:
                 await user.should_see("Recent 6")
                 await user.should_not_see(kind=ui.label, content="Old")
@@ -959,7 +1021,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             async with self.app_user("/status") as user:
                 await user.should_see("Notification status")
                 await user.should_see("Configured")
-                await user.should_see("Last run 🕒 1. Nov 26 13:30")
+                await user.should_see("🕒 1. Nov 26 13:30")
                 await user.should_see("2 sent")
                 await user.should_see("1 failure")
                 await user.should_see("Keychain topic missing")
