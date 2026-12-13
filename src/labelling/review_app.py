@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import quote
 
-from nicegui import events, run, ui
+from nicegui import app, events, run, ui
 from PIL import Image
 
 from .label_data import needs_model_review
@@ -24,7 +24,7 @@ from .review_labels import (
     bounding_box_color,
     box_from_drag,
 )
-from .species import GAME_SPECIES, LABEL_EMOJIS, species_emoji
+from .species import GAME_SPECIES, LABEL_EMOJIS, emoji_font_css, species_emoji
 
 IMAGES_DIR = Path(__file__).resolve().parents[2] / "images"
 IRRELEVANT_KEEP_SPECIES = GAME_SPECIES | {"squirrel"}
@@ -190,6 +190,7 @@ class ReviewApp:
         self.image_mode = "box"
 
     def build(self):
+        ui.add_head_html(f"<style>{emoji_font_css()}</style>")
         self.keyboard = ui.keyboard(on_key=self.on_key, repeating=True)
         ui.add_head_html(
             """<script>
@@ -758,6 +759,10 @@ class ReviewApp:
 
 
 def run_review_app(csv_path=DEFAULT_CSV, images_dir=None):
+    app.add_static_file(
+        "/assets/NotoColorEmoji.ttf",
+        Path(__file__).resolve().parents[2] / "docs/assets/NotoColorEmoji.ttf",
+    )
     reviewer = ReviewApp(csv_path, images_dir)
     reviewer.build()
     ui.run(

@@ -254,8 +254,13 @@ origin and prioritizes it over system emoji fonts, so emoji render the same
 across browsers. Species icons are defined in `config/species_emojis.json`:
 change a value in `species` to switch that species' emoji, or change `fallback`
 for unrecognized species. Reviews, gallery captions and filters, maps, hunting
-seasons, forecasts, and newly generated alerts all use this shared mapping.
+seasons, forecasts, logos, navigation icons, and newly generated alerts all use
+this shared mapping. The logo uses `roe deer`, `badger`, and `duck`.
 Species aliases use the same icon as their canonical species.
+Set `font` to `"noto"` (the default) for bundled Noto artwork throughout the
+web app, or `"system"` to return to the browser device's native emoji artwork.
+Notification clients select their own fonts; the configured characters still
+apply to new alerts.
 
 The config loads at process startup. Both Compose app instances mount it from
 the host; after editing it, apply changes with:
@@ -264,15 +269,16 @@ the host; after editing it, apply changes with:
 HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose --profile visitor restart web visitor
 ```
 
-Restart any host notification process too. Existing notification history retains
-the original text. Invalid configuration stops startup rather than silently
-using another mapping.
+Restart any host notification process too. Stored notification history retains
+the original text; the web app displays species titles with the current icons.
+Invalid configuration stops startup rather than silently using another mapping.
 
-This changes emoji characters, not their font artwork. When adding emoji not
+The bundled font includes the alternative animal emoji. When adding emoji not
 already included in the bundled font, update
 `docs/assets/NotoColorEmoji.ttf` and retain the license in
-`docs/assets/OFL.txt`. The logo and navigation icon use vector animal
-illustrations, separate from the species mapping.
+`docs/assets/OFL.txt`. In Noto mode, logos embed images rendered from that same
+font; in system mode, they use native emoji text. Brand assets are generated
+from the current config, not fixed illustrations.
 
 Build the image on each host's native architecture. Do not copy an image built
 for one architecture to another host.

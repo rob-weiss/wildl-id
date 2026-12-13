@@ -11,10 +11,16 @@ GAME_SPECIES = frozenset(
 EMOJI_CONFIG_PATH = CONFIG_PATH.with_name("species_emojis.json")
 
 
-def load_species_emojis(path: Path) -> tuple[str, dict[str, str]]:
+def load_species_emojis(path: Path) -> tuple[str, dict[str, str], str]:
     config = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(config, dict) or set(config) != {"fallback", "species"}:
-        raise ValueError(f"{path}: expected fallback and species fields")
+    if (
+        not isinstance(config, dict)
+        or not {"fallback", "species"} <= set(config) <= {"fallback", "species", "font"}
+    ):
+        raise ValueError(f"{path}: expected fallback, species, and optional font fields")
+    font = config.get("font", "noto")
+    if font not in ("noto", "system"):
+        raise ValueError(f"{path}: font must be noto or system")
     fallback = config["fallback"]
     emojis = config["species"]
     if not isinstance(fallback, str) or not fallback.strip():
@@ -26,10 +32,41 @@ def load_species_emojis(path: Path) -> tuple[str, dict[str, str]]:
             raise ValueError(f"{path}: species names must be lowercase and trimmed")
         if not isinstance(emoji, str) or not emoji.strip():
             raise ValueError(f"{path}: emoji for {label!r} must be a non-empty string")
-    return fallback, emojis
+    return fallback, emojis, font
 
 
-DEFAULT_EMOJI, LABEL_EMOJIS = load_species_emojis(EMOJI_CONFIG_PATH)
+DEFAULT_EMOJI, LABEL_EMOJIS, EMOJI_FONT = load_species_emojis(EMOJI_CONFIG_PATH)
+
+
+def emoji_font_family():
+    return (
+        '"Noto Color Emoji", Roboto, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif'
+        if EMOJI_FONT == "noto"
+        else 'Roboto, -apple-system, "Helvetica Neue", Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji", sans-serif'
+    )
+
+
+def emoji_font_css():
+    return """
+        @font-face {
+            font-family: "Noto Color Emoji";
+            src: url("/assets/NotoColorEmoji.ttf") format("truetype");
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            unicode-range:
+                U+00A9, U+00AE, U+203C, U+2049, U+2122, U+2139,
+                U+2194-2199, U+21A9-21AA, U+231A-231B, U+2328,
+                U+23CF, U+23E9-23F3, U+23F8-23FA, U+24C2,
+                U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE,
+                U+2600-27BF, U+2934-2935, U+2B05-2B07,
+                U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D,
+                U+3297, U+3299, U+1F000-1FAFF, U+1FC00-1FFFD,
+                U+200D, U+20E3, U+FE0F;
+        }
+        body, body .leaflet-container, body .leaflet-tooltip,
+        body .leaflet-popup-content, body .q-field__native {
+            font-family: """ + emoji_font_family() + "; }"
 
 
 def normalize_species(label):

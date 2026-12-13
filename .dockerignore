@@ -10,6 +10,7 @@
 !web/camera_map.py
 !web/background.py
 !web/ballistics.py
+!web/branding.py
 !config/
 config/*
 !config/ballistics.json

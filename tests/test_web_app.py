@@ -3658,13 +3658,50 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('<desc id="description">', logo.text)
         self.assertIn('<title id="title">wildl-id:', icon.text)
         for asset in (logo, icon):
-            for animal in ("roe-deer", "badger", "duck"):
-                self.assertIn(f'id="{animal}"', asset.text)
-            self.assertNotIn('href="data:image/png;base64,', asset.text)
+            self.assertEqual(asset.text.count('href="data:image/png;base64,'), 3)
         for fallback in (fallback_logo, fallback_icon):
             self.assertEqual(fallback.status_code, 200)
-            for animal in ("roe-deer", "badger", "duck"):
-                self.assertIn(f'id="{animal}"', fallback.text)
+            for animal in ("roe deer", "badger", "duck"):
+                self.assertIn(f'data-species="{animal}"', fallback.text)
+
+    async def test_brand_icons_follow_species_config_and_font_choice(self):
+        async with self.http_client() as client:
+            original = await client.get("/assets/wildl-id-logo.svg")
+            with patch.dict(species.LABEL_EMOJIS, {"roe deer": "🐗"}):
+                changed = await client.get("/assets/wildl-id-logo.svg")
+                icon = await client.get("/assets/wildl-id-icon.svg")
+            self.assertNotEqual(original.text, changed.text)
+            self.assertIn('data-species="roe deer"', changed.text)
+            self.assertIn('data-species="roe deer"', icon.text)
+            with patch.object(species, "EMOJI_FONT", "system"):
+                native = await client.get("/assets/wildl-id-logo.svg")
+            self.assertIn("🦌", native.text)
+            self.assertNotIn("data:image/png", native.text)
+
+    async def test_font_choice_applies_to_labels_and_map_widgets(self):
+        self.csv_path.write_text("location_id,image_file,class\n")
+        for mode in ("noto", "system"):
+            with self.subTest(mode=mode), patch.object(species, "EMOJI_FONT", mode):
+                async with self.app_user("/") as user:
+                    self.assertIn(".leaflet-tooltip", user.client.head_html)
+                    self.assertIn(
+                        "font-family: " + species.emoji_font_family(),
+                        user.client.head_html,
+                    )
+
+    def test_old_notification_titles_use_current_config_for_display(self):
+        with patch.dict(species.LABEL_EMOJIS, {"fox": "F"}):
+            self.assertEqual(
+                web_app.notification_display_title("🦊 Foxes at camera1"),
+                "F Foxes at camera1",
+            )
+            self.assertEqual(
+                web_app.notification_display_title("Daily summary"), "Daily summary"
+            )
+            self.assertEqual(
+                web_app.notification_display_title("🦊 Fox at Badger at Oak"),
+                "F Fox at Badger at Oak",
+            )
 
     async def test_emoji_font_is_served_and_referenced(self):
         self.csv_path.write_text("location_id,image_file,class\n")
@@ -3697,7 +3734,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         user.client.head_html,
                     )
 
-    async def test_brand_images_have_vector_fallbacks(self):
+    async def test_brand_images_have_configured_fallbacks(self):
         self.csv_path.write_text("location_id,image_file,class\n")
         async with self.app_user("/") as user:
             images = user.find(kind=ui.image).elements

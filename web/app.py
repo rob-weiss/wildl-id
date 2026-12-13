@@ -8,7 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from nicegui import ui
 from src.alerting import notification_log
@@ -17,9 +17,11 @@ from src.background import job_control
 from src.labelling.label_data import format_datetime, image_key
 from src.labelling.review_app import IMAGES_DIR, ReviewApp
 from src.labelling.review_labels import DEFAULT_CSV
+from src.labelling import species as species_config
 from src.labelling.species import RECENT_SPECIES, pluralize_species, species_emoji
 from web import background, gallery, sightings_chat
 from web.ballistics import build_ballistics_page
+from web.branding import brand_svg
 from web.camera_map import build_best_seats, build_camera_map_page
 from web.gallery import LOCAL_IMAGE_ROUTE, build_gallery_page, build_recent_gallery
 from web.predictions import build_predictions_page
@@ -41,6 +43,20 @@ logger = logging.getLogger(__name__)
 LOCAL_TIMEZONE = ZoneInfo("Europe/Berlin")
 ASSETS_DIRECTORY = Path(__file__).resolve().parent.parent / "docs" / "assets"
 NOTIFICATION_TOPIC_FILE = Path(__file__).resolve().parent.parent / "config" / "ntfy-topic"
+
+
+@app.get("/assets/wildl-id-logo.svg")
+@app.get("/assets/wildl-id-logo-fallback.svg")
+def brand_logo_asset() -> Response:
+    return Response(brand_svg("logo"), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/assets/wildl-id-icon.svg")
+@app.get("/assets/wildl-id-icon-fallback.svg")
+def brand_icon_asset() -> Response:
+    return Response(brand_svg("icon"), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
 app.mount("/assets", StaticFiles(directory=ASSETS_DIRECTORY), name="brand-assets")
 app.mount(
     LOCAL_IMAGE_ROUTE,
@@ -67,26 +83,8 @@ def add_navigation(current_path: str) -> None:
     ui.colors(primary="#214a3a")
     ui.add_head_html(
         """<style>
-        @font-face {
-            font-family: "Noto Color Emoji";
-            src: url("/assets/NotoColorEmoji.ttf") format("truetype");
-            font-style: normal;
-            font-weight: 400;
-            font-display: swap;
-            unicode-range:
-                U+00A9, U+00AE, U+203C, U+2049, U+2122, U+2139,
-                U+2194-2199, U+21A9-21AA, U+231A-231B, U+2328,
-                U+23CF, U+23E9-23F3, U+23F8-23FA, U+24C2,
-                U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE,
-                U+2600-27BF, U+2934-2935, U+2B05-2B07,
-                U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D,
-                U+3297, U+3299, U+1F000-1FAFF, U+1FC00-1FFFD,
-                U+200D, U+20E3, U+FE0F;
-        }
         body {
             background: #f4f6f4;
-            font-family: "Noto Color Emoji", Roboto, -apple-system,
-                "Helvetica Neue", Helvetica, Arial, sans-serif;
         }
         .brand-image .q-img__content > div { background: transparent; padding: 0; }
         .nicegui-content { padding-left: 1.5rem; padding-right: 1.5rem; }
@@ -109,6 +107,7 @@ def add_navigation(current_path: str) -> None:
         }
         </style>"""
     )
+    ui.add_head_html(f"<style>{species_config.emoji_font_css()}</style>")
     with (
         ui.left_drawer(value=True, bordered=True)
         .props("mini mini-width=64 width=240 behavior=desktop")
@@ -571,6 +570,18 @@ def notification_image_source(
     )
 
 
+def notification_display_title(title: str) -> str:
+    heading, separator, location = title.partition(" at ")
+    if not separator:
+        return title
+    for label in sorted(species_config.LABEL_EMOJIS, key=len, reverse=True):
+        for count in (1, 2):
+            name = pluralize_species(label, count).capitalize()
+            if heading.endswith(f" {name}"):
+                return f"{species_emoji(label)} {name} at {location}"
+    return title
+
+
 def build_recent_notifications() -> None:
     topic_text = ""
     instructions = ""
@@ -634,7 +645,7 @@ def build_recent_notifications() -> None:
             for notification in notifications:
                 sent = notification["sent"].astimezone(LOCAL_TIMEZONE)
                 with ui.card().classes("w-full gap-1"):
-                    ui.label(notification["title"]).classes("font-medium")
+                    ui.label(notification_display_title(notification["title"])).classes("font-medium")
                     ui.label(notification["message"]).classes(
                         "text-sm whitespace-pre-line"
                     )

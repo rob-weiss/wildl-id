@@ -16,7 +16,8 @@ class RelevantSpeciesTests(unittest.TestCase):
                 json.dumps({"fallback": "?", "species": {"fox": "F", "hare": "H"}}),
                 encoding="utf-8",
             )
-            fallback, emojis = species.load_species_emojis(path)
+            fallback, emojis, font = species.load_species_emojis(path)
+            self.assertEqual(font, "noto")
         with (
             patch.object(species, "LABEL_EMOJIS", emojis),
             patch.object(species, "DEFAULT_EMOJI", fallback),
@@ -33,6 +34,7 @@ class RelevantSpeciesTests(unittest.TestCase):
             {"fallback": "?", "species": {"fox": 1}},
             {"fallback": "?", "species": {"fox": ""}},
             {"fallback": "?", "species": {" FOX ": "F"}},
+            {"fallback": "?", "species": {"fox": "F"}, "font": "invalid"},
         )
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "species_emojis.json"
@@ -64,6 +66,15 @@ class RelevantSpeciesTests(unittest.TestCase):
         )
         self.assertEqual(species.LABEL_EMOJIS, configured["species"])
         self.assertEqual(species.DEFAULT_EMOJI, configured["fallback"])
+        self.assertEqual(species.EMOJI_FONT, configured["font"])
+
+    def test_system_font_can_be_selected_in_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "species_emojis.json"
+            path.write_text(json.dumps({
+                "fallback": "?", "species": {"fox": "F"}, "font": "system",
+            }), encoding="utf-8")
+            self.assertEqual(species.load_species_emojis(path)[2], "system")
 
     def test_class_emojis_match_approved_list(self):
         expected = {
@@ -77,6 +88,7 @@ class RelevantSpeciesTests(unittest.TestCase):
             "cow": "\N{COW}",
             "crow": "\N{BIRD}\N{ZERO WIDTH JOINER}\N{BLACK LARGE SQUARE}",
             "dog": "\N{DOG}",
+            "duck": "\N{DUCK}",
             "fallow deer": "\N{DEER}",
             "fox": "\N{FOX FACE}",
             "genet": "\N{CAT}",

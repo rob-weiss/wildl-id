@@ -1,4 +1,5 @@
 {
+    "font": "noto",
     "fallback": "🐾",
     "species": {
         "roe deer": "🦌",
@@ -7,6 +8,7 @@
         "pigeon": "🕊️",
         "badger": "🦡",
         "dog": "🐕",
+        "duck": "🦆",
         "fox": "🦊",
         "hare": "🐇",
         "squirrel": "🐿️",
