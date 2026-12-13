@@ -1383,7 +1383,7 @@ async def build_recent_gallery(
                     detailed=True,
                 )
 
-    def render_longest_sightings(visits):
+    def render_longest_sightings(visits, counts):
         longest_section.clear()
         longest_section.set_visibility(bool(visits))
         if not visits:
@@ -1394,6 +1394,7 @@ async def build_recent_gallery(
                 "species": visit.species,
                 "label": display_label(visit.species),
                 "image_count": visit.image_count,
+                "animal_detections": counts[visit.visit_id],
                 "duration": format_observed_span(visit.observed_span_seconds),
                 "location": visit.location_id,
                 "started": visit.started_at.astimezone(CAMERA_TIMEZONE).strftime(
@@ -1405,12 +1406,16 @@ async def build_recent_gallery(
         ]
         with longest_section:
             ui.label("Longest visits").classes("text-xl font-semibold")
+            ui.label(
+                "Animal detections count appearances across photos, not unique animals."
+            ).classes("text-xs text-gray-600")
             ui.table(
                 columns=[
                     {"name": field, "label": title, "field": field, "align": "left"}
                     for field, title in (
                         ("label", "Species"),
                         ("image_count", "Images"),
+                        ("animal_detections", "Animal detections"),
                         ("duration", "Observed span"),
                         ("location", "Site"),
                         ("started", "First seen"),
@@ -1434,6 +1439,19 @@ async def build_recent_gallery(
             rows = []
         merged = rows_with_originals(rows, local_images)
         visits = top_recent_visits(merged)
+        visit_keys = {key for visit in visits for key in visit.image_keys}
+        detections = {}
+        for row in merged:
+            key = label_data.image_key(row)
+            if key in visit_keys:
+                detections[key] = max(detections.get(key, 0), animal_count(row))
+        counts = {}
+        for visit in visits:
+            per_image = [detections.get(key, 0) for key in visit.image_keys]
+            total = sum(per_image)
+            counts[visit.visit_id] = (
+                str(total) if all(per_image) else f"≥{total}" if total else "Unknown"
+            )
         rows = recent_rows(with_visit_groups(merged))
         available = [
             (row, source)
@@ -1444,7 +1462,7 @@ async def build_recent_gallery(
                 )
             )
         ]
-        return visits, rows, available
+        return visits, counts, rows, available
 
     def source_signature():
         path = Path(csv_path)
@@ -1474,7 +1492,7 @@ async def build_recent_gallery(
     async def refresh_data():
         nonlocal missing_count
         try:
-            visits, rows, available = await run.io_bound(load_recent_data)
+            visits, counts, rows, available = await run.io_bound(load_recent_data)
         except OSError, ValueError, csv.Error:
             logger.exception("Could not load recent gallery data")
             status.set_text("Recent images unavailable")
@@ -1486,7 +1504,7 @@ async def build_recent_gallery(
             longest_section.clear()
             longest_section.set_visibility(False)
             return False
-        render_longest_sightings(visits)
+        render_longest_sightings(visits, counts)
         all_items[:] = available
         missing_count = len(rows) - len(all_items)
         update_counts()

@@ -597,6 +597,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             [(link.text, link.props["href"]) for link in links],
             [
                 ("Homepage", "https://robinweiss.de"),
+                ("Docs", "https://robinweiss.de/wildlife/"),
                 ("GitHub", "https://github.com/rob-weiss/wildl-id"),
             ],
         )
@@ -1807,6 +1808,52 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await refresh()
                 await user.should_not_see(marker="longest-sightings-table")
                 await user.should_not_see(kind=ui.label, content="Longest visits")
+
+    async def test_longest_visits_count_detected_animals_and_show_missing_boxes(self):
+        now = datetime.now(UTC) - timedelta(minutes=1)
+        box = "[0.1, 0.1, 0.2, 0.2]"
+        extra = "[[0.4, 0.4, 0.2, 0.2]]"
+        rows = [
+            {"location_id": "A", "image_file": name, "class": "fox",
+             "timestamp_exif": (now - timedelta(minutes=minutes)).isoformat(),
+             "box": primary, "additional_boxes": others}
+            for name, minutes, primary, others in (
+                ("first.jpg", 20, box, extra),
+                ("second.jpg", 10, box, ""),
+                ("third.jpg", 0, "", ""),
+            )
+        ]
+        self.write_csv(
+            ["location_id", "image_file", "class", "timestamp_exif", "box", "additional_boxes"],
+            rows,
+        )
+        for visitor in (False, True):
+            with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                async with self.app_user("/") as user:
+                    table = next(iter(user.find(marker="longest-sightings-table").elements))
+                    self.assertIn("animal_detections", table.rows[0])
+                    self.assertEqual(table.rows[0]["animal_detections"], "≥3")
+                    self.assertEqual(table.rows[0]["image_count"], 3)
+                    self.assertIn("Animal detections", [col["label"] for col in table.columns])
+
+        rows[2]["box"] = box
+        self.write_csv(
+            ["location_id", "image_file", "class", "timestamp_exif", "box", "additional_boxes"],
+            rows,
+        )
+        async with self.app_user("/") as user:
+            table = next(iter(user.find(marker="longest-sightings-table").elements))
+            self.assertEqual(table.rows[0]["animal_detections"], "4")
+
+        for row in rows:
+            row["box"] = ""
+        self.write_csv(
+            ["location_id", "image_file", "class", "timestamp_exif", "box", "additional_boxes"],
+            rows,
+        )
+        async with self.app_user("/") as user:
+            table = next(iter(user.find(marker="longest-sightings-table").elements))
+            self.assertEqual(table.rows[0]["animal_detections"], "Unknown")
 
     async def test_longest_visits_track_saved_human_corrections_in_both_modes(self):
         labels_dir = self.root / "labels"

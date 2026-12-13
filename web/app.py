@@ -218,6 +218,9 @@ def add_navigation(current_path: str) -> None:
             ui.link("Homepage", "https://robinweiss.de", new_tab=True).props(
                 "rel='noopener noreferrer'"
             )
+            ui.link("Docs", "https://robinweiss.de/wildlife/", new_tab=True).props(
+                "rel='noopener noreferrer'"
+            )
             ui.link(
                 "GitHub", "https://github.com/rob-weiss/wildl-id", new_tab=True
             ).props("rel='noopener noreferrer'")

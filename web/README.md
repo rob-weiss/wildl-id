@@ -8,8 +8,8 @@ Predictions, and Camera map. It starts collapsed to icons; hover for a page name
 expand it to show the navigation labels.
 
 Every application page, including visitor pages, has a footer with
-[Homepage](https://robinweiss.de) and
-[GitHub](https://github.com/rob-weiss/wildl-id) links. Both open in a new tab.
+[Homepage](https://robinweiss.de), [Docs](https://robinweiss.de/wildlife/), and
+[GitHub](https://github.com/rob-weiss/wildl-id) links. All open in a new tab.
 The footer scrolls with the page rather than covering its content.
 
 The home page also shows a mini gallery of sightings captured in the last
@@ -65,6 +65,9 @@ people and vehicles are omitted; an empty summary stays hidden. Ties select
 the most recent visit. The table refreshes with the gallery and does not change
 when thumbnail species filters change. Observed span is not proven dwell time.
 Visit spans display hours and minutes without seconds.
+Animal detections sum the detected boxes across the visit's images, not unique
+animals; an animal appearing in multiple images is counted multiple times.
+When images lack boxes, the table shows a lower bound or `Unknown`.
 
 Above notifications, the hunting-season timeline shows the relevant species
 and age/sex categories from the Baden-Württemberg chart dated 14 April 2026,
