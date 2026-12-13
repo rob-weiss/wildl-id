@@ -456,7 +456,8 @@ def build_hunting_seasons() -> None:
             ):
                 seen.add(species)
                 active.append(
-                    f'<span title="{species}">{html.escape(species_emoji(species))}</span>'
+                    f'<span title="{species}" style="font-size: 2rem; line-height: 1">'
+                    f'{html.escape(species_emoji(species))}</span>'
                 )
         return " ".join(active) + (
             ' <small>Any listed category; legal conditions apply.</small>'

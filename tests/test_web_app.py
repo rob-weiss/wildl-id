@@ -3201,6 +3201,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         self.assertNotIn(emoji, icons.content)
                     if not expected:
                         self.assertIn("outside the chart period", icons.content)
+                    else:
+                        self.assertIn(
+                            'style="font-size: 2rem; line-height: 1"', icons.content
+                        )
 
     async def test_hunting_seasons_current_date_marker_respects_chart_range(self):
         self.write_csv(["location_id", "image_file", "class"], [])
