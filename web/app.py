@@ -84,8 +84,8 @@ def add_navigation(current_path: str) -> None:
         }
         body {
             background: #f4f6f4;
-            font-family: Roboto, -apple-system, "Helvetica Neue", Helvetica,
-                Arial, "Noto Color Emoji", sans-serif;
+            font-family: "Noto Color Emoji", Roboto, -apple-system,
+                "Helvetica Neue", Helvetica, Arial, sans-serif;
         }
         .brand-image .q-img__content > div { background: transparent; padding: 0; }
         .nicegui-content { padding-left: 1.5rem; padding-right: 1.5rem; }

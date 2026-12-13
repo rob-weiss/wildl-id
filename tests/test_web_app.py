@@ -3591,7 +3591,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('<desc id="description">', logo.text)
         self.assertIn('<title id="title">wildl-id:', icon.text)
         for asset in (logo, icon):
-            self.assertEqual(asset.text.count('href="data:image/png;base64,'), 3)
+            for animal in ("roe-deer", "badger", "duck"):
+                self.assertIn(f'id="{animal}"', asset.text)
+            self.assertNotIn('href="data:image/png;base64,', asset.text)
         for fallback in (fallback_logo, fallback_icon):
             self.assertEqual(fallback.status_code, 200)
             for animal in ("roe-deer", "badger", "duck"):
@@ -3615,6 +3617,18 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(len(font.content), 1024 * 1024)
         self.assertEqual(license_file.status_code, 200)
         self.assertIn("SIL OPEN FONT LICENSE", license_file.text)
+
+    async def test_emoji_font_precedes_platform_fonts_in_both_site_modes(self):
+        self.csv_path.write_text("location_id,image_file,class\n")
+        for visitor in (False, True):
+            with self.subTest(visitor=visitor), patch.object(
+                web_app, "VISITOR_MODE", visitor
+            ):
+                async with self.app_user("/") as user:
+                    self.assertIn(
+                        'font-family: "Noto Color Emoji", Roboto',
+                        user.client.head_html,
+                    )
 
     async def test_brand_images_have_vector_fallbacks(self):
         self.csv_path.write_text("location_id,image_file,class\n")

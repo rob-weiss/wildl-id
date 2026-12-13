@@ -244,11 +244,11 @@ host, administrator account, or an exposed administrator service.
 - Raspberry Pi 5 with 64-bit Raspberry Pi OS and Docker Compose for later Pi use.
 
 The app serves an OFL-licensed subset of Noto Color Emoji 2.051 from its own
-origin, so the browser does not need a system emoji font installed. When
-adding new emoji to the interface, update `docs/assets/NotoColorEmoji.ttf` and
-retain the license in `docs/assets/OFL.txt`. The logo and navigation icon
-embed the original animal emoji; vector drawings are used if those images
-cannot be loaded.
+origin and prioritizes it over system emoji fonts, so emoji render the same
+across browsers. When adding new emoji to the interface, update
+`docs/assets/NotoColorEmoji.ttf` and retain the license in
+`docs/assets/OFL.txt`. The logo and navigation icon use vector animal
+illustrations for consistent rendering at every size.
 
 Build the image on each host's native architecture. Do not copy an image built
 for one architecture to another host.
