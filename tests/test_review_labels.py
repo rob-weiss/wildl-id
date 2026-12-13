@@ -2108,15 +2108,16 @@ class LabelReviewTests(unittest.TestCase):
 
         review.draw_box_label(review.rows[1], (100, 100))
 
-        self.assertEqual(axes.patches[0].get_edgecolor(), to_rgba("#2e7d32"))
+        self.assertEqual(axes.patches[0].get_edgecolor(), to_rgba("#6c9b64"))
         self.assertEqual(axes.texts[0].get_text(), "True: fox | Predicted: fox")
+        self.assertEqual(axes.texts[0].get_color(), "#1f2937")
 
     def test_bounding_box_color_reflects_prediction_and_human_label(self):
         for predicted_label, manual_label, expected in (
-            ("fox", "", "#f9a825"),
+            ("fox", "", "#b9a565"),
             ("", "fox", "#1565c0"),
-            ("fox", "fox", "#2e7d32"),
-            ("fox", "hare", "#c62828"),
+            ("fox", "fox", "#6c9b64"),
+            ("fox", "hare", "#a84235"),
         ):
             with self.subTest(
                 predicted_label=predicted_label, manual_label=manual_label
@@ -2135,17 +2136,19 @@ class LabelReviewTests(unittest.TestCase):
 
         review.draw_box_label(row, (100, 100))
 
-        self.assertEqual(axes.patches[0].get_edgecolor(), to_rgba("#f9a825"))
+        self.assertEqual(axes.patches[0].get_edgecolor(), to_rgba("#b9a565"))
         for manual, color in (
-            ("", "#f9a825"),
-            (row["class"], "#2e7d32"),
-            ("other species", "#c62828"),
+            ("", "#b9a565"),
+            (row["class"], "#6c9b64"),
+            ("other species", "#a84235"),
         ):
             with self.subTest(manual=manual):
                 overlay = review_app_module.box_overlay_svg(
                     {**row, "manual_label": manual}, (100, 100)
                 )
                 self.assertIn(f'stroke="{color}"', overlay)
+                if manual == row["class"]:
+                    self.assertIn('fill="#1f2937" font-size=', overlay)
         human_only_overlay = review_app_module.box_overlay_svg(
             {**row, "class": "", "manual_label": "fox"}, (100, 100)
         )
@@ -2160,7 +2163,7 @@ class LabelReviewTests(unittest.TestCase):
             },
             display_size=(960, 540),
         )
-        self.assertIn('stroke="#c62828"', overlay)
+        self.assertIn('stroke="#a84235"', overlay)
         self.assertIn("corrected species", overlay)
 
     def test_box_and_annotation_are_red_and_keep_true_label_when_incorrect(self):
@@ -2172,7 +2175,7 @@ class LabelReviewTests(unittest.TestCase):
 
         review.draw_box_label(review.rows[2], (100, 100))
 
-        self.assertEqual(axes.patches[0].get_edgecolor(), to_rgba("#c62828"))
+        self.assertEqual(axes.patches[0].get_edgecolor(), to_rgba("#a84235"))
         self.assertEqual(axes.texts[0].get_text(), "True: hare | Predicted: fox")
 
     def test_static_box_label_omits_missing_prediction(self):

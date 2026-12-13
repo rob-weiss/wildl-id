@@ -12,6 +12,7 @@ from urllib.parse import quote
 from nicegui import app, events, run, ui
 from PIL import Image
 
+from .colours import GOLD, GREEN, RED
 from .label_data import needs_model_review
 from .remove_empty_images import (
     non_game_images,
@@ -160,7 +161,7 @@ def box_overlay_svg(
         f'width="{label_width:.1f}" height="{label_height}" rx="2" '
         f'fill="{color}" />'
         f'<text x="{padding_x}" y="{round(font_size * 1.12)}" '
-        f'fill="{"#1f2937" if not true_label else "white"}" font-size="{font_size}" font-weight="bold">'
+        f'fill="{"#1f2937" if color in (GOLD, GREEN) else "white"}" font-size="{font_size}" font-weight="bold">'
         f"{escaped_label}</text></g>"
     )
 
@@ -335,7 +336,7 @@ class ReviewApp:
                                 on_click=self.confirm_remove_irrelevant,
                             )
                             .props("outline no-caps")
-                            .classes("text-red-700")
+                            .style(f"color: {RED}")
                         )
                     ui.label("Labels").classes("font-medium mt-2")
                     with ui.grid(columns=2).classes("w-full gap-2"):

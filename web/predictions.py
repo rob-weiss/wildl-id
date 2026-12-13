@@ -559,7 +559,7 @@ async def build_predictions_page(csv_path: Path) -> None:
         ui.label(
             "Activity is relative to the busiest recorded hour for this camera and "
             "species. It is not a probability. Values may exceed 100%."
-        ).classes("text-sm text-amber-800")
+        ).classes("text-sm palette-warning")
         ui.label(
             "Models consider recent sightings, time, sun, moon and weather where "
             "supported. Camera operation and complete uploads are assumed."
@@ -579,7 +579,7 @@ async def build_predictions_page(csv_path: Path) -> None:
                 )
                 for species in sorted(RECENT_SPECIES)
             }
-            summary_warning = ui.label().classes("text-sm text-amber-800")
+            summary_warning = ui.label().classes("text-sm palette-warning")
             ui.label(
                 "Ranked by each location's predicted peak relative to its own "
                 "recorded peak, matching the charts. Different baselines mean the "

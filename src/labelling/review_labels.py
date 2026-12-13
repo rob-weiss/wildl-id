@@ -17,10 +17,12 @@ from PIL import Image
 
 try:
     from . import label_data
+    from .colours import GOLD, GREEN, RED
     from .organize_images import image_paths, nfc
     from .species import normalize_species
 except ImportError:
     import label_data
+    from colours import GOLD, GREEN, RED
     from organize_images import image_paths, nfc
     from species import normalize_species
 
@@ -85,10 +87,10 @@ def bounding_box_color(predicted_label, manual_label=""):
     manual = str(manual_label or "").strip().casefold().replace("_", " ")
     predicted = str(predicted_label or "").strip().casefold().replace("_", " ")
     if not manual:
-        return "#f9a825"
+        return GOLD
     if not predicted:
         return "#1565c0"
-    return "#2e7d32" if manual == predicted else "#c62828"
+    return GREEN if manual == predicted else RED
 
 
 def training_validation_rows(run_dir):
@@ -752,7 +754,7 @@ class LabelReview:
             textcoords="offset points",
             ha="left",
             va="top" if top < 30 else "bottom",
-            color="white" if manual_label else "#1f2937",
+            color="#1f2937" if color in (GOLD, GREEN) else "white",
             fontsize=12,
             fontweight="bold",
             bbox={"facecolor": color, "edgecolor": "none", "pad": 3},

@@ -15,6 +15,7 @@ from pathlib import Path
 from unicodedata import normalize
 
 import pandas as pd
+from src.labelling.colours import GOLD, GREEN, RED
 from src.labelling.label_data import format_datetime, load_rows
 from src.labelling.review_labels import DEFAULT_CSV
 from src.labelling.species import (
@@ -336,8 +337,8 @@ def arc_colour(distance: float | None) -> str:
     if distance is None:
         return "#e5e7eb"
     if distance <= 0:
-        return "#ef4444"
-    return "#22c55e" if distance > ARC_CLEARANCE else "#facc15"
+        return RED
+    return GREEN if distance > ARC_CLEARANCE else GOLD
 
 
 def rank_seats(
@@ -519,7 +520,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             ui.label(
                 f"Missing coordinates in {configured_locations_path().name}: "
                 + ", ".join(missing)
-            ).classes("text-sm text-amber-800").mark("map-missing")
+            ).classes("text-sm palette-warning").mark("map-missing")
 
     def label_markers() -> None:
         state["map_ready"] = True

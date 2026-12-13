@@ -148,7 +148,7 @@ class CameraMapTests(unittest.TestCase):
         self.assertEqual([gap for _, gap in ranking], [150.0, 45.0, 0.0])
 
     def test_arc_colour_by_distance(self):
-        red, yellow, green, grey = "#ef4444", "#facc15", "#22c55e", "#e5e7eb"
+        red, yellow, green, grey = "#a84235", "#b9a565", "#6c9b64", "#e5e7eb"
         self.assertEqual(camera_map.arc_distance(0, 60, 40, 40), 0.0)
         self.assertEqual(camera_map.arc_distance(0, 60, 320, 40), 0.0)
         self.assertEqual(camera_map.arc_distance(0, 60, 70, 40), 20.0)
