@@ -1089,7 +1089,13 @@ def gallery_card(row, source, on_click, show_boxes=False, detailed=False, focus=
             description = f"{display_label(row_label(row))} · {details}"
         card.props["aria-label"] = description
         card.tooltip(description)
-        with ui.element("div").classes("w-full relative overflow-hidden"):
+        # Quasar gives the first card child the card's outer radius; inside the 3px
+        # border the inner corner radius is 3px, so the larger one shows white.
+        with (
+            ui.element("div")
+            .classes("w-full relative overflow-hidden")
+            .style("border-radius: 3px 3px 0 0")
+        ):
             image = (
                 boxed_image(
                     row, source, "w-full cursor-pointer", zoom_scale=focus_scale(row, focus)
