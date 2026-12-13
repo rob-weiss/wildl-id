@@ -573,6 +573,9 @@ the quick selection.
 An empty smart filter shows all images. The first example, **Relevant species
 only**, limits results to the species in `config/relevant_species.json`.
 This phrase can be combined with dates, locations, and other filter conditions.
+The lighting filter uses `dark` or `bright` from `labels/image_metadata.csv`,
+independently of capture time; missing lighting matches neither. Older night/day
+search terms remain aliases for dark/bright lighting.
 Bounding boxes are shown by default.
 Local originals under `images/` are shown when present; otherwise the app uses
 `WILDL_ID_IMAGE_BASE_URL` (the published `images/` prefix). The **Smart filter**
@@ -582,8 +585,8 @@ executed. The line under the filter shows how the prompt was interpreted. It
 understands labels and aliases (“boar”, “birds”, “deer”), locations, negation
 (“except foxes”, “not at Douglasien”), relative and absolute dates (“last 3
 months”, “last 24h”, “last 24 hours”, “this year”, “in March 2025”,
-“since 2025-06-01”, “in winter”), night
-or day, temperatures (“below 0 °C”, “freezing”), labelling status
+“since 2025-06-01”, “in winter”), dark or bright lighting, temperatures
+(“below 0 °C”, “freezing”), labelling status
 (“unlabelled”, “misclassified”), and order or count (“oldest first”, “latest
 20”). **Misclassified** and the review page's **Latest model incorrect** use the
 same pending-error rule: current inference mismatches and unresolved saved

@@ -128,7 +128,8 @@ def prepare_answer(rows, question, explain):
             "You summarize wildlife database results. "
             + instruction +
             "Never invent or change a date, time, place, species, number, condition, "
-            "or unit. Copy the date and time exactly as written. Images are photos, "
+            "or unit. Dark and bright describe lighting, not time of day. "
+            "Copy the date and time exactly as written. Images are photos, "
             "not animals. Include any notice about excluded records only if present. Do not add "
             "information. Do not explain your answer. Output only the summary."
         )},
@@ -139,11 +140,11 @@ def prepare_answer(rows, question, explain):
             "The latest hare sighting was on 4. Mar 25 at 17:20 at Pine."
         )},
         {"role": "user", "content": (
-            f"only {species_emoji('fox')} fox · 📅 1. Jan 26 – 31. Dec 26 · 🌙 night: 741 images."
+            f"only {species_emoji('fox')} fox · 📅 1. Jan 26 – 31. Dec 26 · 🌙 dark lighting: 741 images."
             + example_notice
         )},
         {"role": "assistant", "content": (
-            "There are 741 fox images at night from 1. Jan 26 – 31. Dec 26."
+            "There are 741 fox images in dark lighting from 1. Jan 26 – 31. Dec 26."
             + example_notice
         )},
         {"role": "user", "content": (

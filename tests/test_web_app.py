@@ -2755,6 +2755,54 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 user.find(marker="gallery-species-all").click()
                 await user.should_see("1 images · at Pine · last 24 hours")
 
+    async def test_gallery_lighting_select_uses_canonical_csv_not_capture_time(self):
+        predictions = self.root / "labels" / "labels_model" / "predictions.csv"
+        metadata = self.root / "labels" / "image_metadata.csv"
+        rows = [
+            {"location_id": "Oak", "image_file": name, "class": "fox",
+             "timestamp_exif": timestamp, "lighting": lighting}
+            for name, timestamp, lighting in (
+                ("dark-noon.jpg", "2025-01-01T12:00:00", "bright"),
+                ("bright-midnight.jpg", "2025-01-02T00:00:00", "dark"),
+                ("unknown.jpg", "2025-01-03T12:00:00", "dark"),
+            )
+        ]
+        gallery.label_data.write_records(
+            predictions, rows, gallery.label_data.PREDICTION_COLUMNS
+        )
+        gallery.label_data.write_records(
+            metadata,
+            [
+                {"location_id": "Oak", "image_file": name, "lighting": lighting}
+                for name, lighting in (
+                    ("dark-noon.jpg", "dark"),
+                    ("bright-midnight.jpg", "bright"),
+                    ("unknown.jpg", ""),
+                )
+            ],
+            gallery.label_data.METADATA_COLUMNS,
+        )
+        with (
+            patch.object(web_app, "DEFAULT_CSV", predictions),
+            patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}),
+        ):
+            async with self.app_user("/gallery") as user:
+                lighting = next(iter(user.find(kind=ui.select, content="Lighting").elements))
+                self.assertIn("dark", lighting.options)
+                self.assertIn("bright", lighting.options)
+                self.assertEqual(lighting.options["dark"], "Dark")
+                self.assertEqual(lighting.options["bright"], "Bright")
+                with user.client:
+                    lighting.set_value("dark")
+                await user.should_see("1 images · 🌙 dark lighting")
+                cards = user.find(marker="visit-frame").elements
+                self.assertEqual({card.props["data-image-file"] for card in cards}, {"dark-noon.jpg"})
+                with user.client:
+                    lighting.set_value("bright")
+                await user.should_see("1 images · ☀️ bright lighting")
+                cards = user.find(marker="visit-frame").elements
+                self.assertEqual({card.props["data-image-file"] for card in cards}, {"bright-midnight.jpg"})
+
     async def test_home_species_notification_has_emoji_only_in_title(self):
         log_path = self.root / "push_alerts.csv"
         notification_log.record_notification(

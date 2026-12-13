@@ -234,7 +234,18 @@ class SightingsQueryTests(unittest.TestCase):
         ]
         facts, _ = prepare_answer(rows, "How many foxes at night in 2026?", lambda m: m)
         self.assertIn("1 image", facts)
-        self.assertIn("night", facts.lower())
+        self.assertIn("dark lighting", facts.lower())
+
+    def test_chat_describes_lighting_without_inventing_time_of_day(self):
+        _, messages = prepare_answer(
+            self.rows, "How many foxes at night?", lambda m: m
+        )
+        self.assertIn("lighting, not time of day", messages[0]["content"])
+        self.assertTrue(any("dark lighting" in message["content"] for message in messages))
+        self.assertFalse(any(
+            "at night" in message["content"] for message in messages
+            if message["role"] == "assistant"
+        ))
 
     def test_raccoon_december_example_counts_only_december(self):
         rows = [

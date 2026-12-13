@@ -383,6 +383,21 @@ class SmartFilterTests(unittest.TestCase):
         self.assertEqual(parse("not reviewed foxes").labels, {"fox"})
         self.assertIs(parse("manually labelled").reviewed, True)
 
+    def test_lighting_filters_use_recorded_condition_not_capture_hour(self):
+        rows = [
+            make_row("dark-noon.jpg", "fox", "2025-01-01T12:00:00", lighting="dark"),
+            make_row("bright-midnight.jpg", "fox", "2025-01-02T00:00:00", lighting="bright"),
+            make_row("unknown.jpg", "fox", "2025-01-03T12:00:00", lighting=""),
+        ]
+        dark = parse("dark")
+        bright = parse("bright")
+        self.assertEqual(names(filter_rows(rows, dark)), ["dark-noon.jpg"])
+        self.assertEqual(names(filter_rows(rows, bright)), ["bright-midnight.jpg"])
+        self.assertEqual(describe_filter(dark), "🌙 dark lighting")
+        self.assertEqual(describe_filter(bright), "☀️ bright lighting")
+        self.assertEqual(names(filter_rows(rows, parse("at night"))), ["dark-noon.jpg"])
+        self.assertEqual(names(filter_rows(rows, parse("during the day"))), ["bright-midnight.jpg"])
+
     def test_automatic_label_status_is_distinct_from_manual_review(self):
         self.assertIs(parse("labelled").automatically_labelled, True)
         self.assertIsNone(parse("manually labelled").automatically_labelled)

@@ -67,8 +67,8 @@ FILTER_EXAMPLES = {
         "in autumn": "Autumn",
     },
     "Lighting": {
-        "at night": "Night",
-        "during the day": "Day",
+        "dark": "Dark",
+        "bright": "Bright",
     },
     "Temperature": {
         "temperature below 0 °C": "Below 0 °C",
@@ -135,6 +135,9 @@ also sort after dated rows.
 
 ### Lighting and temperature
 
+Lighting filters use the recorded `lighting` value from image metadata, not
+the capture time. `dark` and `bright` select their respective values; rows
+without a recorded condition are excluded from both.
 Night terms: `at night`, `night`, `nighttime`, `nocturnal`, `in the dark`, and
 `dark`. Day terms: `during the day`, `by day`, `daylight`, `daytime`, and
 `bright`. `not at night` selects bright rows; `not during the day` selects dark
@@ -811,7 +814,7 @@ def describe_filter(gallery_filter):
             "in " + ", ".join(calendar.month_name[month] for month in sorted(f.months))
         )
     if f.lighting:
-        parts.append("🌙 night" if f.lighting == "dark" else "☀️ day")
+        parts.append("🌙 dark lighting" if f.lighting == "dark" else "☀️ bright lighting")
     if f.min_temperature is not None:
         parts.append(f"🌡️ > {f.min_temperature:g} °C")
     if f.max_temperature is not None:
@@ -1691,7 +1694,7 @@ async def build_gallery_page(
                 "Relevant species only",
                 "Show only wild boar of the last two weeks",
                 "Only foxes",
-                "Foxes at night in winter",
+                "Foxes in the dark in winter",
                 "Badgers at Sauloch in March 2025",
                 "Unlabelled images below 0 °C",
                 "Latest 20 misclassified",
