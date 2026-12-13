@@ -1550,8 +1550,15 @@ async def build_gallery_page(
 
     def load_gallery_data():
         rows = load_rows(csv_path)
+        distinct = []
+        by_image = {}
+        for row in rows:
+            records = by_image.setdefault(label_data.image_key(row), [])
+            if row not in records:
+                records.append(row)
+                distinct.append(row)
         local_images = image_paths(images_dir)
-        rows = with_visit_groups(rows_with_originals(rows, local_images))
+        rows = with_visit_groups(rows_with_originals(distinct, local_images))
         return rows, local_images
 
     try:
@@ -1801,9 +1808,10 @@ async def build_gallery_page(
             (row, source) for row, source in available
             if not selected_species or normalize_text(row_label(row)) in selected_species
         ]
-        missing = len(matches) - len(items)
+        item_keys = {label_data.image_key(row) for row, _ in items}
+        missing = len({label_data.image_key(row) for row in matches} - item_keys)
         summary.set_text(
-            f"{len(items)} images · {description}"
+            f"{len(item_keys)} images · {description}"
             + (f" · {missing} not available locally or in the cloud" if missing else "")
         )
         pages = max(1, math.ceil(len(items) / PAGE_SIZE))

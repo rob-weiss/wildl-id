@@ -2755,6 +2755,32 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 user.find(marker="gallery-species-all").click()
                 await user.should_see("1 images · at Pine · last 24 hours")
 
+    async def test_gallery_counts_distinct_photos_with_multiple_annotations(self):
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class", "manual_label"],
+            [
+                {"location_id": "Oak", "image_file": name,
+                 "timestamp_exif": "2026-01-01T12:00:00",
+                 "class": "fox", "manual_label": label}
+                for name, label in (
+                    ("shared.jpg", "fox"),
+                    ("shared.jpg", "fox"),
+                    ("shared.jpg", "badger"),
+                    ("other.jpg", "fox"),
+                )
+            ],
+        )
+        with patch.dict(
+            os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
+        ):
+            async with self.app_user("/gallery") as user:
+                await user.should_see("2 images · all images")
+                all_species = next(iter(user.find(marker="gallery-species-all").elements))
+                self.assertIn("(2)", all_species.text)
+                self.assertEqual(len(user.find(marker="thumbnail-info").elements), 3)
+                user.find(marker="gallery-species-badger").click()
+                await user.should_see("1 images ·")
+
     async def test_gallery_bird_classes_are_in_dropdown_not_quick_filters(self):
         self.write_csv(
             ["location_id", "image_file", "timestamp_exif", "class"],

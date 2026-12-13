@@ -567,6 +567,8 @@ read-only inside the container.
 ## Gallery
 
 Choose **Gallery** from the home page to browse the CSV's images, newest first.
+Identical records for the same image are displayed once; distinct annotations
+are preserved.
 Quick species buttons refine the current filter and support multiple selections;
 **All** clears the quick selection. Counts show available photos before applying
 the quick selection. Quick filters cover relevant species; bird, crow, and
