@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from src.background.job_control import exclusive_run
+from src.background.job_control import exclusive_run, request_path, request_run
 
 
 class ScheduledImagePublishTests(unittest.TestCase):
@@ -15,6 +15,14 @@ class ScheduledImagePublishTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.lock_path = Path(self.directory.name) / "mail-job.lock"
+        self.requests_dir = Path(self.directory.name) / "requests"
+        self.pause = Path(self.directory.name) / "image-publish.paused"
+        for name, value in (
+            ("REQUESTS_DIR", self.requests_dir), ("LOG_DIR", Path(self.directory.name)),
+        ):
+            patcher = patch.object(self.module, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_publisher_runs_while_image_job_lock_is_held(self):
         def publish():
@@ -47,6 +55,28 @@ class ScheduledImagePublishTests(unittest.TestCase):
             patch.object(self.module, "publish_main", return_value=1),
         ):
             self.assertEqual(self.module.main(), 1)
+
+    def test_paused_scheduled_publish_skips(self):
+        self.pause.touch()
+        with (
+            patch.object(self.module, "LOCK_PATH", self.lock_path),
+            patch.object(self.module, "publish_main") as publish,
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(self.module.main(), 0)
+        publish.assert_not_called()
+        self.assertIn("paused", output.getvalue())
+
+    def test_requested_publish_runs_while_paused(self):
+        self.pause.touch()
+        request_run("image-publish", self.requests_dir)
+        with (
+            patch.object(self.module, "LOCK_PATH", self.lock_path),
+            patch.object(self.module, "publish_main", return_value=0) as publish,
+        ):
+            self.assertEqual(self.module.main(), 0)
+        publish.assert_called_once_with()
+        self.assertFalse(request_path("image-publish", self.requests_dir).exists())
 
 
 if __name__ == "__main__":

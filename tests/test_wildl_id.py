@@ -23,9 +23,11 @@ class WildlifeCommandLineTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.lock_path = Path(temporary.name) / "mail-job.lock"
         self.pause_path = Path(temporary.name) / "mail-job.paused"
+        self.requests_dir = Path(temporary.name) / "requests"
         for name, value in (
             ("MAIL_LOCK_PATH", self.lock_path),
             ("MAIL_PAUSE_PATH", self.pause_path),
+            ("REQUESTS_DIR", self.requests_dir),
         ):
             path_patch = patch.object(wildl_id, name, value)
             path_patch.start()
@@ -55,6 +57,33 @@ class WildlifeCommandLineTests(unittest.TestCase):
             self.assertEqual(wildl_id.main(), 0)
 
         download.assert_called_once_with(organize=True)
+
+    def test_mail_request_runs_while_paused(self):
+        job_control = import_module("src.background.job_control")
+        self.pause_path.touch()
+        job_control.request_run("mail-job", self.requests_dir)
+        with (
+            patch.object(sys, "argv", ["wildl_id.py", "--download", "--notify"]),
+            patch.object(wildl_id, "download_images", return_value=True) as download,
+            patch.object(wildl_id, "send_alerts", return_value=True),
+            redirect_stdout(StringIO()),
+        ):
+            wildl_id.main()
+
+        download.assert_called_once_with(organize=True)
+        self.assertFalse(job_control.request_path("mail-job", self.requests_dir).exists())
+        self.assertTrue(self.pause_path.exists())
+
+    def test_label_run_consumes_labelling_request(self):
+        job_control = import_module("src.background.job_control")
+        job_control.request_run("labelling", self.requests_dir)
+        with (
+            patch.object(sys, "argv", ["wildl_id.py", "--label"]),
+            redirect_stdout(StringIO()),
+        ):
+            wildl_id.main()
+
+        self.assertFalse(job_control.request_path("labelling", self.requests_dir).exists())
 
     def test_download_skips_while_another_run_holds_lock(self):
         job_control = import_module("src.background.job_control")

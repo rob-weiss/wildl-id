@@ -11,7 +11,9 @@ from pathlib import Path
 from ..labelling.label_data import HUMAN_COLUMNS, METADATA_COLUMNS, image_key
 from ..labelling.organize_images import image_paths
 from ..labelling.publish_images import DEFAULT_PROFILE, DEFAULT_REGION, DEFAULT_STACK_NAME
-from .job_control import LOCK_PATH, LOG_DIR, exclusive_run
+from .job_control import (
+    LOCK_PATH, LOG_DIR, REQUESTS_DIR, consume_request, exclusive_run, is_paused, pause_path,
+)
 from .state_storage import write_json_atomic
 
 
@@ -194,7 +196,11 @@ def run_check(root, state_path, lock_path):
     return 0 if result["outcome"] == "complete" else 1
 
 
-def main():
+def main(requests_dir=None, log_dir=None):
+    requested = consume_request("data-consistency", requests_dir or REQUESTS_DIR)
+    if is_paused(pause_path("data-consistency", log_dir or LOG_DIR)) and not requested:
+        print("Automatic data-consistency runs are paused; skipping this run.")
+        return 0
     root = Path(__file__).resolve().parents[2]
     return run_check(root, LOG_DIR / "state/data-consistency.json", LOCK_PATH)
 

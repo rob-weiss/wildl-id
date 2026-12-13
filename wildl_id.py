@@ -42,7 +42,7 @@ from labelling.review_labels import DEFAULT_CSV
 from visualisation.evaluate_labels import main as visualisation_main
 from background.job_control import LOCK_PATH as MAIL_LOCK_PATH
 from background.job_control import PAUSE_PATH as MAIL_PAUSE_PATH
-from background.job_control import exclusive_run, is_paused
+from background.job_control import REQUESTS_DIR, consume_request, exclusive_run, is_paused
 
 # Keeps each scheduled mail run short; older backlog continues on later runs.
 MAX_LABELS_PER_RUN = 100
@@ -458,6 +458,10 @@ def main():
 
         if not (args.download or args.notify or args.organize or args.label or args.all):
             return run_actions(args)
+        if args.download:
+            args.manual = consume_request("mail-job", REQUESTS_DIR) or args.manual
+        elif args.label:
+            consume_request("labelling", REQUESTS_DIR)
         if args.download and is_paused(MAIL_PAUSE_PATH) and not args.manual:
             print("Automatic mail job is paused; skipping this run.")
             return 0

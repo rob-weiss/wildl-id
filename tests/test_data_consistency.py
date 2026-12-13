@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from src.background import data_consistency
-from src.background.job_control import exclusive_run
+from src.background.job_control import exclusive_run, request_path, request_run
 
 
 class LocalConsistencyTest(unittest.TestCase):
@@ -208,3 +208,28 @@ class LocalConsistencyTest(unittest.TestCase):
         ):
             self.assertEqual(data_consistency.run_check(self.root, state, self.root / "job.lock"), 1)
         self.assertIn("changed", json.loads(state.read_text())["error"])
+
+
+class ConsistencyScheduleTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.requests = self.root / "requests"
+        (self.root / "data-consistency.paused").touch()
+
+    def test_paused_scheduled_check_skips(self):
+        with patch.object(data_consistency, "run_check") as run_check:
+            self.assertEqual(
+                data_consistency.main(requests_dir=self.requests, log_dir=self.root), 0
+            )
+        run_check.assert_not_called()
+
+    def test_requested_check_runs_while_paused(self):
+        request_run("data-consistency", self.requests)
+        with patch.object(data_consistency, "run_check", return_value=0) as run_check:
+            self.assertEqual(
+                data_consistency.main(requests_dir=self.requests, log_dir=self.root), 0
+            )
+        run_check.assert_called_once()
+        self.assertFalse(request_path("data-consistency", self.requests).exists())
