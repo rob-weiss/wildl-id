@@ -426,7 +426,8 @@ emojis always cover the last 24 hours, and its wind arcs always cover the next
 five forecast hours. This view has no day or wind-window controls. The map and
 the top-three seat ranking use the same wind result. Sightings refresh every
 minute and wind refreshes every 15 minutes. Click a camera marker or its label
-on either map to open the gallery filtered to that exact location.
+on either map to open the gallery filtered to that exact location and rolling
+sighting window. When sightings are off, the gallery filters only by location.
 
 Open `/map` for camera locations on Esri World Imagery satellite tiles.
 Permanent site labels include one emoji per relevant species seen within the

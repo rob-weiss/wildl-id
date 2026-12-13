@@ -519,8 +519,11 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
 
     def label_markers() -> None:
         state["map_ready"] = True
+        days = 1 if compact else int(sighting_days.value)
         for camera, marker in markers:
             url = "/gallery?location=" + urllib.parse.quote(camera.location_id, safe="")
+            if days:
+                url += f"&hours={days * 24}"
             marker.run_method(
                 "bindTooltip",
                 f'<a href="{html.escape(url, quote=True)}" '
@@ -535,10 +538,11 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             )
 
     def initialize_markers() -> None:
-        for camera, marker in markers:
-            url = "/gallery?location=" + urllib.parse.quote(camera.location_id, safe="")
+        for _, marker in markers:
             marker.run_method(
-                ":on", json.dumps("click"), f"() => window.location.assign({json.dumps(url)})"
+                ":on", json.dumps("click"),
+                "(event) => window.location.assign("
+                "event.target.getTooltip().getElement().querySelector('a').href)",
             )
         label_markers()
 

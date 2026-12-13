@@ -1309,7 +1309,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             patch.object(camera_map, "fetch_wind", return_value={}),
             patch("nicegui.ui.timer"),
         ):
-            for path, map_marker in (("/", "home-camera-map"), ("/map", "camera-map")):
+            for path, map_marker, hours in (
+                ("/", "home-camera-map", 24),
+                ("/map", "camera-map", 168),
+            ):
                 with self.subTest(path=path):
                     async with self.app_user(path) as user:
                         leaflet = next(iter(user.find(marker=map_marker).elements))
@@ -1321,9 +1324,70 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                             user.find(marker=map_marker).trigger("init", {})
                         self.assertTrue(any(
                             call.args[0] == ":on"
-                            and "/gallery?location=Fuchs%20%26%20Eiche" in call.args[2]
+                            and "getTooltip()" in call.args[2]
                             for call in calls.call_args_list
                         ))
+                        self.assertTrue(any(
+                            call.args[0] == "bindTooltip"
+                            and f"location=Fuchs%20%26%20Eiche&amp;hours={hours}"
+                            in call.args[1]
+                            for call in calls.call_args_list
+                        ))
+                        if path == "/map":
+                            slider = next(iter(user.find(marker="sighting-days").elements))
+                            with patch.object(type(marker), "run_method") as calls:
+                                slider.set_value(1)
+                            self.assertTrue(any(
+                                call.args[0] == "bindTooltip"
+                                and "location=Fuchs%20%26%20Eiche&amp;hours=24"
+                                in call.args[1]
+                                for call in calls.call_args_list
+                            ))
+                            with patch.object(type(marker), "run_method") as calls:
+                                slider.set_value(0)
+                            self.assertTrue(any(
+                                call.args[0] == "bindTooltip"
+                                and "/gallery?location=Fuchs%20%26%20Eiche" in call.args[1]
+                                and "hours=" not in call.args[1]
+                                for call in calls.call_args_list
+                            ))
+
+    async def test_map_gallery_window_uses_rolling_hours_and_exact_location(self):
+        now = datetime.now().astimezone()
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class"],
+            [
+                {"location_id": location, "image_file": name,
+                 "timestamp_exif": (now - timedelta(hours=hours)).isoformat(),
+                 "class": "fox"}
+                for location, name, hours in (
+                    ("Fuchs & Eiche", "recent.jpg", 2),
+                    ("Fuchs & Eiche", "old.jpg", 25),
+                    ("Fuchs & Eiche Ost", "other.jpg", 2),
+                )
+            ],
+        )
+        with patch.dict(
+            os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
+        ):
+            async with self.app_user(
+                "/gallery?location=Fuchs%20%26%20Eiche&hours=24"
+            ) as user:
+                await user.should_see("1 images · at Fuchs & Eiche · last 24 hours")
+                prompt = next(iter(user.find(kind=ui.input, content="Smart filter").elements))
+                self.assertEqual(prompt.value, "at Fuchs & Eiche last 24 hours")
+                user.find(kind=ui.select, content="Species").click()
+                user.find("🦊 fox").click()
+                await user.should_see(
+                    "1 images · only 🦊 fox · at Fuchs & Eiche · last 24 hours"
+                )
+
+    async def test_gallery_rejects_invalid_map_time_windows(self):
+        async with self.http_client() as client:
+            for hours in (0, -1, 2161):
+                with self.subTest(hours=hours):
+                    response = await client.get(f"/gallery?location=Oak&hours={hours}")
+                    self.assertEqual(response.status_code, 422)
 
     async def test_gallery_location_query_selects_only_exact_site(self):
         from urllib.parse import quote

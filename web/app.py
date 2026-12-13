@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from nicegui import ui
@@ -22,7 +22,7 @@ from src.labelling.species import RECENT_SPECIES, pluralize_species, species_emo
 from web import background, gallery, sightings_chat
 from web.ballistics import build_ballistics_page
 from web.branding import brand_svg
-from web.camera_map import build_best_seats, build_camera_map_page
+from web.camera_map import MAX_SIGHTING_DAYS, build_best_seats, build_camera_map_page
 from web.gallery import LOCAL_IMAGE_ROUTE, build_gallery_page, build_recent_gallery
 from web.predictions import build_predictions_page
 from web.visualisations import (
@@ -691,12 +691,15 @@ def review_page() -> None:
 
 
 @ui.page("/gallery", response_timeout=60)
-async def gallery_page(location: str | None = None, q: str | None = None) -> None:
+async def gallery_page(
+    location: str | None = None, q: str | None = None,
+    hours: int | None = Query(default=None, ge=1, le=MAX_SIGHTING_DAYS * 24),
+) -> None:
     add_navigation("/gallery")
     add_brand_logo()
     await build_gallery_page(
         DEFAULT_CSV, image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
-        location=location, search=q,
+        location=location, search=q, hours=hours,
     )
 
 

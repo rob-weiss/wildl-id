@@ -1540,7 +1540,7 @@ async def build_recent_gallery(
 
 async def build_gallery_page(
     csv_path, images_dir=None, image_base_url=None, today=None, location=None,
-    search=None,
+    search=None, hours=None,
 ):
     ui.label("Gallery").classes("text-xl font-semibold")
     images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
@@ -1577,6 +1577,8 @@ async def build_gallery_page(
         location = nfc(location)
         location_options.setdefault(f"at {location}", location)
     date_options = dict(FILTER_EXAMPLES["Dates"])
+    if hours is not None:
+        date_options[f"last {hours} hours"] = f"Last {hours} hours"
     years = {taken.year for row in rows if (taken := row_datetime(row)) is not None}
     date_options.update({f"in {year}": str(year) for year in sorted(years)})
     date_options.update(
@@ -1608,7 +1610,12 @@ async def build_gallery_page(
             "remain below."
         ).classes("text-sm text-gray-600")
         selections = {"Locations": [f"at {location}"]} if location is not None else {}
-        selection_prompt = f"at {location}" if location is not None else None
+        if hours is not None:
+            selections["Dates"] = [f"last {hours} hours"]
+        selection_prompt = " ".join(
+            fragment for category in ("Locations", "Dates")
+            for fragment in selections.get(category, [])
+        ) or None
         if selection_prompt is not None:
             prompt.value = selection_prompt
         elif search is not None:
@@ -1658,7 +1665,10 @@ async def build_gallery_page(
                     label=category,
                     multiple=multiple,
                     clearable=True,
-                    value=selections.get(category, [] if multiple else None),
+                    value=(
+                        selections.get(category, []) if multiple
+                        else next(iter(selections.get(category, [])), None)
+                    ),
                     on_change=lambda event, category=category: update_selection(
                         category, event.value
                     ),
