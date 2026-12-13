@@ -14,6 +14,7 @@ from nicegui import ui
 from src.alerting import notification_log
 from src.alerting.push_alerts import CAMERA_TIME
 from src.background import job_control
+from src.labelling.colours import GOLD, GREEN, RED
 from src.labelling.label_data import format_date, format_datetime, image_key
 from src.labelling.review_app import IMAGES_DIR, ReviewApp
 from src.labelling.review_labels import DEFAULT_CSV
@@ -80,7 +81,11 @@ def add_brand_logo() -> None:
 
 
 def add_navigation(current_path: str) -> None:
-    ui.colors(primary="#214a3a")
+    ui.colors(primary="#214a3a", positive=GREEN, warning=GOLD, negative=RED)
+    ui.add_head_html(
+        f"<style>:root {{ --wildl-red: {RED}; --wildl-gold: {GOLD}; "
+        f"--wildl-green: {GREEN}; }}</style>"
+    )
     ui.add_head_html(
         """<style>
         body {
@@ -93,6 +98,10 @@ def add_navigation(current_path: str) -> None:
         }
         a:not(.q-item):not(.q-btn) { color: #53675d; }
         a:not(.q-item):not(.q-btn):hover { color: #214a3a; }
+        .palette-warning, .status-warning {
+            color: color-mix(in srgb, var(--wildl-gold) 55%, black);
+        }
+        .q-notification.bg-positive, .q-notification.bg-warning { color: #1f2937; }
         .gallery-thumbnail:hover, .gallery-thumbnail:focus-within {
             box-shadow: 0 0 0 2px #52694b66, 0 6px 16px #214a3a33;
             filter: brightness(1.05);
@@ -397,7 +406,7 @@ def build_hunting_seasons() -> None:
             extension = (
                 f'<span title="16. Feb 27 – 28. Feb 27 in qualifying managed areas only" '
                 f'style="position:absolute;left:{extension_left:.3f}%;width:{extension_width:.3f}%;'
-                'height:12px;background:#b9a565;border-radius:0 4px 4px 0"></span>'
+                f'height:12px;background:{GOLD};border-radius:0 4px 4px 0"></span>'
             )
         rows.append(
             '<div style="display:grid;grid-template-columns:190px 1fr;'
@@ -406,7 +415,7 @@ def build_hunting_seasons() -> None:
             f'<br><small style="color:#53675d;padding-left:1.8em">{dates}</small></div>'
             '<div style="position:relative;height:12px;background:#e8ede8;border-radius:4px">'
             f'<span title="{label}: {dates}" style="position:absolute;left:{left:.3f}%;'
-            f'width:{width:.3f}%;height:12px;background:#6c9b64;border-radius:4px"></span>'
+            f'width:{width:.3f}%;height:12px;background:{GREEN};border-radius:4px"></span>'
             f'{extension}</div></div>'
         )
     months = (
@@ -431,7 +440,7 @@ def build_hunting_seasons() -> None:
             '<div style="position:absolute;left:190px;right:0;top:0;bottom:32px;'
             'pointer-events:none;z-index:1">'
             f'<span aria-label="{label}" style="position:absolute;left:{position:.3f}%;'
-            'top:0;bottom:0;border-left:2px solid #a84235"></span></div>'
+            f'top:0;bottom:0;border-left:2px solid {RED}"></span></div>'
         )
 
     def summary_icons(today: date) -> str:
@@ -750,12 +759,14 @@ def status_page() -> None:
                       border-bottom: 1px solid #edf1ed; }
         .status-row:last-child { border-bottom: 0; }
         .status-value { overflow-wrap: anywhere; min-width: 0; }
-        .status-warning { color: #854d0e; }
         .status-findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
                            gap: 0.5rem; width: 100%; }
         .status-finding { background: #f5f8f5; border: 1px solid #e3ebe3;
                           border-radius: 8px; overflow-wrap: anywhere; }
-        .status-finding-attention { background: #fff9ec; border-color: #f1dfb6; }
+        .status-finding-attention {
+            background: color-mix(in srgb, var(--wildl-gold) 10%, white);
+            border-color: color-mix(in srgb, var(--wildl-gold) 40%, white);
+        }
         @media (max-width: 700px) {
             .status-grid, .status-findings { grid-template-columns: minmax(0, 1fr); }
             .status-grid-wide { grid-column: auto; }
@@ -778,10 +789,10 @@ def status_page() -> None:
                     value=not background.mail_job_status().paused,
                     on_change=lambda event: job_control.set_paused(not event.value),
                 ).mark("automatic-runs")
-                ui.button("Run now", icon="play_arrow", on_click=start_mail_job).props(
-                    "no-caps"
-                ).mark("run-now")
-                ui.button(
+                run_button = ui.button(
+                    "Run now", icon="play_arrow", on_click=start_mail_job
+                ).props("no-caps").mark("run-now")
+                relabel_button = ui.button(
                     "Label all pending with latest model",
                     icon="model_training",
                     on_click=start_labelling_job,
@@ -789,7 +800,15 @@ def status_page() -> None:
             mail_job_details()
         service_details(expanded_findings)
         build_notification_status()
+
+    def refresh_mail_controls() -> None:
+        idle = all(background.job_state(job) == "idle" for job in ("mail-job", "labelling"))
+        run_button.set_enabled(idle)
+        relabel_button.set_enabled(idle)
+
+    refresh_mail_controls()
     ui.timer(5, mail_job_details.refresh)
+    ui.timer(5, refresh_mail_controls)
     ui.timer(5, service_details.refresh)
 
 
@@ -803,6 +822,28 @@ def start_labelling_job() -> None:
     mail_job_details.refresh()
 
 
+def request_host_job(job: str) -> None:
+    ui.notify(background.request_job(job))
+    service_details.refresh()
+
+
+def job_controls(job: str, label: str) -> str:
+    """Show a job's automatic-run switch and Run now button; return its state."""
+    state = background.job_state(job)
+    pause_file = job_control.pause_path(job)
+    with ui.row().classes("w-full items-center gap-3"):
+        ui.switch(
+            label,
+            value=not job_control.is_paused(pause_file),
+            on_change=lambda event: job_control.set_paused(not event.value, pause_file),
+        ).mark(f"automatic-{job}")
+        button = ui.button(
+            "Run now", icon="play_arrow", on_click=lambda: request_host_job(job)
+        ).props("no-caps").mark(f"run-{job}")
+        button.set_enabled(state == "idle")
+    return state
+
+
 @ui.refreshable
 def mail_job_details() -> None:
     status = background.mail_job_status()
@@ -814,8 +855,13 @@ def mail_job_details() -> None:
         state = f"Running (pid {status.running_pid})"
     if status.paused:
         state += " · automatic runs paused"
+    requested = any(
+        background.job_state(job) == "requested" for job in ("mail-job", "labelling")
+    )
     with ui.element("div").classes("w-full"):
         status_row("Current job", state)
+        if requested:
+            status_row("Manual run", "Run requested")
         if status.service_state:
             status_row(
                 "Last service result", status.service_state,
@@ -877,6 +923,8 @@ def service_details(expanded_findings: dict[str, bool]) -> None:
         if image_status:
             with ui.card().classes("status-panel w-full gap-1"):
                 ui.label("Image publishing").classes("text-lg font-semibold")
+                if job_controls("image-publish", "Automatic daily publishing") == "requested":
+                    status_row("Manual run", "Run requested")
                 scheduler, next_run, result = image_status
                 status_row("Scheduler", scheduler, warning=status_needs_attention(scheduler))
                 status_row("Next publish", next_run, warning=status_needs_attention(next_run))
@@ -884,6 +932,8 @@ def service_details(expanded_findings: dict[str, bool]) -> None:
         if schedule := background.consistency_schedule():
             with ui.card().classes("status-panel status-grid-wide w-full gap-2"):
                 ui.label("Data consistency").classes("text-lg font-semibold")
+                if job_controls("data-consistency", "Automatic daily check") == "requested":
+                    status_row("Manual run", "Run requested")
                 scheduler, next_run, job = schedule
                 result = background.consistency_result()
                 status_row("Scheduler", scheduler, warning=status_needs_attention(scheduler))

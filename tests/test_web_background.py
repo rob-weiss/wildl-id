@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from src.background import job_control
 from web import background
 
 job_control = import_module("src.background.job_control")
@@ -182,11 +183,36 @@ class BackgroundStatusTests(unittest.TestCase):
 
         self.assertEqual(message, "Mail job is already running")
 
-    def test_linux_manual_run_bypasses_automatic_pause(self):
-        snapshot = self.root / "services.json"
-        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
-            message = background.run_now(self.plist, self.lock)
-        self.assertIn("wildl_id.py --download --notify --manual", message)
+    def test_linux_run_now_writes_mail_request(self):
+        requests = self.root / "requests"
+        with (
+            patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(self.root / "host.json")}),
+            patch.object(job_control, "REQUESTS_DIR", requests),
+        ):
+            self.assertEqual(background.run_now(self.plist, self.lock), "Mail job requested")
+            self.assertEqual(background.run_labelling_now(self.plist, self.lock), "Labelling requested")
+        self.assertTrue((requests / "mail-job").exists())
+        self.assertTrue((requests / "labelling").exists())
+
+    def test_second_request_reports_already_requested(self):
+        requests = self.root / "requests"
+        self.assertEqual(background.request_job("image-publish", requests), "Image publishing requested")
+        self.assertEqual(
+            background.request_job("image-publish", requests), "Image publishing is already requested"
+        )
+        self.assertEqual(background.job_state("image-publish", requests), "requested")
+
+    def test_running_job_is_not_requested(self):
+        requests = self.root / "requests"
+        host = self.root / "host.json"
+        host.write_text(json.dumps({"checked": time.time(), "image_job": "running (pid 5)"}))
+        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(host)}):
+            self.assertEqual(background.job_state("image-publish", requests), "running")
+            self.assertEqual(
+                background.request_job("image-publish", requests),
+                "Image publishing is already running",
+            )
+        self.assertFalse((requests / "image-publish").exists())
 
     def test_manual_relabelling_starts_label_command_without_download(self):
         calls = []

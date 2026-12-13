@@ -234,6 +234,47 @@ def agent_status(label, runner=subprocess.run):
     return f"{state} (pid {fields['pid']})" if "pid" in fields else state
 
 
+JOB_TITLES = {
+    "mail-job": "Mail job",
+    "labelling": "Labelling",
+    "image-publish": "Image publishing",
+    "data-consistency": "Consistency check",
+}
+JOB_HOST_KEYS = {
+    "mail-job": "mail_job",
+    "labelling": "labelling_job",
+    "image-publish": "image_job",
+    "data-consistency": "consistency_job",
+}
+
+
+def job_state(job, requests_dir=None, lock_path=None):
+    """Return "requested", "running", or "idle" for one host job."""
+    requests_dir = job_control.REQUESTS_DIR if requests_dir is None else requests_dir
+    if job_control.request_path(job, requests_dir).exists():
+        return "requested"
+    if os.environ.get("WILDL_ID_HOST_STATUS"):
+        if _host_status(JOB_HOST_KEYS[job]).startswith("running"):
+            return "running"
+    elif job in ("mail-job", "labelling"):
+        lock_path = job_control.LOCK_PATH if lock_path is None else lock_path
+        if job_control.running_pid(lock_path) is not None:
+            return "running"
+    return "idle"
+
+
+def request_job(job, requests_dir=None):
+    """Ask the host to start one manual run of a job."""
+    requests_dir = job_control.REQUESTS_DIR if requests_dir is None else requests_dir
+    title = JOB_TITLES[job]
+    state = job_state(job, requests_dir)
+    if state == "running":
+        return f"{title} is already running"
+    if state == "requested" or not job_control.request_run(job, requests_dir):
+        return f"{title} is already requested"
+    return f"{title} requested"
+
+
 def run_now(
     plist_path=LAUNCH_AGENTS_DIR / f"{MAIL_AGENT}.plist",
     lock_path=job_control.LOCK_PATH,
@@ -243,7 +284,7 @@ def run_now(
     if job_control.running_pid(lock_path) is not None:
         return "Mail job is already running"
     if os.environ.get("WILDL_ID_HOST_STATUS"):
-        return "Run on the Pi: .venv/bin/python wildl_id.py --download --notify --manual"
+        return request_job("mail-job")
     plist = _plist(plist_path)
     if plist is None:
         return "Mail job is not installed on this machine"
@@ -269,7 +310,7 @@ def run_labelling_now(
     if job_control.running_pid(lock_path) is not None:
         return "Mail job is already running"
     if os.environ.get("WILDL_ID_HOST_STATUS"):
-        return "Run on the Pi: .venv/bin/python wildl_id.py --label"
+        return request_job("labelling")
     plist = _plist(plist_path)
     if plist is None:
         return "Mail job is not installed on this machine"

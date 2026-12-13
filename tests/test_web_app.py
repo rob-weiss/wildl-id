@@ -437,6 +437,13 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             background_patch = patch.object(background, name, value)
             background_patch.start()
             self.addCleanup(background_patch.stop)
+        for name, value in (
+            ("LOCK_PATH", self.root / "mail-job.lock"),
+            ("REQUESTS_DIR", self.root / "requests"),
+        ):
+            job_control_patch = patch.object(web_app.job_control, name, value)
+            job_control_patch.start()
+            self.addCleanup(job_control_patch.stop)
 
     @asynccontextmanager
     async def http_client(self):
@@ -1057,6 +1064,70 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
 
         start.assert_called_once_with()
 
+    def patch_host_job_tiles(self):
+        for name, value in (
+            ("image_publish_status", ("active (waiting)", "tomorrow", "finished")),
+            ("consistency_schedule", ("active (waiting)", "tomorrow", "finished")),
+        ):
+            tile_patch = patch.object(background, name, return_value=value)
+            tile_patch.start()
+            self.addCleanup(tile_patch.stop)
+
+    async def assert_job_switch_pauses_and_resumes(self, job, marker):
+        self.patch_host_job_tiles()
+        with patch.object(web_app.job_control, "set_paused") as set_paused:
+            async with self.app_user("/status") as user:
+                await user.should_see("Data consistency")
+                switch = next(iter(user.find(marker=marker).elements))
+                switch.value = False
+                switch.value = True
+
+        path = web_app.job_control.pause_path(job)
+        self.assertEqual(
+            [call.args for call in set_paused.call_args_list], [(True, path), (False, path)]
+        )
+
+    async def assert_job_run_now_requests_job(self, job, marker, message):
+        self.patch_host_job_tiles()
+        with (
+            patch.object(background, "job_state", return_value="idle"),
+            patch.object(background, "request_job", return_value=message) as request,
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("Data consistency")
+                user.find(marker=marker).click()
+                await user.should_see(message)
+
+        request.assert_called_once_with(job)
+
+    async def test_publish_switch_pauses_and_resumes(self):
+        await self.assert_job_switch_pauses_and_resumes(
+            "image-publish", "automatic-image-publish"
+        )
+
+    async def test_publish_run_now_requests_job(self):
+        await self.assert_job_run_now_requests_job(
+            "image-publish", "run-image-publish", "Image publishing requested"
+        )
+
+    async def test_consistency_switch_pauses_and_resumes(self):
+        await self.assert_job_switch_pauses_and_resumes(
+            "data-consistency", "automatic-data-consistency"
+        )
+
+    async def test_consistency_run_now_requests_job(self):
+        await self.assert_job_run_now_requests_job(
+            "data-consistency", "run-data-consistency", "Consistency check requested"
+        )
+
+    async def test_run_now_disabled_while_requested(self):
+        self.patch_host_job_tiles()
+        with patch.object(background, "job_state", return_value="requested"):
+            async with self.app_user("/status") as user:
+                await user.should_see("Run requested")
+                button = next(iter(user.find(marker="run-image-publish").elements))
+                self.assertFalse(button.enabled)
+
     async def test_navigation_header_keeps_height_and_shows_one_logo_per_state(self):
         async with self.app_user("/") as user:
             header = next(iter(user.find(marker="navigation-header").elements))
@@ -1623,7 +1694,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     ],
                     [(1, "camera1", "150°", "2 foxes 🦊, 1 badger 🦡")],
                 )
-                self.assertEqual(table.rows[0]["colour"], "#22c55e66")
+                self.assertEqual(table.rows[0]["colour"], "#6c9b6466")
                 self.assertNotIn(
                     "polyline", [layer.to_dict()["type"] for layer in leaflet.layers]
                 )
@@ -1825,8 +1896,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     user.find(marker="seat-rank").elements, key=lambda row: row.id
                 )
                 self.assertEqual(len(rows), 2)
-                self.assertIn("#22c55e", rows[0]._style["background-color"])
-                self.assertIn("#ef4444", rows[1]._style["background-color"])
+                self.assertIn("#6c9b64", rows[0]._style["background-color"])
+                self.assertIn("#a84235", rows[1]._style["background-color"])
                 slider = next(iter(user.find(marker="wind-hour").elements))
                 self.assertEqual(slider.props["max"], 2)
                 slider.set_value(2)
@@ -4030,7 +4101,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     image.content.split('stroke="')[1].split('"', maxsplit=1)[0]
                     for image in images
                 }
-                self.assertEqual(colors, {"#f9a825", "#1565c0", "#2e7d32", "#c62828"})
+                self.assertEqual(colors, {"#b9a565", "#1565c0", "#6c9b64", "#a84235"})
                 self.assertTrue(all("<text" not in image.content for image in images))
                 user.find(kind=ui.interactive_image).click()
                 viewer_image = next(
