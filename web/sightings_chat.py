@@ -1,13 +1,12 @@
 """Read-only, validated queries over existing sighting labels."""
 
-from datetime import date
 from pathlib import Path
 import re
 
 from nicegui import run, ui
 from src.labelling.label_data import image_key
 from web import hailo_bridge
-from web.gallery import GalleryFilter, filter_rows, label_terms, load_rows, normalize_text, row_datetime, row_label
+from web.gallery import describe_filter, filter_rows, load_rows, normalize_text, parse_filter_prompt, row_datetime, row_label
 
 MAX_QUESTION_LENGTH = 500
 
@@ -16,56 +15,26 @@ def parse_question(question):
     if not isinstance(question, str) or len(question) > MAX_QUESTION_LENGTH:
         raise ValueError("Questions must be at most 500 characters")
     text = question.strip().rstrip("?").strip()
-    date_match = re.search(
-        r"\s+from\s+(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})$",
-        text, re.IGNORECASE,
-    )
-    dates = {}
-    if date_match:
-        dates = {"start": date_match.group(1), "end": date_match.group(2)}
-        text = text[:date_match.start()]
-    location_match = re.search(r"\s+at\s+(.+)$", text, re.IGNORECASE)
-    location = {}
-    if location_match:
-        location = {"location": location_match.group(1).strip()}
-        text = text[:location_match.start()]
-    latest = re.fullmatch(r"when was the last (.+?) sighting", text, re.IGNORECASE)
-    count = re.fullmatch(r"how many (?:images|photos) of (.+)", text, re.IGNORECASE)
+    latest = re.fullmatch(r"when was the last (.+?) sighting(.*)", text, re.IGNORECASE)
+    if not latest:
+        latest = re.fullmatch(
+            r"when (?:did|were|was) (.+?) last (?:seen|appear|spotted)(.*)",
+            text, re.IGNORECASE,
+        )
+    count = re.fullmatch(r"how many (?:images of |photos of )?(.+)", text, re.IGNORECASE)
     if latest:
-        return {"action": "latest", "species": latest.group(1), **location, **dates}
+        return "latest", latest.group(1) + latest.group(2)
     if count:
-        return {"action": "count", "species": count.group(1), **location, **dates}
+        return "count", count.group(1)
     raise ValueError("Try 'When was the last fox sighting?' or 'How many images of fox?'")
 
 
-def answer_query(rows, intent):
-    allowed = {"action", "species", "location", "start", "end"}
-    if not isinstance(intent, dict) or set(intent) - allowed:
-        raise ValueError("Unsupported query")
-    action = intent.get("action")
-    species = intent.get("species")
-    if action not in {"latest", "count"} or not isinstance(species, str) or not species.strip():
-        raise ValueError("Specify a species and ask for the latest sighting or a count")
+def answer_query(rows, action, query):
     labels = {row_label(row) for row in rows if row_label(row)}
-    selected_labels = label_terms(labels).get(normalize_text(species.strip()))
-    if not selected_labels:
-        raise ValueError("Unknown or ambiguous species")
     locations = {row.get("location_id", "") for row in rows if row.get("location_id")}
-    location = intent.get("location")
-    selected_locations = set()
-    if location is not None:
-        if not isinstance(location, str) or not location.strip():
-            raise ValueError("Invalid location")
-        selected_locations = {name for name in locations if normalize_text(name) == normalize_text(location)}
-        if len(selected_locations) != 1:
-            raise ValueError("Unknown or ambiguous location")
-    try:
-        start = date.fromisoformat(intent["start"]) if intent.get("start") else None
-        end = date.fromisoformat(intent["end"]) if intent.get("end") else None
-    except (ValueError, TypeError):
-        raise ValueError("Invalid date") from None
-    if start and end and start > end:
-        raise ValueError("Start date must not be after end date")
+    filters = parse_filter_prompt(query, labels, locations, strict=True)
+    if filters.oldest_first or filters.limit is not None:
+        raise ValueError("Ordering and result limits are not supported in chat")
     signatures = {}
     conflicts = set()
     complete_rows = [
@@ -79,28 +48,24 @@ def answer_query(rows, intent):
         if key in signatures and signatures[key] != signature:
             conflicts.add(key)
         signatures[key] = signature
-    filters = GalleryFilter(labels=selected_labels, locations=selected_locations, start=start, end=end)
     matching = filter_rows([row for row in complete_rows if image_key(row) not in conflicts], filters)
     notice = " Conflicting image records were excluded." if conflicts else ""
     if len(complete_rows) != len(rows):
         notice += " Incomplete image records were excluded."
-    description = ", ".join(sorted(selected_labels))
-    if selected_locations:
-        description += " at " + next(iter(selected_locations))
-    if start or end:
-        description += f" ({start or 'earliest'} to {end or 'latest'})"
+    description = describe_filter(filters)
     if action == "count":
         count = len({image_key(row) for row in matching})
         return f"{description}: {count} image{'s' if count != 1 else ''}.{notice}"
     for row in matching:
         taken = row_datetime(row)
         if taken:
-            return f"Latest {row_label(row)}: {taken.isoformat(timespec='minutes')} at {row.get('location_id', 'unknown location')}.{notice}"
+            return f"Latest {row_label(row)}: {taken.isoformat(timespec='minutes')} at {row.get('location_id', 'unknown location')} (filters: {description}).{notice}"
     return f"No dated sightings found for {description}.{notice}"
 
 
 def prepare_answer(rows, question, explain):
-    facts = answer_query(rows, parse_question(question))
+    action, query = parse_question(question)
+    facts = answer_query(rows, action, query)
     messages = [
         {"role": "system", "content": (
             "Explain the supplied wildlife sighting facts briefly. Do not invent "
@@ -115,8 +80,8 @@ def build_sightings_chat(csv_path):
     with ui.column().classes("w-full max-w-3xl mx-auto gap-4"):
         ui.label("Sightings chat").classes("text-2xl font-semibold")
         ui.label(
-            "Ask: When was the last fox sighting? Or: How many images of fox? "
-            "Optionally add 'at LOCATION' and 'from YYYY-MM-DD to YYYY-MM-DD'."
+            "Ask: When was the last fox sighting? Or: How many foxes at night? "
+            "Use gallery search filters for species, locations, dates and more."
         )
         ui.label(
             "The verified facts are authoritative. Model commentary may contain errors."

@@ -142,9 +142,12 @@ LAN or internet. There is no login, so other local processes may access it.
 
 Both site modes include **Sightings chat**. Each page load starts an empty
 conversation; messages are not saved and are not shared between pages.
-Ask `When was the last fox sighting?` or `How many images of fox?`.
-Optionally append `at LOCATION` and `from YYYY-MM-DD to YYYY-MM-DD`, in that
-order. Other questions are rejected rather than silently dropping conditions.
+Ask `When were foxes last seen at Sauloch?` or
+`How many foxes at night in 2026?`. Chat uses the same species, location,
+date, lighting, temperature and review filters as gallery search. Filters
+are shown with the answer. Unsupported wording, conflicting conditions and
+result limits are rejected rather than silently dropped. Counts are images,
+not animals. Gallery search itself still ignores unrecognized words.
 
 Verified facts come from the existing labels, using manual labels where
 available. Counts are photos, not individual animals or visits. Conflicting or

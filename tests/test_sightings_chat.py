@@ -17,26 +17,24 @@ class SightingsQueryTests(unittest.TestCase):
         ]
 
     def test_latest_uses_manual_labels_and_latest_valid_timestamp(self):
-        result = answer_query(self.rows, {"action": "latest", "species": "fox"})
+        result = answer_query(self.rows, "latest", "fox")
         self.assertIn("2026-01-04", result)
         self.assertIn("Pine", result)
 
     def test_count_is_unique_images_with_location_filter(self):
-        result = answer_query(
-            self.rows, {"action": "count", "species": "fox", "location": "Oak"}
-        )
+        result = answer_query(self.rows, "count", "fox at Oak")
         self.assertIn("1 image", result)
         self.assertIn("Oak", result)
 
     def test_unknown_species_does_not_broaden_query(self):
         with self.assertRaises(ValueError):
-            answer_query(self.rows, {"action": "count", "species": "elephant"})
+            answer_query(self.rows, "count", "elephant")
 
     def test_conflicting_image_labels_are_not_reported_as_verified(self):
         self.rows.append({"location_id": "Pine", "image_file": "c.jpg",
                           "class": "hare", "manual_label": "",
                           "timestamp_exif": "2026-01-04T10:00:00"})
-        result = answer_query(self.rows, {"action": "count", "species": "fox"})
+        result = answer_query(self.rows, "count", "fox")
         self.assertIn("1 image", result)
         self.assertIn("conflict", result.lower())
 
@@ -44,7 +42,7 @@ class SightingsQueryTests(unittest.TestCase):
         self.rows.append({"location_id": "Pine", "image_file": "c.jpg",
                           "class": "fox", "manual_label": "",
                           "timestamp_exif": "2026-01-05T10:00:00"})
-        result = answer_query(self.rows, {"action": "latest", "species": "fox"})
+        result = answer_query(self.rows, "latest", "fox")
         self.assertIn("2026-01-02", result)
         self.assertIn("conflict", result.lower())
 
@@ -52,21 +50,16 @@ class SightingsQueryTests(unittest.TestCase):
         self.rows.append({"location_id": "Pine", "image_file": "",
                           "class": "fox", "manual_label": "",
                           "timestamp_exif": "2026-01-05T10:00:00"})
-        result = answer_query(self.rows, {"action": "count", "species": "fox"})
+        result = answer_query(self.rows, "count", "fox")
         self.assertIn("2 images", result)
         self.assertIn("incomplete", result.lower())
 
-    def test_unexpected_query_fields_are_rejected(self):
-        with self.assertRaises(ValueError):
-            answer_query(self.rows, {"action": "count", "species": "fox", "delete": True})
-
     def test_species_with_unrecognized_restriction_is_not_broadened(self):
         with self.assertRaises(ValueError):
-            answer_query(self.rows, {"action": "count", "species": "fox except albinos"})
+            answer_query(self.rows, "count", "fox except albinos")
 
     def test_latest_question(self):
-        self.assertEqual(parse_question("When was the last fox sighting?"),
-                         {"action": "latest", "species": "fox"})
+        self.assertEqual(parse_question("When was the last fox sighting?"), ("latest", "fox"))
 
     def test_oversized_question_is_rejected_server_side(self):
         with self.assertRaisesRegex(ValueError, "500"):
@@ -74,12 +67,10 @@ class SightingsQueryTests(unittest.TestCase):
 
     def test_invalid_date_range_is_rejected(self):
         with self.assertRaises(ValueError):
-            answer_query(self.rows, {"action": "count", "species": "fox",
-                                     "start": "2026-02-01", "end": "2026-01-01"})
+            answer_query(self.rows, "count", "fox from 2026-02-01 to 2026-01-01")
 
     def test_alias_and_date_filter_return_no_matching_images(self):
-        result = answer_query(self.rows, {"action": "count", "species": "fuchs",
-                                          "start": "2026-02-01", "end": "2026-02-28"})
+        result = answer_query(self.rows, "count", "fuchs from 2026-02-01 to 2026-02-28")
         self.assertIn("fox", result)
         self.assertIn("0 images", result)
 
@@ -88,11 +79,12 @@ class SightingsQueryTests(unittest.TestCase):
             parse_question("When was the last fox with an injured leg seen?")
 
     def test_count_question_with_location_and_dates(self):
-        self.assertEqual(
-            parse_question("How many images of fox at Oak from 2026-01-01 to 2026-01-31?"),
-            {"action": "count", "species": "fox", "location": "Oak",
-             "start": "2026-01-01", "end": "2026-01-31"},
+        facts, _ = prepare_answer(
+            self.rows, "How many images of fox at Oak from 2026-01-01 to 2026-01-31?",
+            lambda m: m,
         )
+        self.assertIn("1 image", facts)
+        self.assertIn("Oak", facts)
 
     def test_prepared_answer_keeps_facts_separate_from_model_output(self):
         requests = []
@@ -114,3 +106,82 @@ class SightingsQueryTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             prepare_answer(self.rows, "Where are injured foxes?", unexpected)
+
+    def test_chat_uses_gallery_plural_lighting_and_relative_date_filters(self):
+        rows = [
+            {"location_id": "Oak", "image_file": "night.jpg", "class": "fox",
+             "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00", "lighting": "dark"},
+            {"location_id": "Oak", "image_file": "day.jpg", "class": "fox",
+             "manual_label": "", "timestamp_exif": "2026-01-03T10:00:00", "lighting": "bright"},
+        ]
+        facts, _ = prepare_answer(rows, "How many foxes at night in 2026?", lambda m: m)
+        self.assertIn("1 image", facts)
+        self.assertIn("night", facts.lower())
+
+    def test_chat_rejects_unrecognized_condition_even_with_gallery_filter(self):
+        with self.assertRaises(ValueError):
+            prepare_answer(self.rows, "How many foxes at night with an injured leg?", lambda m: m)
+
+    def test_chat_rejects_invalid_date_instead_of_dropping_it(self):
+        with self.assertRaises(ValueError):
+            prepare_answer(self.rows, "How many foxes from 2026-02-30 to 2026-03-01?", lambda m: m)
+
+    def test_chat_supports_gallery_location_prefix_and_exclusion(self):
+        rows = [
+            {"location_id": "Sauloch vorne", "image_file": "a.jpg", "class": "fox",
+             "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"},
+            {"location_id": "Sauloch hinten", "image_file": "b.jpg", "class": "fox",
+             "manual_label": "", "timestamp_exif": "2026-01-03T10:00:00"},
+            {"location_id": "Oak", "image_file": "c.jpg", "class": "fox",
+             "manual_label": "", "timestamp_exif": "2026-01-04T10:00:00"},
+        ]
+        facts, _ = prepare_answer(rows, "How many foxes at Sauloch?", lambda m: m)
+        self.assertIn("2 images", facts)
+        facts, _ = prepare_answer(rows, "How many foxes except Oak?", lambda m: m)
+        self.assertIn("2 images", facts)
+
+    def test_conflicting_review_conditions_are_not_silently_discarded(self):
+        with self.assertRaises(ValueError):
+            prepare_answer(self.rows, "How many reviewed unreviewed foxes?", lambda m: m)
+
+    def test_contradictory_species_are_not_silently_broadened(self):
+        with self.assertRaises(ValueError):
+            prepare_answer(self.rows, "How many foxes except foxes?", lambda m: m)
+
+    def test_incomplete_filter_is_not_silently_dropped(self):
+        for question in ("How many foxes and?", "How many foxes at?"):
+            with self.subTest(question=question), self.assertRaises(ValueError):
+                prepare_answer(self.rows, question, lambda m: m)
+
+    def test_natural_latest_question(self):
+        facts, _ = prepare_answer(self.rows, "When were foxes last seen at Pine?", lambda m: m)
+        self.assertIn("2026-01-04", facts)
+
+    def test_gallery_temperature_review_and_date_filters_combine(self):
+        rows = [
+            {"location_id": "Oak", "image_file": "a.jpg", "class": "fox",
+             "manual_label": "fox", "timestamp_exif": "2026-01-02T10:00:00",
+             "temperature_celsius": "-2"},
+            {"location_id": "Oak", "image_file": "b.jpg", "class": "fox",
+             "manual_label": "", "timestamp_exif": "2026-01-03T10:00:00",
+             "temperature_celsius": "-2"},
+            {"location_id": "Oak", "image_file": "c.jpg", "class": "fox",
+             "manual_label": "fox", "timestamp_exif": "2026-01-04T10:00:00",
+             "temperature_celsius": "4"},
+        ]
+        facts, _ = prepare_answer(
+            rows, "How many reviewed foxes in 2026 below 0 C?", lambda m: m
+        )
+        self.assertIn("1 image", facts)
+
+    def test_non_numeric_temperature_comparison_is_rejected(self):
+        with self.assertRaises(ValueError):
+            prepare_answer(self.rows, "How many foxes above 5?", lambda m: m)
+
+    def test_or_between_different_filter_types_is_not_treated_as_and(self):
+        with self.assertRaises(ValueError):
+            prepare_answer(self.rows, "How many foxes or at night?", lambda m: m)
+
+    def test_or_between_species_uses_gallery_alternatives(self):
+        facts, _ = prepare_answer(self.rows, "How many foxes or hares?", lambda m: m)
+        self.assertIn("3 images", facts)

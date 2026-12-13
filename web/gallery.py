@@ -474,14 +474,23 @@ def location_terms(locations):
 
 
 class _Prompt:
-    def __init__(self, prompt):
+    def __init__(self, prompt, strict=False):
         self.text = normalize_text(prompt)
+        self.original = self.text
+        self.strict = strict
+        self.negated_matches = set()
+        self.consumed_starts = set()
+        self.consumed_ends = set()
+        self.consumed_spans = set()
 
     def take(self, pattern):
         matches = list(re.finditer(pattern, self.text))
         characters = list(self.text)
         for match in matches:
             start, end = match.span()
+            self.consumed_starts.add(start)
+            self.consumed_ends.add(end)
+            self.consumed_spans.add((start, end))
             characters[start:end] = " " * (end - start)
         self.text = "".join(characters)
         return matches
@@ -512,6 +521,8 @@ def _extract_dates(prompt, result, today):
             first = date_span(match["a"])
             last = date_span(match["b"]) if kind == "range" else first
             if first is None or last is None:
+                if prompt.strict:
+                    raise ValueError("Invalid date")
                 continue
             if kind == "range":
                 _narrow_dates(result, first[0], last[1])
@@ -587,6 +598,8 @@ def _extract_temperature(prompt, result):
         if not (
             match["unit"] or match["subject"] or op in {"colder than", "warmer than"}
         ):
+            if prompt.strict:
+                raise ValueError("Specify a temperature unit")
             continue
         value = float(match["value"])
         if op in {"below", "under", "less than", "lower than", "colder than", "<"}:
@@ -605,15 +618,18 @@ def _extract_terms(prompt, terms, included, excluded, negations):
         + r")(?!\w)"
     )
     for match in prompt.take(pattern):
-        target = excluded if _is_negated(match.start(), negations) else included
+        negated = _is_negated(match.start(), negations)
+        if negated:
+            prompt.negated_matches.update(start for start, end in negations if start <= match.start() < end)
+        target = excluded if negated else included
         target.update(terms[match.group()])
 
 
-def parse_filter_prompt(prompt, labels=(), locations=(), today=None):
+def parse_filter_prompt(prompt, labels=(), locations=(), today=None, *, strict=False):
     """Translate a natural-language prompt into a structured, validated filter."""
     today = today or date.today()
     result = GalleryFilter()
-    prompt = _Prompt(prompt)
+    prompt = _Prompt(prompt, strict=strict)
 
     if prompt.take(r"\brelevant\s+species(?:\s+only)?\b"):
         result.relevant_only = True
@@ -624,8 +640,12 @@ def parse_filter_prompt(prompt, labels=(), locations=(), today=None):
     if prompt.take(MISCLASSIFIED):
         result.misclassified = True
     if prompt.take(REVIEWED):
+        if strict and result.reviewed is False:
+            raise ValueError("Conflicting review conditions")
         result.reviewed = True
     if prompt.take(AUTOMATICALLY_LABELLED):
+        if strict and result.automatically_labelled is False:
+            raise ValueError("Conflicting automatic-label conditions")
         result.automatically_labelled = True
     negations = _negation_spans(prompt.text)
 
@@ -636,6 +656,9 @@ def parse_filter_prompt(prompt, labels=(), locations=(), today=None):
         for match in prompt.take(pattern):
             if _is_negated(match.start(), negations):
                 lighting = "bright" if lighting == "dark" else "dark"
+                prompt.negated_matches.update(start for start, end in negations if start <= match.start() < end)
+            if strict and result.lighting is not None and result.lighting != lighting:
+                raise ValueError("Conflicting lighting conditions")
             result.lighting = lighting
     _extract_terms(
         prompt,
@@ -647,8 +670,45 @@ def parse_filter_prompt(prompt, labels=(), locations=(), today=None):
     _extract_terms(
         prompt, label_terms(labels), result.labels, result.excluded_labels, negations
     )
+    if strict and (result.labels & result.excluded_labels or result.locations & result.excluded_locations):
+        raise ValueError("Conflicting inclusion and exclusion conditions")
     result.labels -= result.excluded_labels
     result.locations -= result.excluded_locations
+    if strict:
+        remaining = list(prompt.text)
+        for match in NEGATION.finditer(prompt.text):
+            if match.start() in prompt.negated_matches:
+                remaining[match.start():match.end()] = " " * (match.end() - match.start())
+        remainder = "".join(remaining)
+        for match in re.finditer(r"\b(?:at|in|on|during|of)\b", remainder):
+            if any(start > match.end() and not prompt.original[match.end():start].strip()
+                   for start in prompt.consumed_starts):
+                remaining[match.start():match.end()] = " " * (match.end() - match.start())
+        remainder = "".join(remaining)
+        for match in re.finditer(r"\b(?:and|or)\b", remainder):
+            before = any(end <= match.start() and not prompt.original[end:match.start()].strip(" ,")
+                         for end in prompt.consumed_ends)
+            after = any(start >= match.end() and not prompt.original[match.end():start].strip(" ,")
+                        for start in prompt.consumed_starts)
+            if before and after:
+                if match.group() == "or":
+                    left = {prompt.original[start:end] for start, end in prompt.consumed_spans
+                            if end <= match.start() and not prompt.original[end:match.start()].strip(" ,")}
+                    right = {prompt.original[start:end] for start, end in prompt.consumed_spans
+                             if start >= match.end() and not prompt.original[match.end():start].strip(" ,")}
+                    species_terms = label_terms(labels)
+                    place_terms = location_terms(locations)
+                    if not any(a in terms and b in terms for terms in (species_terms, place_terms)
+                               for a in left for b in right):
+                        raise ValueError("Unsupported alternative conditions")
+                remaining[match.start():match.end()] = " " * (match.end() - match.start())
+        remainder = re.sub(r"\b(?:the|only)\b", " ", "".join(remaining))
+        if re.search(r"[\w<>°-]", remainder):
+            raise ValueError("Unsupported or unrecognized search condition")
+        if result.start and result.end and result.start > result.end:
+            raise ValueError("Start date must not be after end date")
+        if result.is_empty():
+            raise ValueError("Specify a supported search filter")
     return result
 
 
