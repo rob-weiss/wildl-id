@@ -79,6 +79,13 @@ def _attachment_details(row, path):
 def _display_message(title, message):
     if not isinstance(message, str):
         return message
+    if title == "Wildl-ID daily summary":
+        return re.sub(
+            r"^(🕒 [^\n]+? [–-] )🕒 (?=\d{1,2}\. [A-Za-z]{3} \d{2} \d{2}:\d{2})",
+            r"\1",
+            message,
+            count=1,
+        )
     timestamp = message
     match = re.fullmatch(
         r"\d+ (?P<species>.+) at (?P<timestamp>.+)",

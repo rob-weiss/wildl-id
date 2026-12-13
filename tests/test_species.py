@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from importlib import import_module
@@ -75,6 +76,17 @@ class RelevantSpeciesTests(unittest.TestCase):
                 "fallback": "?", "species": {"fox": "F"}, "font": "system",
             }), encoding="utf-8")
             self.assertEqual(species.load_species_emojis(path)[2], "system")
+
+    def test_font_url_changes_when_font_contents_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "emoji.ttf"
+            path.write_bytes(b"first font")
+            with patch.object(species, "EMOJI_FONT_PATH", path, create=True):
+                first = re.search(r'url\("([^"]+)"\)', species.emoji_font_css())[1]
+                path.write_bytes(b"second font")
+                second = re.search(r'url\("([^"]+)"\)', species.emoji_font_css())[1]
+        self.assertTrue(first.startswith("/assets/NotoColorEmoji.ttf?"))
+        self.assertNotEqual(first, second)
 
     def test_class_emojis_match_approved_list(self):
         expected = {

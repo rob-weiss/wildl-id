@@ -517,7 +517,7 @@ class DailySummaryTests(unittest.TestCase):
         self.assertIn("By species: 1 fox 🦊, 1 roe deer 🦌", request.data.decode())
         self.assertTrue(
             request.data.decode().startswith(
-                "🕒 30. Oct 26 07:00 CET – 🕒 31. Oct 26 07:00 CET\n"
+                "🕒 30. Oct 26 07:00 CET – 31. Oct 26 07:00 CET\n"
             )
         )
         logged = notification_log.recent_notifications(5, self.notification_log)

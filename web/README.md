@@ -264,7 +264,8 @@ Species aliases use the same icon as their canonical species.
 Set `font` to `"noto"` (the default) for bundled Noto artwork throughout the
 web app, or `"system"` to return to the browser device's native emoji artwork.
 Notification clients select their own fonts; the configured characters still
-apply to new alerts.
+apply to new alerts. The bundled font URL changes when the font file changes,
+so browsers do not reuse an older version after an update.
 
 The config loads at process startup. Both Compose app instances mount it from
 the host; after editing it, apply changes with:

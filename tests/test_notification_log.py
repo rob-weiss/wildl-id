@@ -165,6 +165,32 @@ class NotificationLogTests(unittest.TestCase):
                     expected,
                 )
 
+    def test_daily_summary_removes_second_clock_only_for_display(self):
+        sent = datetime(2026, 12, 12, 7, tzinfo=UTC)
+        for separator in ("-", "–"):
+            message = (
+                f"🕒 11. Dec 26 07:00 CET {separator} 🕒 12. Dec 26 07:00 CET\n"
+                "Total: 3 sightings"
+            )
+            with self.subTest(separator=separator):
+                notification_log.record_notification(
+                    "Wildl-ID daily summary", message, sent, self.path
+                )
+                original = self.path.read_bytes()
+                recent = notification_log.recent_notifications(1, self.path)
+                self.assertEqual(
+                    recent[0]["message"],
+                    f"🕒 11. Dec 26 07:00 CET {separator} 12. Dec 26 07:00 CET\n"
+                    "Total: 3 sightings",
+                )
+                self.assertEqual(self.path.read_bytes(), original)
+
+        notification_log.record_notification("Other", message, sent, self.path)
+        self.assertEqual(
+            notification_log.recent_notifications(1, self.path)[0]["message"],
+            message,
+        )
+
     def test_notification_status_is_saved_and_read(self):
         status_path = self.path.with_name("push_alerts_status.json")
         checked = datetime(2026, 11, 1, 12, 30, tzinfo=UTC)

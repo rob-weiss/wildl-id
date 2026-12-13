@@ -483,7 +483,7 @@ def send_daily_summary(
         local_start = start.astimezone(LOCAL_TIME)
         lines = [
             f"{format_datetime(local_start)} {local_start:%Z} – "
-            f"{format_datetime(scheduled)} {scheduled:%Z}",
+            f"{format_datetime(scheduled).removeprefix('🕒 ')} {scheduled:%Z}",
             f"Total: {total} {'sighting' if total == 1 else 'sightings'} in the last 24 hours.",
         ]
         for label, species_counts in [

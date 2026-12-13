@@ -2,6 +2,7 @@ import asyncio
 import csv
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -3788,12 +3789,13 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         self.csv_path.write_text("location_id,image_file,class\n")
         async with self.http_client() as client:
             home = await client.get("/")
-            font = await client.get("/assets/NotoColorEmoji.ttf")
+            font_url = re.search(r'url\("(/assets/NotoColorEmoji\.ttf\?[^"]+)"\)', home.text)
+            self.assertIsNotNone(font_url)
+            font = await client.get(font_url[1])
             license_file = await client.get("/assets/OFL.txt")
 
         self.assertEqual(home.status_code, 200)
         self.assertIn('font-family: "Noto Color Emoji"', home.text)
-        self.assertIn('url("/assets/NotoColorEmoji.ttf")', home.text)
         self.assertIn("unicode-range:", home.text)
         self.assertIn("U+1F000-1FAFF", home.text)
         self.assertEqual(font.status_code, 200)

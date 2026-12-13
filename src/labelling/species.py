@@ -1,5 +1,6 @@
 """Shared species lists and configurable emoji for the application."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -9,6 +10,7 @@ GAME_SPECIES = frozenset(
     json.loads(CONFIG_PATH.with_name("game_species.json").read_text(encoding="utf-8"))
 )
 EMOJI_CONFIG_PATH = CONFIG_PATH.with_name("species_emojis.json")
+EMOJI_FONT_PATH = CONFIG_PATH.parents[1] / "docs/assets/NotoColorEmoji.ttf"
 
 
 def load_species_emojis(path: Path) -> tuple[str, dict[str, str], str]:
@@ -47,10 +49,11 @@ def emoji_font_family():
 
 
 def emoji_font_css():
+    version = hashlib.sha256(EMOJI_FONT_PATH.read_bytes()).hexdigest()[:16]
     return """
         @font-face {
             font-family: "Noto Color Emoji";
-            src: url("/assets/NotoColorEmoji.ttf") format("truetype");
+            src: url("/assets/NotoColorEmoji.ttf?v=""" + version + """") format("truetype");
             font-style: normal;
             font-weight: 400;
             font-display: swap;
