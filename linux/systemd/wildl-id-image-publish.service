@@ -1,0 +1,15 @@
+[Unit]
+Description=Publish wildl-id images to S3
+StartLimitIntervalSec=20min
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/repos/wildl-id
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/repos/wildl-id/.venv/bin/python -m src.background.scheduled_image_publish
+StandardOutput=append:%h/repos/wildl-id/logs/image-publish/stdout.log
+StandardError=append:%h/repos/wildl-id/logs/image-publish/stderr.log
+Restart=on-failure
+RestartSec=5min

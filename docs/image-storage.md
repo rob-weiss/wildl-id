@@ -100,11 +100,16 @@ First inspect the local mirror plan. This dry-run performs no S3 writes, deletio
 uv run --locked python src/labelling/publish_images.py --dry-run
 ```
 
-Review every planned deletion. The real command mirrors all files below `images/`, including deletions, to the bucket's `images/` prefix:
+The real command uploads files below `images/` to the bucket's `images/`
+prefix. It updates changed objects but does not delete S3-only objects:
 
 ```bash
 uv run --locked python src/labelling/publish_images.py
 ```
+
+To also delete S3 objects absent locally, review a dry-run with
+`--delete-extraneous` first, then explicitly pass that option to the real
+command.
 
 Add `--progress` to show AWS CLI transfer progress and wait for CloudFront invalidation:
 
@@ -122,9 +127,41 @@ find images -type f | wc -l
 uv run --locked python src/labelling/publish_images.py --dry-run
 ```
 
-Do not run the real publish until the initial size, file count, and planned deletions have been reviewed and approved.
+Do not run the real publish until the initial size, file count, and planned
+changes have been reviewed and approved.
 
 Do not edit files during a publish. S3 writes each completed object atomically, but a directory sync is not an atomic snapshot; the web app may briefly see a mix of old and new images. If a command fails or is interrupted, rerun it after local edits stop. Completed objects remain valid; the next run retries remaining work. A successful publish invalidates CloudFront so overwritten and deleted images stop using cached responses.
+
+### Daily Linux Publish
+
+Install the systemd user timer to upload at 03:00 local time. It does not
+download from S3 or delete S3-only objects. A missed run starts when the user
+service is next available.
+
+```bash
+mkdir -p ~/.config/systemd/user
+mkdir -p logs/image-publish
+cp linux/systemd/wildl-id-image-publish.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now wildl-id-image-publish.timer
+```
+
+The service uses the same lock as scheduled downloads and image processing.
+If the lock is busy or publishing fails, systemd retries twice at five-minute
+intervals; failures are written to the logs. Check the timer and logs with:
+
+```bash
+systemctl --user list-timers wildl-id-image-publish.timer
+tail -f logs/image-publish/stdout.log logs/image-publish/stderr.log
+```
+
+The `wildl-id` AWS profile and an unlocked Secret Service keyring must be
+available to the user service. After reboot, unlock the keyring before the
+publish runs. If retries have already failed, unlock it and run
+`systemctl --user reset-failed wildl-id-image-publish.service` followed by
+`systemctl --user start wildl-id-image-publish.service` to retry manually.
+To run without an interactive login, enable user lingering for the account.
+Pause the schedule with `systemctl --user stop wildl-id-image-publish.timer`.
 
 AWS CLI sync compares file size and modification time. Its SHA-256 option validates transfer integrity, but does not detect content edits that preserve both values. Force-upload that specific file when needed, using a path relative to `images/`:
 
