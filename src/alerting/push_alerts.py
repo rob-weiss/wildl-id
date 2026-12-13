@@ -482,7 +482,7 @@ def send_daily_summary(
         total = sum(species_totals.values())
         local_start = start.astimezone(LOCAL_TIME)
         lines = [
-            f"{format_datetime(local_start)} {local_start:%Z} - "
+            f"{format_datetime(local_start)} {local_start:%Z} – "
             f"{format_datetime(scheduled)} {scheduled:%Z}",
             f"Total: {total} {'sighting' if total == 1 else 'sightings'} in the last 24 hours.",
         ]

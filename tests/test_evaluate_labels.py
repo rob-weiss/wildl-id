@@ -170,6 +170,9 @@ class VisualizationCustomPathTests(unittest.TestCase):
         summary_text = summary.read_text(encoding="utf-8")
         self.assertIn("fox", summary_text)
         self.assertNotIn("horse", summary_text)
+        for filename in ("06_roe_deer_sunset_activity_scatter.svg",
+                         "07_roe_deer_sunrise_activity_scatter.svg"):
+            self.assertIn("Apr 24", (self.output_dir / filename).read_text(encoding="utf-8"))
         self.assertEqual(self.sentinel.read_text(encoding="utf-8"), "existing output")
 
     def test_human_labels_use_timestamps_from_separate_metadata(self):

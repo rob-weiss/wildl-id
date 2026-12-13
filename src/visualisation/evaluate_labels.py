@@ -52,7 +52,7 @@ def sunrise_sunset(day):
     try:
         solar_times = sun(SUN_LOCATION.observer, date=day)
         return tuple(
-            solar_times[key].astimezone(label_data.EXIF_TIMEZONE).replace(tzinfo=None)
+            solar_times[key].astimezone(label_data.DISPLAY_TIMEZONE)
             for key in ("sunrise", "sunset")
         )
     except ValueError:
@@ -189,12 +189,13 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
 
     df["timestamp"] = pd.to_datetime(
         [
-            taken.astimezone(label_data.EXIF_TIMEZONE).replace(tzinfo=None)
+            taken
             if (taken := exif_datetime(row)) is not None
             else None
             for row in df.fillna("").to_dict("records")
-        ]
-    )
+        ],
+        utc=True,
+    ).tz_convert(label_data.DISPLAY_TIMEZONE)
     df["hour"] = df["timestamp"].dt.hour
     df["date"] = df["timestamp"].dt.date
     df["weekday"] = df["timestamp"].dt.day_name()
@@ -224,7 +225,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
     if len(df_valid) > 0:
         date_range = df_valid["date"].max() - df_valid["date"].min()
         print(
-            f"Date range: {label_data.format_date(df_valid['date'].min())} to "
+            f"Date range: {label_data.format_date(df_valid['date'].min())} – "
             f"{label_data.format_date(df_valid['date'].max())} ({date_range.days} days)"
         )
         # Check for potential duplicates
@@ -357,7 +358,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
         ax.set_title(
             f"{species.capitalize()} (n={len(species_data)})", fontweight="bold"
         )
-        ax.set_xlabel("Hour (CET, UTC+01:00)")
+        ax.set_xlabel("Hour (Europe/Berlin)")
         ax.set_ylabel("Count")
         ax.set_xticks([0, 6, 12, 18, 23])
         ax.set_xticklabels(["00", "06", "12", "18", "23"])
@@ -730,6 +731,10 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         fontweight="bold",
                     )
                     ax_main.set_xlabel("Date", fontsize=12)
+                    ax_main.xaxis.set_major_locator(mdates.AutoDateLocator())
+                    ax_main.xaxis.set_major_formatter(
+                        FuncFormatter(lambda value, _: label_data.format_date(mdates.num2date(value)))
+                    )
                     ax_main.set_ylabel("Hours from Sunset", fontsize=12)
                     ax_main.set_ylim(-3, 3)
                     ax_main.set_yticks(range(-3, 4))
@@ -865,6 +870,10 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                     fontweight="bold",
                 )
                 ax_main.set_xlabel("Date", fontsize=12)
+                ax_main.xaxis.set_major_locator(mdates.AutoDateLocator())
+                ax_main.xaxis.set_major_formatter(
+                    FuncFormatter(lambda value, _: label_data.format_date(mdates.num2date(value)))
+                )
                 ax_main.set_ylabel("Hours from Sunrise", fontsize=12)
                 ax_main.set_ylim(-3, 3)
                 ax_main.set_yticks(range(-3, 4))
@@ -1063,7 +1072,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
             # Use gridspec to add marginal distributions
             from datetime import datetime, timedelta
 
-            today = datetime.now().date()
+            today = datetime.now(label_data.DISPLAY_TIMEZONE).date()
             twelve_months_ago = today - timedelta(days=365)
 
             # Create a figure for each species with distributions
@@ -1250,8 +1259,13 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                 ax_right.grid(True, alpha=0.3, axis="x")
 
                 # Main plot settings
-                ax_main.set_xlabel("Hour of Day (CET, UTC+01:00)", fontsize=12)
+                ax_main.set_xlabel("Hour of Day (Europe/Berlin)", fontsize=12)
                 ax_main.set_ylabel("Date", fontsize=12)
+                ax_main.yaxis_date()
+                ax_main.yaxis.set_major_locator(mdates.AutoDateLocator())
+                ax_main.yaxis.set_major_formatter(
+                    FuncFormatter(lambda value, _: label_data.format_date(mdates.num2date(value)))
+                )
                 ax_main.set_xlim(0, 24)
                 ax_main.set_xticks(range(0, 25, 2))
                 ax_main.set_xticklabels([f"{h:02d}:00" for h in range(0, 25, 2)])
@@ -1338,7 +1352,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
         "Images with Timestamps": len(df_valid),
         "Unique Species": df["class"].nunique(),
         "Unique Locations": df["location_id"].nunique(),
-        "Date Range": f"{label_data.format_date(df_valid['date'].min())} to "
+        "Date Range": f"{label_data.format_date(df_valid['date'].min())} – "
         f"{label_data.format_date(df_valid['date'].max())}"
         if len(df_valid) > 0
         else "N/A",

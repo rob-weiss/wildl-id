@@ -3,10 +3,11 @@ import csv
 import tempfile
 import threading
 import unittest
-from datetime import date, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
+from src.labelling.label_data import DISPLAY_TIMEZONE
 from web import visualisations
 from web.visualisations import VisualisationRunStore
 
@@ -117,8 +118,7 @@ class FilteredPlotTests(unittest.TestCase):
 
         sunset = (
             sun(visualisations.SUN_LOCATION.observer, date=date(2026, 7, 1))["sunset"]
-            .astimezone(timezone(timedelta(hours=1)))
-            .replace(tzinfo=None)
+            .astimezone(DISPLAY_TIMEZONE)
         )
         frame = visualisations.pd.DataFrame([{"timestamp": sunset, "species": "fox"}])
 
@@ -126,7 +126,7 @@ class FilteredPlotTests(unittest.TestCase):
 
         self.assertAlmostEqual(solar["hours_from_sunset"].iloc[0], 0)
 
-    def test_solar_lines_are_continuous_across_both_clock_changes(self):
+    def test_solar_instants_are_continuous_across_both_clock_changes(self):
         for before, after in (
             (date(2026, 3, 28), date(2026, 3, 29)),
             (date(2026, 10, 24), date(2026, 10, 25)),
@@ -135,8 +135,21 @@ class FilteredPlotTests(unittest.TestCase):
                 visualisations._sunrise_sunset(before),
                 visualisations._sunrise_sunset(after),
             ):
-                difference = (second - first).total_seconds() - 24 * 3600
+                difference = (second.astimezone(timezone.utc) - first.astimezone(timezone.utc)).total_seconds() - 24 * 3600
                 self.assertLess(abs(difference), 10 * 60)
+
+    def test_solar_offset_uses_elapsed_time_across_spring_clock_change(self):
+        frame = visualisations.pd.DataFrame([{
+            "timestamp": datetime(2026, 3, 29, 1, 30, tzinfo=timezone.utc)
+                .astimezone(DISPLAY_TIMEZONE),
+            "species": "fox",
+        }])
+        solar = visualisations._add_solar_activity(frame)
+        expected = (
+            frame["timestamp"].iloc[0].astimezone(timezone.utc)
+            - visualisations._sunrise_sunset(date(2026, 3, 29))[0].astimezone(timezone.utc)
+        ).total_seconds() / 3600
+        self.assertAlmostEqual(solar["hours_from_sunrise"].iloc[0], expected)
 
     def setUp(self):
         temporary_directory = tempfile.TemporaryDirectory()
@@ -178,7 +191,7 @@ class FilteredPlotTests(unittest.TestCase):
                     ]
                 )
 
-    def test_filtered_plot_uses_fixed_cet_for_naive_and_offset_timestamps(self):
+    def test_filtered_plot_uses_berlin_time_for_naive_and_offset_timestamps(self):
         with self.csv_path.open("a", newline="", encoding="utf-8") as target:
             writer = csv.writer(target)
             for name, stamp in (
@@ -191,7 +204,7 @@ class FilteredPlotTests(unittest.TestCase):
 
         self.assertEqual(
             frame["timestamp"].dt.strftime("%Y-%m-%d %H:%M:%S").tolist(),
-            ["2026-07-01 20:24:16", "2026-07-01 20:24:16"],
+            ["2026-07-01 21:24:16", "2026-07-01 21:24:16"],
         )
 
     def test_visit_timeline_groups_before_filters_and_exports_members(self):

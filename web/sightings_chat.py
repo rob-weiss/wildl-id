@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 from nicegui import run, ui
-from src.labelling.label_data import image_key
+from src.labelling.label_data import format_datetime, image_key
 from web import hailo_bridge
 from web.gallery import describe_filter, filter_rows, load_rows, normalize_text, parse_filter_prompt, row_datetime, row_label
 
@@ -59,7 +59,7 @@ def answer_query(rows, action, query):
     for row in matching:
         taken = row_datetime(row)
         if taken:
-            return f"Latest {row_label(row)}: {taken.isoformat(timespec='minutes')} at {row.get('location_id', 'unknown location')} (filters: {description}).{notice}"
+            return f"Latest {row_label(row)}: {format_datetime(taken)} at {row.get('location_id', 'unknown location')} (filters: {description}).{notice}"
     return f"No dated sightings found for {description}.{notice}"
 
 
@@ -69,7 +69,8 @@ def prepare_answer(rows, question, explain):
     messages = [
         {"role": "system", "content": (
             "Explain the supplied wildlife sighting facts briefly. Do not invent "
-            "new facts. A count is a count of images, not individual animals."
+            "new facts. Preserve dates as supplied, using German local time. "
+            "A count is a count of images, not individual animals."
         )},
         {"role": "user", "content": facts},
     ]

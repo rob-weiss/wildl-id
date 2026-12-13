@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.ticker import FuncFormatter
 from nicegui import run
-from src.labelling.label_data import EXIF_TIMEZONE, format_date, image_key
+from src.labelling.label_data import format_date, image_key
 from src.visits import VisitGrouping, export_visits, group_visits
 from src.visualisation import evaluate_labels
 from web.gallery import (
@@ -65,7 +65,7 @@ def filtered_activity_frame(
         timestamp = row_datetime(row)
         if timestamp is not None:
             record = {
-                "timestamp": timestamp.astimezone(EXIF_TIMEZONE).replace(tzinfo=None),
+                "timestamp": timestamp,
                 "species": row_label(row),
             }
             if grouping is not None:
@@ -251,7 +251,7 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
     ax_right.tick_params(labelleft=False)
     ax_right.grid(True, alpha=0.3, axis="x")
 
-    ax_main.set_xlabel("Hour of Day (CET, UTC+01:00)")
+    ax_main.set_xlabel("Hour of Day (Europe/Berlin)")
     ax_main.set_ylabel("Date")
     ax_main.set_xlim(0, 24)
     ax_main.set_xticks(range(0, 25, 2), [f"{hour:02d}:00" for hour in range(0, 25, 2)])
@@ -284,7 +284,7 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
     )
     figure.suptitle(
         f"{species.capitalize()} Activity Throughout Year and Day "
-        f"({format_date(start_date)} to {format_date(end_date)}, n={len(frame)})",
+        f"({format_date(start_date)} – {format_date(end_date)}, n={len(frame)})",
         fontsize=14,
         fontweight="bold",
     )
@@ -337,6 +337,10 @@ def _create_individual_timelines_figure(frame: pd.DataFrame):
         axis.grid(True, alpha=0.3)
         axis.legend(loc="upper right", fontsize=8)
         axis.tick_params(axis="x", rotation=45)
+        axis.xaxis.set_major_locator(mdates.AutoDateLocator())
+        axis.xaxis.set_major_formatter(
+            FuncFormatter(lambda value, _: format_date(mdates.num2date(value)))
+        )
 
     for axis in axes.flat[len(species_names) :]:
         axis.set_visible(False)
@@ -346,7 +350,7 @@ def _create_individual_timelines_figure(frame: pd.DataFrame):
     end_date = frame["timestamp"].max().date()
     figure.suptitle(
         "Individual Species Activity Timelines "
-        f"({format_date(start_date)} to {format_date(end_date)})",
+        f"({format_date(start_date)} – {format_date(end_date)})",
         fontsize=16,
         fontweight="bold",
     )

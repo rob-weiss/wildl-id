@@ -3,7 +3,7 @@ import html
 import logging
 import os
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -14,7 +14,7 @@ from nicegui import ui
 from src.alerting import notification_log
 from src.alerting.push_alerts import CAMERA_TIME
 from src.background import job_control
-from src.labelling.label_data import format_datetime, image_key
+from src.labelling.label_data import format_date, format_datetime, image_key
 from src.labelling.review_app import IMAGES_DIR, ReviewApp
 from src.labelling.review_labels import DEFAULT_CSV
 from src.labelling import species as species_config
@@ -381,6 +381,8 @@ def build_hunting_seasons() -> None:
     for species, label, dates, season_start, season_end in seasons:
         if species not in RECENT_SPECIES:
             continue
+        if dates != "Year-round":
+            dates = f"{format_date(season_start)} – {format_date(season_end - timedelta(days=1))}"
         left = (season_start - start).days / total_days * 100
         width = (season_end - season_start).days / total_days * 100
         extension = ""
@@ -390,7 +392,7 @@ def build_hunting_seasons() -> None:
                 (date(2027, 3, 1) - date(2027, 2, 16)).days / total_days * 100
             )
             extension = (
-                f'<span title="16 Feb – 28 Feb in qualifying managed areas only" '
+                f'<span title="16. Feb 27 – 28. Feb 27 in qualifying managed areas only" '
                 f'style="position:absolute;left:{extension_left:.3f}%;width:{extension_width:.3f}%;'
                 'height:12px;background:#b9a565;border-radius:0 4px 4px 0"></span>'
             )
@@ -421,7 +423,7 @@ def build_hunting_seasons() -> None:
         if not start <= today < end:
             return ""
         position = (today - start).days / total_days * 100
-        label = f"Today: {today:%d %b %Y}"
+        label = f"Today: {format_date(today)}"
         return (
             '<div style="position:absolute;left:190px;right:0;top:0;bottom:32px;'
             'pointer-events:none;z-index:1">'
@@ -477,7 +479,7 @@ def build_hunting_seasons() -> None:
             )
         chart = ui.html(
             '<p style="color:#53675d;margin:12px 0">Baden-Württemberg · '
-            'April 2026 – March 2027 · Green: season · Gold: conditional extension · Red: today</p>'
+            '1. Apr 26 – 31. Mar 27 · Green: season · Gold: conditional extension · Red: today</p>'
             '<div style="overflow-x:auto;width:100%">'
             '<div style="min-width:680px;position:relative">'
             + marker
@@ -488,8 +490,8 @@ def build_hunting_seasons() -> None:
             + '</div></div></div></div>'
             '<details style="margin-top:12px;padding:12px;background:#edf3ed;border-radius:8px">'
             '<summary style="cursor:pointer;font-weight:600">ⓘ Source and important information</summary>'
-            '<p>Baden-Württemberg hunting year April 2026 – March 2027; source dated 14 April 2026. '
-            'Green shows the stated season; gold shows 16 Feb – 28 Feb for foxes only in areas '
+            '<p>Baden-Württemberg hunting year 1. Apr 26 – 31. Mar 27; source dated 14. Apr 26. '
+            'Green shows the stated season; gold shows 16. Feb 27 – 28. Feb 27 for foxes only in areas '
             'with a management association or management concept/plan under the JWMG.</p>'
             '<p>Wild boar may be hunted year-round until further notice under the African swine fever '
             'prevention exception. Raccoon is subject to the year-round non-native species exception. '

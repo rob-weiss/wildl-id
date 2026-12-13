@@ -18,7 +18,7 @@ class SightingsQueryTests(unittest.TestCase):
 
     def test_latest_uses_manual_labels_and_latest_valid_timestamp(self):
         result = answer_query(self.rows, "latest", "fox")
-        self.assertIn("2026-01-04", result)
+        self.assertIn("4. Jan 26 10:00", result)
         self.assertIn("Pine", result)
 
     def test_count_is_unique_images_with_location_filter(self):
@@ -43,7 +43,7 @@ class SightingsQueryTests(unittest.TestCase):
                           "class": "fox", "manual_label": "",
                           "timestamp_exif": "2026-01-05T10:00:00"})
         result = answer_query(self.rows, "latest", "fox")
-        self.assertIn("2026-01-02", result)
+        self.assertIn("2. Jan 26 10:00", result)
         self.assertIn("conflict", result.lower())
 
     def test_missing_image_identity_is_not_counted(self):
@@ -96,7 +96,7 @@ class SightingsQueryTests(unittest.TestCase):
         facts, explanation = prepare_answer(
             self.rows, "When was the last fox sighting?", explain
         )
-        self.assertIn("2026-01-04", facts)
+        self.assertIn("4. Jan 26 10:00", facts)
         self.assertEqual(explanation, "A possible explanation.")
         self.assertIn(facts, requests[0][-1]["content"])
 
@@ -155,7 +155,12 @@ class SightingsQueryTests(unittest.TestCase):
 
     def test_natural_latest_question(self):
         facts, _ = prepare_answer(self.rows, "When were foxes last seen at Pine?", lambda m: m)
-        self.assertIn("2026-01-04", facts)
+        self.assertIn("4. Jan 26 10:00", facts)
+
+    def test_latest_uses_berlin_summer_time_for_fixed_cet_camera_timestamp(self):
+        rows = [{"location_id": "Oak", "image_file": "a.jpg", "class": "fox",
+                 "manual_label": "", "timestamp_exif": "2026-07-01T23:30:00"}]
+        self.assertIn("2. Jul 26 00:30", answer_query(rows, "latest", "fox"))
 
     def test_gallery_temperature_review_and_date_filters_combine(self):
         rows = [

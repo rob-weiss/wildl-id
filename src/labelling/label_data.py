@@ -10,9 +10,11 @@ import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unicodedata import normalize
+from zoneinfo import ZoneInfo
 
 REPO_DIR = Path(__file__).resolve().parents[2]
 EXIF_TIMEZONE = timezone(timedelta(hours=1))
+DISPLAY_TIMEZONE = ZoneInfo("Europe/Berlin")
 LEGACY_HUMAN_COLUMNS = ("location_id", "image_file", "box", "manual_label")
 REVIEWED_MODEL_COLUMN = "reviewed_model"
 HUMAN_COLUMNS = LEGACY_HUMAN_COLUMNS
@@ -20,10 +22,14 @@ REVIEWED_HUMAN_COLUMNS = (*HUMAN_COLUMNS, REVIEWED_MODEL_COLUMN)
 
 
 def format_date(value: date) -> str:
-    return f"{value.day}. {value:%b %y}"
+    month = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[value.month - 1]
+    return f"{value.day}. {month} {value:%y}"
 
 
 def format_datetime(value: datetime) -> str:
+    if value.tzinfo is not None and value.utcoffset() is not None:
+        value = value.astimezone(DISPLAY_TIMEZONE)
     return f"🕒 {format_date(value)} {value:%H:%M}"
 
 

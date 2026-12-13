@@ -996,10 +996,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 fox = next(iter(user.find(marker="forecast-best-fox").elements))
                 hare = next(iter(user.find(marker="forecast-best-hare").elements))
                 self.assertIn("Grenzweg", boar.text)
-                self.assertIn("13.12.2026 05:00–06:00 CET", boar.text)
+                self.assertIn("13. Dec 26 05:00 – 06:00 CET", boar.text)
                 self.assertIn("20.0%", boar.text)
                 self.assertIn("Eichelesgarten", fox.text)
-                self.assertIn("13.12.2026 03:00–04:00 CET", fox.text)
+                self.assertIn("13. Dec 26 03:00 – 04:00 CET", fox.text)
                 self.assertIn("90.0%", fox.text)
                 self.assertIn("unavailable", hare.text.lower())
 
@@ -2471,7 +2471,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     else:
                         self.assertRegex(
                             chart.content,
-                            rf'aria-label="Today: {today:%d %b %Y}"[^>]*{expected}',
+                            rf'aria-label="Today: {today.day}. {today:%b %y}"[^>]*{expected}',
                         )
                 clock.now.assert_called_with(web_app.LOCAL_TIMEZONE)
 
@@ -2490,8 +2490,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     if call.args[1].__name__ == "refresh_today"
                 )
                 refresh()
-                self.assertIn('aria-label="Today: 13 Dec 2026"', chart.content)
-                self.assertNotIn('aria-label="Today: 12 Dec 2026"', chart.content)
+                self.assertIn('aria-label="Today: 13. Dec 26"', chart.content)
+                self.assertNotIn('aria-label="Today: 12. Dec 26"', chart.content)
                 clock.now.return_value = datetime(2027, 4, 1, 0, 0)
                 refresh()
                 self.assertNotIn('aria-label="Today:', chart.content)
@@ -2508,13 +2508,13 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertLess(chart.id, notifications.id)
             for text in (
-                "Roe deer", "1 May – 31 Jan", "1 Sep – 31 Jan",
-                "Wild boar", "Year-round", "Badger", "1 Aug – 31 Dec",
-                "1 Jun – 31 Dec", "Marten", "1 Oct – 15 Feb",
-                "Fox", "1 Jul – 15 Feb", "16 Apr – 15 Feb",
-                "Hare", "1 Oct – 31 Dec", "Raccoon",
-                "16 Feb – 28 Feb", "Baden-Württemberg",
-                "14 April 2026", "parent animals",
+                "Roe deer", "1. May 26 – 31. Jan 27", "1. Sep 26 – 31. Jan 27",
+                "Wild boar", "Year-round", "Badger", "1. Aug 26 – 31. Dec 26",
+                "1. Jun 26 – 31. Dec 26", "Marten", "1. Oct 26 – 15. Feb 27",
+                "Fox", "1. Jul 26 – 15. Feb 27", "16. Apr 26 – 15. Feb 27",
+                "Hare", "1. Oct 26 – 31. Dec 26", "Raccoon",
+                "16. Feb 27 – 28. Feb 27", "Baden-Württemberg",
+                "14. Apr 26", "parent animals",
             ):
                 with self.subTest(text=text):
                     self.assertIn(text, chart.content)
@@ -2529,7 +2529,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 chart.content,
             )
             self.assertIn(
-                'title="Fox · young: 16 Apr – 15 Feb" '
+                'title="Fox · young: 16. Apr 26 – 15. Feb 27" '
                 'style="position:absolute;left:4.110%;width:83.836%',
                 chart.content,
             )

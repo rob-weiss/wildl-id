@@ -483,11 +483,13 @@ def best_location_forecast(csv_path: Path, model_path: Path, locations, now=None
 def forecast_hour_label(stamp: pd.Timestamp) -> str:
     start = stamp.tz_convert(camera_map.LOCAL_TIMEZONE)
     end = (stamp + pd.Timedelta(hours=1)).tz_convert(camera_map.LOCAL_TIMEZONE)
+    start_date = label_data.format_date(start)
+    end_date = label_data.format_date(end)
     if start.date() == end.date() and start.utcoffset() == end.utcoffset():
-        return f"{start:%d.%m.%Y %H:%M}–{end:%H:%M %Z}"
+        return f"{start_date} {start:%H:%M} – {end:%H:%M %Z}"
     if start.date() == end.date():
-        return f"{start:%d.%m.%Y %H:%M %Z} – {end:%H:%M %Z}"
-    return f"{start:%d.%m.%Y %H:%M %Z} – {end:%d.%m.%Y %H:%M %Z}"
+        return f"{start_date} {start:%H:%M %Z} – {end:%H:%M %Z}"
+    return f"{start_date} {start:%H:%M %Z} – {end_date} {end:%H:%M %Z}"
 
 
 def chart_options(species, result=None):
@@ -506,8 +508,9 @@ def chart_options(species, result=None):
             "valid_time"
         )
         labels = [
-            stamp.tz_convert(camera_map.LOCAL_TIMEZONE).strftime("%d.%m. %H:%M %Z")
+            f"{label_data.format_date(local)} {local:%H:%M %Z}"
             for stamp in frame.valid_time
+            for local in [stamp.tz_convert(camera_map.LOCAL_TIMEZONE)]
         ]
         values = [
             round(float(value) * 100, 2) if pd.notna(value) else None
@@ -693,7 +696,7 @@ async def build_predictions_page(csv_path: Path) -> None:
                 camera_map.LOCAL_TIMEZONE
             )
             dates.set_text(
-                f"{label_data.format_datetime(first)} {first:%Z} to "
+                f"{label_data.format_datetime(first)} {first:%Z} – "
                 f"{label_data.format_datetime(last)} {last:%Z}"
             )
             latest = result.latest_record.tz_convert(camera_map.LOCAL_TIMEZONE)

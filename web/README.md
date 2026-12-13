@@ -127,8 +127,9 @@ until the conflict is resolved. This is a one-label-per-image view, not support
 for multiple species detections in one photo.
 
 Timezone-free camera EXIF times use fixed CET (UTC+01:00); explicit offsets
-determine elapsed time. Gallery dates and displayed times use `Europe/Berlin`,
-including daylight saving time.
+determine elapsed time. Displayed dates use `1. Jan 26`, and ranges use
+`1. Jan 26 – 31. Dec 26`. Displayed times use `Europe/Berlin`, including
+daylight saving time. Machine-readable timestamps retain their existing formats.
 The observed span is the last detection minus the first, not proven dwell time.
 A single-photo visit has an observed span of zero. New images and label changes
 recompute visits; visit IDs identify the current derived dataset, not immutable
@@ -380,8 +381,8 @@ for independent visits instead of the existing image-count timeline. Each visit
 counts once at its start time. Date and other filters apply to that first photo,
 so a visit beginning before the selected interval does not become a new visit
 inside it. Capture times throughout these reports use EXIF only.
-Hourly plots use fixed CET (UTC+01:00) for both detections and solar lines, so
-the lines remain continuous across Berlin's daylight-saving transitions.
+Hourly plots show Berlin local time for detections and solar lines. Solar
+offsets use elapsed time across daylight-saving transitions.
 
 Visit charts offer **Visits CSV** and **Member images CSV** downloads. The first
 contains site, species, UTC start/end, observed span in seconds, image count and
@@ -488,7 +489,7 @@ were complete.
 It cannot identify outages or missing uploads. It excludes the first and last
 partial hours and future-dated images, and does not infer operation outside
 the observed span. Camera timestamps without offsets are interpreted as fixed
-UTC+01:00, matching the page.
+UTC+01:00 before conversion to the page's Berlin local time.
 
 Forecast origins are sampled 25 hours apart to cover all hours of the day.
 The last 60 days are a chronological holdout; the preceding 60 days select the
