@@ -163,6 +163,23 @@ publish runs. If retries have already failed, unlock it and run
 To run without an interactive login, enable user lingering for the account.
 Pause the schedule with `systemctl --user stop wildl-id-image-publish.timer`.
 
+### Daily Data Consistency Check
+
+The Linux startup command also installs a read-only check at 05:00 local time.
+It checks annotation and metadata records, missing local originals, and
+current local and S3 image paths. It does not repair files, upload, download,
+delete objects, compare image pixels, or inspect old S3 versions. Status
+reports findings and failed, missing, or stale results. A cloud-only image may
+be intentionally retained; a local-only image may be awaiting upload.
+Two S3 inventories and repeated local scans detect changes during the check;
+they cannot make external changes transactional.
+
+The check uses the image-job lock and the same AWS profile as the publisher.
+If the lock is busy or the check fails, systemd retries twice. Inspect the
+timer and service with `systemctl --user status wildl-id-data-consistency.timer
+wildl-id-data-consistency.service`. Run it manually with
+`systemctl --user start wildl-id-data-consistency.service`.
+
 AWS CLI sync compares file size and modification time. Its SHA-256 option validates transfer integrity, but does not detect content edits that preserve both values. Force-upload that specific file when needed, using a path relative to `images/`:
 
 ```bash

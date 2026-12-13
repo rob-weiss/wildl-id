@@ -155,6 +155,7 @@ def start_user_services(root, units_dir, confirm):
             "wildl-id-mail-downloader.service", "wildl-id-mail-downloader.timer",
             "wildl-id-service-status.service", "wildl-id-service-status.timer",
             "wildl-id-image-publish.service", "wildl-id-image-publish.timer",
+            "wildl-id-data-consistency.service", "wildl-id-data-consistency.timer",
         ),
         "systemd-user": (
             "wildl-id-model.service", "wildl-id-sightings-bridge.service",
@@ -169,6 +170,7 @@ def start_user_services(root, units_dir, confirm):
         "wildl-id-mail-downloader.timer",
         "wildl-id-service-status.timer",
         "wildl-id-image-publish.timer",
+        "wildl-id-data-consistency.timer",
         "wildl-id-model.service",
         "wildl-id-sightings-bridge.service",
     ]

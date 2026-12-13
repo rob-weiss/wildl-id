@@ -28,7 +28,7 @@ python3 linux/start.py
 
 The command checks prerequisites, securely prompts to unlock the login
 keyring if needed, installs the user units, and starts or verifies the mail,
-status and image-publish timers, model, bridge, private and visitor apps, and
+status, image-publish, and data-consistency timers, model, bridge, private and visitor apps, and
 visitor tunnel. It can be rerun after a reboot without resetting the mail
 pause setting or replacing custom units without approval. Before starting a
 stopped tunnel, it asks you to confirm that Cloudflare Access is configured and

@@ -152,6 +152,66 @@ def image_publish_status():
     )
 
 
+def consistency_result():
+    if not os.environ.get("WILDL_ID_HOST_STATUS"):
+        return {"status": "unavailable (host status not configured)"}
+    path = Path(os.environ["WILDL_ID_HOST_STATUS"]).with_name("data-consistency.json")
+    try:
+        result = json.loads(path.read_text(encoding="utf-8"))
+        checked = result["checked"]
+        if not isinstance(checked, (int, float)) or not (-5 <= time.time() - checked):
+            raise ValueError("invalid check timestamp")
+        if result["outcome"] == "failed":
+            if not isinstance(result["error"], str):
+                raise ValueError("invalid failure")
+            response = {"status": f"failed: {result['error']}", "checked": checked}
+            if "last_complete" not in result:
+                return response
+            result = result["last_complete"]
+            previous_checked = result["checked"]
+            if (
+                not isinstance(previous_checked, (int, float))
+                or not (-5 <= time.time() - previous_checked)
+            ):
+                raise ValueError("invalid previous timestamp")
+            response["findings_status"] = (
+                "previous complete check"
+                + (" (stale)" if time.time() - previous_checked > 48 * 3600 else "")
+            )
+            response["findings_checked"] = previous_checked
+        else:
+            response = {
+                "status": "stale" if time.time() - checked > 48 * 3600 else "complete",
+                "checked": checked,
+            }
+        if result["outcome"] != "complete":
+            raise ValueError("invalid outcome")
+        findings = result["findings"]
+        for key in ("duplicate_annotations", "differing_annotations", "missing_originals",
+                    "local_only", "cloud_only"):
+            finding = findings[key]
+            if (
+                not isinstance(finding["count"], int) or finding["count"] < 0
+                or not isinstance(finding["examples"], list)
+                or not all(isinstance(item, str) for item in finding["examples"])
+            ):
+                raise ValueError("invalid findings")
+        response["findings"] = findings
+        return response
+    except FileNotFoundError:
+        return {"status": "unavailable (result missing)"}
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        return {"status": f"unavailable (invalid result: {error})"}
+
+
+def consistency_schedule():
+    if not os.environ.get("WILDL_ID_HOST_STATUS"):
+        return None
+    return tuple(_host_status(key) for key in (
+        "consistency_scheduler", "consistency_next", "consistency_job",
+    ))
+
+
 def agent_status(label, runner=subprocess.run):
     if os.environ.get("WILDL_ID_HOST_STATUS"):
         if label == WEB_AGENT:

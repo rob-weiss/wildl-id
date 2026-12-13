@@ -70,6 +70,58 @@ class BackgroundStatusTests(unittest.TestCase):
             plist_path=self.plist,
         )
 
+    def test_consistency_result_shows_findings_and_stale_failures(self):
+        state = self.root / "data-consistency.json"
+        host = self.root / "service-status.json"
+        findings = {
+            "duplicate_annotations": {"count": 1, "examples": ["Forest/image.jpg"]},
+            "differing_annotations": {"count": 0, "examples": []},
+            "missing_originals": {"count": 0, "examples": []},
+            "local_only": {"count": 0, "examples": []},
+            "cloud_only": {"count": 0, "examples": []},
+        }
+        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(host)}):
+            self.assertIn("missing", background.consistency_result()["status"])
+            state.write_text(json.dumps({"checked": time.time(), "outcome": "complete", "findings": findings}))
+            result = background.consistency_result()
+            self.assertEqual(result["status"], "complete")
+            self.assertEqual(result["findings"]["duplicate_annotations"]["count"], 1)
+            state.write_text(json.dumps({"checked": time.time() - 3 * 86400, "outcome": "complete", "findings": findings}))
+            self.assertIn("stale", background.consistency_result()["status"])
+            state.write_text(json.dumps({"checked": time.time(), "outcome": "failed", "error": "cloud unavailable"}))
+            self.assertIn("failed", background.consistency_result()["status"])
+            state.write_text(json.dumps({
+                "checked": time.time(), "outcome": "failed", "error": "cloud unavailable",
+                "last_complete": {"checked": time.time() - 86400, "outcome": "complete", "findings": findings},
+            }))
+            result = background.consistency_result()
+            self.assertIn("failed", result["status"])
+            self.assertEqual(result["findings"]["duplicate_annotations"]["count"], 1)
+            self.assertIn("previous", result["findings_status"])
+            state.write_text('{"outcome": "complete"}')
+            self.assertIn("invalid", background.consistency_result()["status"])
+
+    def test_host_snapshot_includes_consistency_timer_and_failed_job(self):
+        publisher = import_module("src.background.service_status")
+        output = (
+            "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-mail-downloader.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-image-publish.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-image-publish.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-data-consistency.timer\nLoadState=loaded\nActiveState=active\n"
+            "SubState=waiting\nNextElapseUSecRealtime=tomorrow\n\n"
+            "Id=wildl-id-data-consistency.service\nLoadState=loaded\nActiveState=failed\n"
+            "MainPID=0\nResult=exit-code\nExecMainStatus=1\n"
+        )
+        with (
+            patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
+        ):
+            status = publisher.collect_status()
+        self.assertEqual(status["consistency_scheduler"], "active (waiting)")
+        self.assertEqual(status["consistency_next"], "tomorrow")
+        self.assertIn("failed", status["consistency_job"])
+
     def test_idle_status_lists_latest_run_events_without_progress(self):
         status = self.status()
 

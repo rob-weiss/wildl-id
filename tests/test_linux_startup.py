@@ -114,6 +114,7 @@ class LinuxStartupTests(unittest.TestCase):
                 "wildl-id-mail-downloader.service", "wildl-id-mail-downloader.timer",
                 "wildl-id-service-status.service", "wildl-id-service-status.timer",
                 "wildl-id-image-publish.service", "wildl-id-image-publish.timer",
+                "wildl-id-data-consistency.service", "wildl-id-data-consistency.timer",
             ],
             "systemd-user": ["wildl-id-model.service", "wildl-id-sightings-bridge.service"],
         }
@@ -129,11 +130,12 @@ class LinuxStartupTests(unittest.TestCase):
         self.assertIn("wildl-id-image-publish.timer", enable)
         self.assertIn("wildl-id-mail-downloader.timer", enable)
         self.assertIn("wildl-id-service-status.timer", enable)
+        self.assertIn("wildl-id-data-consistency.timer", enable)
         self.assertIn("wildl-id-model.service", enable)
         self.assertIn("wildl-id-sightings-bridge.service", enable)
         checks = [command for command in commands if "is-active" in command]
-        self.assertEqual(len(checks), 5)
-        self.assertEqual(len(list(self.units.iterdir())), 8)
+        self.assertEqual(len(checks), 6)
+        self.assertEqual(len(list(self.units.iterdir())), 10)
 
     def test_missing_prerequisite_is_rechecked_after_prompt(self):
         check = Mock(side_effect=[False, True])

@@ -350,7 +350,12 @@ On the Pi, Status reads a host-published systemd snapshot and the mail job's
 shared logs. The Linux startup command configures the publisher and Compose
 settings; manual setup is described in the root README. It shows scheduler
 state, the mail job's last result, the image-publish schedule and last result,
-and the serving web process. A different image job holding the shared lock is
+the daily data-consistency check, and the serving web process. The check
+reports exact duplicate annotations, differing annotations for review, missing
+originals, and local-only and S3-only paths. One-sided paths may be pending
+uploads or intentionally retained cloud objects; they are not proof of data
+loss. A failed or stale check is marked explicitly, and the last completed
+findings remain visible after a failure. A different image job holding the shared lock is
 identified separately from the scheduled mail job. Missing or stale snapshots
 are reported explicitly; the container cannot control host services.
 Every 15 seconds, the host also publishes login-keyring lock state and mail

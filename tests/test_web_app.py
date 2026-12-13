@@ -896,6 +896,29 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("Next publish: Mon 2026-12-14 03:00:00 CET")
                 await user.should_see("Image publish: last result: success (exit 0)")
 
+    async def test_status_shows_consistency_findings_without_claiming_data_loss(self):
+        result = {
+            "status": "complete",
+            "checked": datetime(2026, 12, 13, tzinfo=UTC).timestamp(),
+            "findings": {
+                "duplicate_annotations": {"count": 1, "examples": ["Forest/image.jpg"]},
+                "differing_annotations": {"count": 0, "examples": []},
+                "missing_originals": {"count": 0, "examples": []},
+                "local_only": {"count": 0, "examples": []},
+                "cloud_only": {"count": 1, "examples": ["2025/Forest/retained.jpg"]},
+            },
+        }
+        with (
+            patch.object(background, "consistency_schedule", return_value=("active (waiting)", "tomorrow", "finished")),
+            patch.object(background, "consistency_result", return_value=result),
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("Data check scheduler: active (waiting)")
+                await user.should_see("Data check: complete")
+                await user.should_see("Exact duplicate annotations: 1")
+                await user.should_see("Forest/image.jpg")
+                await user.should_see("Cloud-only paths: 1")
+
     async def test_status_identifies_other_image_job_using_mail_lock(self):
         self.job_status.shared_job_pid = 4242
         async with self.app_user("/status") as user:

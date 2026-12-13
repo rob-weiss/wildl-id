@@ -816,6 +816,32 @@ def service_details() -> None:
         ui.label(f"Image publish scheduler: {scheduler}").classes("text-sm")
         ui.label(f"Next publish: {next_run}").classes("text-sm")
         ui.label(f"Image publish: {result}").classes("text-sm")
+    if schedule := background.consistency_schedule():
+        scheduler, next_run, job = schedule
+        ui.label(f"Data check scheduler: {scheduler}").classes("text-sm")
+        ui.label(f"Next data check: {next_run}").classes("text-sm")
+        ui.label(f"Data check job: {job}").classes("text-sm")
+        result = background.consistency_result()
+        ui.label(f"Data check: {result['status']}").classes("text-sm")
+        if checked := result.get("checked"):
+            ui.label(f"Checked {format_datetime(datetime.fromtimestamp(checked, LOCAL_TIMEZONE))}").classes("text-sm")
+        if result.get("findings_status"):
+            previous = datetime.fromtimestamp(result["findings_checked"], LOCAL_TIMEZONE)
+            ui.label(f"Findings from {result['findings_status']}: {format_datetime(previous)}").classes("text-sm")
+        for key, title in (
+            ("duplicate_annotations", "Exact duplicate annotations"),
+            ("differing_annotations", "Differing annotations (review candidates)"),
+            ("missing_originals", "Missing local originals"),
+            ("local_only", "Local-only paths"),
+            ("cloud_only", "Cloud-only paths"),
+        ):
+            if findings := result.get("findings"):
+                finding = findings[key]
+                ui.label(f"{title}: {finding['count']}").classes("text-sm")
+                for example in finding["examples"]:
+                    ui.label(example).classes("text-xs text-gray-600")
+        if result.get("findings"):
+            ui.label("One-sided paths can reflect pending uploads or retained cloud images.").classes("text-xs")
     for title, label in (
         ("Mail job scheduler", background.MAIL_AGENT),
         ("Web app", background.WEB_AGENT),

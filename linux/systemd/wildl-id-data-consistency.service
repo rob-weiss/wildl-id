@@ -1,0 +1,13 @@
+[Unit]
+Description=Check wildl-id data consistency
+StartLimitIntervalSec=20min
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/repos/wildl-id
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/repos/wildl-id/.venv/bin/python -m src.background.data_consistency
+Restart=on-failure
+RestartSec=5min

@@ -10,6 +10,7 @@ from .state_storage import write_json_atomic
 
 MAIL_UNIT = "wildl-id-mail-downloader"
 IMAGE_UNIT = "wildl-id-image-publish"
+CONSISTENCY_UNIT = "wildl-id-data-consistency"
 
 
 def _secret_metadata(*arguments):
@@ -96,6 +97,7 @@ def collect_status():
             "systemctl", "--user", "show",
             f"{MAIL_UNIT}.timer", f"{MAIL_UNIT}.service",
             f"{IMAGE_UNIT}.timer", f"{IMAGE_UNIT}.service",
+            f"{CONSISTENCY_UNIT}.timer", f"{CONSISTENCY_UNIT}.service",
             "--property=Id,LoadState,ActiveState,SubState,MainPID,Result,ExecMainStatus,"
             "ExecMainExitTimestamp,NextElapseUSecRealtime",
         ],
@@ -146,10 +148,35 @@ def collect_status():
             f"(exit {image_service.get('ExecMainStatus', 'unknown')}); "
             f"finished {image_service['ExecMainExitTimestamp']}"
         )
+    consistency_timer = units.get(f"{CONSISTENCY_UNIT}.timer", {})
+    consistency_service = units.get(f"{CONSISTENCY_UNIT}.service", {})
+    if not consistency_timer or consistency_timer.get("LoadState") == "not-found":
+        consistency_scheduler = "not installed"
+    else:
+        consistency_scheduler = (
+            f"{consistency_timer.get('ActiveState', 'unknown')} "
+            f"({consistency_timer.get('SubState', 'unknown')})"
+        )
+    if not consistency_service or consistency_service.get("LoadState") == "not-found":
+        consistency_job = "not installed"
+    elif int(consistency_service.get("MainPID", "0")):
+        consistency_job = f"running (pid {consistency_service['MainPID']})"
+    elif consistency_service.get("Result") not in (None, "", "success"):
+        consistency_job = (
+            f"failed; last result: {consistency_service['Result']} "
+            f"(exit {consistency_service.get('ExecMainStatus', 'unknown')})"
+        )
+    elif not consistency_service.get("ExecMainExitTimestamp"):
+        consistency_job = "not run yet"
+    else:
+        consistency_job = f"finished {consistency_service['ExecMainExitTimestamp']}"
     return {
         "checked": time.time(), "scheduler": scheduler, "mail_job": mail_job,
         "image_scheduler": image_scheduler, "image_next": image_next,
         "image_job": image_job, "image_pid": image_pid,
+        "consistency_scheduler": consistency_scheduler,
+        "consistency_next": consistency_timer.get("NextElapseUSecRealtime") or "not scheduled",
+        "consistency_job": consistency_job,
         **collect_mail_readiness(),
     }
 
