@@ -251,7 +251,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.props.get("bg-color"), "green-2")
                 prompt = next(item for item in user.find(kind=ui.chat_message).elements
                               if item.props.get("name") == "You")
-                self.assertNotEqual(prompt.props.get("bg-color"), "green-2")
+                self.assertFalse(prompt.props["sent"])
+                self.assertEqual(prompt.props.get("bg-color"), "grey-4")
                 self.assertEqual(len(user.find(kind=ui.chat_message).elements), 2)
 
     async def test_chat_examples_follow_search_guidance(self):
@@ -271,6 +272,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         styles = "\n".join(call.args[0] for call in add_head_html.call_args_list)
         self.assertIn(
             ".sightings-chat-transcript .q-message-text--sent",
+            styles,
+        )
+        self.assertIn(
+            ".sightings-chat-prompt .q-message-text--received",
             styles,
         )
         self.assertIn("padding-block: 4px", styles)

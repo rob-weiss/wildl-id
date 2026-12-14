@@ -161,7 +161,8 @@ def prepare_answer(rows, question, explain):
 def build_sightings_chat(csv_path):
     ui.add_head_html("""
         <style>
-        .sightings-chat-transcript .q-message-text--sent {
+        .sightings-chat-transcript .q-message-text--sent,
+        .sightings-chat-prompt .q-message-text--received {
             min-height: 0;
             padding-block: 4px;
         }
@@ -202,7 +203,9 @@ def build_sightings_chat(csv_path):
             busy = True
             send.disable()
             with transcript:
-                ui.chat_message(text=text, name="You", sent=True)
+                ui.chat_message(text=text, name="You", sent=False).classes(
+                    "sightings-chat-prompt"
+                ).props("bg-color=grey-4")
                 with ui.row().classes("items-center") as progress:
                     ui.spinner(size="sm")
                     ui.label("Generating response")
