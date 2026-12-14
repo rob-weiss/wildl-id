@@ -122,12 +122,13 @@ def box_overlay_svg(
         true_label = manual_label
         predicted_label = row["class"]
     color = bounding_box_color(predicted_label, true_label)
+    stroke_width = 4 / zoom_scale
     outline = "".join(
         f'<rect x="{(box_x - box_w / 2) * image_width:.1f}" '
         f'y="{(box_y - box_h / 2) * image_height:.1f}" '
         f'width="{box_w * image_width:.1f}" '
         f'height="{box_h * image_height:.1f}" fill="none" stroke="{color}" '
-        f'stroke-width="{4 / zoom_scale:g}" vector-effect="non-scaling-stroke" />'
+        f'stroke-width="{stroke_width:g}" vector-effect="non-scaling-stroke" />'
         for box_x, box_y, box_w, box_h in boxes
     )
     if not show_label:
@@ -145,9 +146,16 @@ def box_overlay_svg(
     label_height = line_height * len(lines)
     label_width = min(
         display_width,
-        max(font_size * 6, max(map(len, lines)) * font_size * 0.65 + padding_x * 2),
+        max(
+            width * display_width / 2,
+            font_size * 6,
+            max(map(len, lines)) * font_size * 0.65 + padding_x * 2,
+        ),
     )
-    label_left = min(max(0, left / scale_x), display_width - label_width)
+    label_left = min(
+        max(0, left / scale_x - stroke_width / 2),
+        display_width - label_width,
+    )
     label_top = max(0, top / scale_y - label_height - round(font_size * 0.25))
     escaped_label = "".join(
         f'<tspan x="{padding_x}" dy="{line_height if index else 0}">'

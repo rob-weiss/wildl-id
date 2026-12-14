@@ -1805,6 +1805,34 @@ class LabelReviewTests(unittest.TestCase):
                 self.assertEqual(annotation.find("text").get("font-size"), "16")
                 self.assertEqual(annotation.find("rect").get("height"), "24")
 
+    def test_box_overlay_label_aligns_with_outer_box_stroke(self):
+        overlay = review_app_module.box_overlay_svg(
+            {"class": "fox", "box": "[0.5, 0.5, 0.4, 0.4]"},
+            (400, 300),
+        )
+        root = ET.fromstring(f"<svg>{overlay}</svg>")
+        outline = root.find("rect")
+        annotation = root.find("g")
+        label_left = float(
+            annotation.get("transform").split()[0][len("translate(") : -1]
+        )
+
+        self.assertAlmostEqual(label_left, float(outline.get("x")) - 2)
+
+    def test_box_overlay_label_is_at_least_half_the_box_width(self):
+        overlay = review_app_module.box_overlay_svg(
+            {"class": "fox", "box": "[0.5, 0.5, 0.8, 0.4]"},
+            (400, 300),
+        )
+        root = ET.fromstring(f"<svg>{overlay}</svg>")
+        outline = root.find("rect")
+        label_rect = root.find("g/rect")
+
+        self.assertGreaterEqual(
+            float(label_rect.get("width")),
+            float(outline.get("width")) / 2,
+        )
+
     def test_browser_updates_overlay_when_display_size_changes(self):
         app = review_app_module.ReviewApp(self.csv_path)
         event = SimpleNamespace(args={"width": 800, "height": 600})
