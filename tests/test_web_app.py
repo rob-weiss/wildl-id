@@ -2538,6 +2538,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             user.find(marker="recent-viewer-image").trigger(
                 "loaded", {"width": 800, "height": 1200}
             )
+            await asyncio.sleep(0)
             self.assertEqual(viewer.style.get("width"), "min(85vw, 40vh)")
 
     async def test_temperature_appears_on_home_and_gallery_thumbnails_and_carousels(self):
@@ -2769,7 +2770,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(timer.call_args_list)
                 self.assertCountEqual(
                     [call.args[0] for call in timer.call_args_list],
-                    [60, 5, 5, 60, 900, 60, 60],
+                    [0.5, 60, 5, 5, 60, 900, 60, 60],
                 )
                 refresh = timer.call_args_list[0].args[1]
                 rows[0]["timestamp_exif"] = (now - timedelta(hours=25)).isoformat()
@@ -4186,6 +4187,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 user.find(marker="gallery-viewer-image").trigger(
                     "loaded", {"width": 1200, "height": 1600}
                 )
+                await asyncio.sleep(0)
                 viewer_size = (1200, 1600)
                 self.assertEqual(tuple(viewer_image.props["size"]), viewer_size)
                 viewer_style = dict(viewer_image.style)
