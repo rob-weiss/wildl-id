@@ -18,6 +18,8 @@ queries together.
 The screenshots show the visitor interface with an empty dataset. No account is
 needed to view them; your own installation displays its configured data.
 
+[See the full screenshot guide](screenshots.md).
+
 ![Gallery with smart filters and example queries](assets/screenshots/gallery.png)
 
 ![Chat page for questions about wildlife sightings](assets/screenshots/chat.png)
