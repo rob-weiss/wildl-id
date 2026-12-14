@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 from web import gallery
 from src.labelling import label_data
@@ -46,6 +47,30 @@ def parse(prompt):
 
 def names(rows):
     return [row["image_file"] for row in rows]
+
+
+class ViewerOverlayTests(unittest.TestCase):
+    def test_viewer_overlay_aligns_label_to_responsive_box_stroke(self):
+        image_size = (640, 480)
+        frame_size = (488.24, 366.18)
+        row = {"class": "fox", "box": "[0.5, 0.5, 0.4, 0.4]"}
+
+        for zoom_scale in (1, 2.3):
+            with self.subTest(zoom_scale=zoom_scale):
+                overlay = gallery.viewer_overlay_svg(
+                    row, image_size, frame_size, zoom_scale
+                )
+                root = ET.fromstring(f"<svg>{overlay}</svg>")
+                outline = root.find("rect")
+                label = root.find("g")
+                label_x = float(label.get("transform").split("(")[1].split()[0])
+                screen_scale = frame_size[0] / image_size[0] * zoom_scale
+
+                self.assertAlmostEqual(
+                    label_x * screen_scale,
+                    float(outline.get("x")) * screen_scale - 2,
+                    delta=0.15,
+                )
 
 
 class VisitFrameTests(unittest.TestCase):

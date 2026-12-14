@@ -153,7 +153,7 @@ def box_overlay_svg(
         ),
     )
     label_left = min(
-        max(0, left / scale_x - stroke_width / 2),
+        max(0, left / scale_x - stroke_width * zoom_scale / 2),
         display_width - label_width,
     )
     label_top = max(0, top / scale_y - label_height - round(font_size * 0.25))

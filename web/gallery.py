@@ -986,6 +986,17 @@ def boxed_image(
     return image
 
 
+def viewer_overlay_svg(row, image_size, frame_size, zoom_scale=1):
+    display_size = tuple(size * zoom_scale for size in frame_size)
+    return box_overlay_svg(
+        row,
+        image_size,
+        display_size=display_size,
+        zoom_scale=zoom_scale,
+        show_label=annotation_labels(row) != "Unlabelled",
+    )
+
+
 def format_temperature(row):
     try:
         temperature = float(row.get("temperature_celsius") or "")
@@ -1184,6 +1195,7 @@ def build_image_viewer(items, boxes, focus, compact=False):
     current_index = None
     viewer_image = None
     viewer_frame = None
+    frame_size = (960, 540)
     image_size = (960, 540)
     marker = "recent-image" if compact else "gallery-image"
 
@@ -1238,18 +1250,53 @@ def build_image_viewer(items, boxes, focus, compact=False):
         row, _ = visible_items[current_index]
         scale = focus_scale(row, focus.visible)
         viewer_image.set_content(
-            box_overlay_svg(
-                row,
-                image_size,
-                display_size=(960 * scale, 540 * scale),
-                zoom_scale=scale,
-                show_label=annotation_labels(row) != "Unlabelled",
-            )
+            viewer_overlay_svg(row, image_size, frame_size, scale)
             if boxes.visible
             else ""
         )
 
-    def on_image_loaded(event):
+    async def measure_frame_size(wait_until_visible=False):
+        nonlocal frame_size
+        if viewer_frame is None:
+            return False
+        element_id = viewer_frame.id
+        if wait_until_visible:
+            size = await ui.run_javascript(
+                "const element = getHtmlElement("
+                f"{element_id}); "
+                "return await new Promise(resolve => { "
+                "let finished = false; "
+                "const timeout = setTimeout(() => { "
+                "finished = true; resolve([0, 0]); }, 1500); "
+                "const measure = () => { "
+                "if (finished) return; "
+                "const rect = element.getBoundingClientRect(); "
+                "if (rect.width > 0 && rect.height > 0) { "
+                "finished = true; clearTimeout(timeout); "
+                "resolve([rect.width, rect.height]); "
+                "} else { requestAnimationFrame(measure); } "
+                "}; measure(); });",
+                timeout=2,
+            )
+        else:
+            size = await ui.run_javascript(
+                "const rect = getHtmlElement("
+                f"{element_id}).getBoundingClientRect(); "
+                "return [rect.width, rect.height];"
+            )
+        if size is None:
+            return False
+        if size == [0, 0]:
+            return False
+        if (
+            len(size) != 2
+            or not all(isinstance(value, (int, float)) and value > 0 for value in size)
+        ):
+            raise RuntimeError(f"Invalid gallery image display size: {size!r}")
+        frame_size = tuple(size)
+        return True
+
+    async def on_image_loaded(event):
         nonlocal image_size
         width, height = event.args["width"], event.args["height"]
         image_size = (width, height)
@@ -1261,7 +1308,8 @@ def build_image_viewer(items, boxes, focus, compact=False):
         )
         viewer_frame.style(dimensions)
         viewer_image.style(dimensions)
-        update_overlay()
+        if await measure_frame_size():
+            update_overlay()
 
     def show_image(index):
         nonlocal current_index, viewer_image, viewer_frame
@@ -1296,6 +1344,7 @@ def build_image_viewer(items, boxes, focus, compact=False):
         previous_button.set_enabled(index > 0)
         next_button.set_enabled(index < len(visible_items) - 1)
         dialog.open()
+        ui.timer(0.5, measure_after_open, once=True)
 
     def open_image(index):
         visible_items[:] = items
@@ -1306,6 +1355,14 @@ def build_image_viewer(items, boxes, focus, compact=False):
         if not dialog.value:
             current_index = None
 
+    async def measure_after_open():
+        if (
+            current_index is not None
+            and dialog.value
+            and await measure_frame_size(wait_until_visible=True)
+        ):
+            update_overlay()
+
     def redraw():
         if current_index is not None:
             update_overlay()
@@ -1313,6 +1370,12 @@ def build_image_viewer(items, boxes, focus, compact=False):
     def refocus():
         if current_index is not None:
             focus_image(viewer_image, visible_items[current_index][0], focus.visible)
+            update_overlay()
+
+    async def on_viewport_resize(_event):
+        if current_index is None:
+            return
+        if await measure_frame_size():
             update_overlay()
 
     def on_key(event):
@@ -1333,6 +1396,7 @@ def build_image_viewer(items, boxes, focus, compact=False):
             close_image_viewer()
 
     dialog.on("hide", on_dialog_hide)
+    ui.on("resize", on_viewport_resize, throttle=0.2)
     boxes.listeners.append(redraw)
     focus.listeners.append(refocus)
     ui.keyboard(on_key=on_key, repeating=False, ignore=["input", "select", "textarea"])
