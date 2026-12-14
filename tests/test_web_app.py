@@ -409,14 +409,22 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     user.find("Ask about sightings").type("When was the last fox sighting?")
                     user.find("Send").click()
                     await user.should_see(error)
+                    await user.should_not_see(marker="chat-assistant-response")
 
     async def test_sightings_chat_shows_loading_and_streams_before_completion(self):
         rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
                  "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]
+        waiting_for_first = threading.Event()
+        start = threading.Event()
         resume = threading.Event()
+        self.addCleanup(start.set)
         self.addCleanup(resume.set)
 
         def stream(_path, _messages):
+            yield ""
+            waiting_for_first.set()
+            if not start.wait(5):
+                raise RuntimeError("Test stream timed out before first chunk")
             yield "First"
             if not resume.wait(5):
                 raise RuntimeError("Test stream timed out")
@@ -429,6 +437,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             async with self.app_user("/sightings-chat") as user:
                 user.find("Ask about sightings").type("When was the last fox sighting?")
                 user.find("Send").click()
+                self.assertTrue(await asyncio.to_thread(waiting_for_first.wait, 3))
+                await user.should_see("Generating response")
+                await user.should_not_see(marker="chat-assistant-response")
+                start.set()
                 await user.should_see("First")
                 await user.should_see("Generating response")
                 await user.should_not_see("Verified facts")
@@ -448,6 +460,20 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_not_see("Generating response")
                 await user.should_see("Verified facts")
                 await user.should_see("View matching images in gallery")
+
+    async def test_sightings_chat_reports_empty_stream_without_response_bubble(self):
+        rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",
+                 "manual_label": "", "timestamp_exif": "2026-01-02T10:00:00"}]
+        with (
+            patch("web.sightings_chat.load_rows", return_value=rows),
+            patch("web.hailo_bridge.stream_chat", return_value=iter([""])),
+        ):
+            async with self.app_user("/sightings-chat") as user:
+                user.find("Ask about sightings").type("When was the last fox sighting?")
+                user.find("Send").click()
+                await user.should_see("Model returned an empty response")
+                await user.should_not_see(marker="chat-assistant-response")
+                await user.should_not_see("Generating response")
 
     async def test_sightings_chat_reports_interrupted_stream(self):
         rows = [{"location_id": "Oak", "image_file": "fox.jpg", "class": "fox",

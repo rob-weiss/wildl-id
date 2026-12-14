@@ -216,22 +216,29 @@ def build_sightings_chat(csv_path):
                     lambda messages: messages,
                 )
                 _, query = parse_question(text)
-                with transcript:
-                    with ui.chat_message(
-                        name="Model commentary (unverified)", sent=True
-                    ).mark("chat-assistant-response"):
-                        with ui.column().classes("w-full gap-2") as response_content:
-                            commentary = ui.label("")
                 iterator = hailo_bridge.stream_chat(
                     str(Path(csv_path).parent / ".sightings-bridge.sock"), messages
                 )
                 explanation = ""
+                response_content = None
+                commentary = None
                 while True:
                     chunk = await run.io_bound(next, iterator, None)
                     if chunk is None:
                         break
+                    if not chunk:
+                        continue
+                    if commentary is None:
+                        with transcript:
+                            with ui.chat_message(
+                                name="Model commentary (unverified)", sent=True
+                            ).mark("chat-assistant-response"):
+                                with ui.column().classes("w-full gap-2") as response_content:
+                                    commentary = ui.label("")
                     explanation += chunk
                     commentary.set_text(explanation)
+                if response_content is None:
+                    raise RuntimeError("Model returned an empty response")
                 with response_content:
                     ui.link(
                         "View matching images in gallery",
