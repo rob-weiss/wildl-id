@@ -5,6 +5,14 @@ Python tools for identifying wildlife in camera-trap images and analysing activi
 The [documentation](https://robinweiss.de/wildlife/) includes screenshots of
 the web interface, with no account required.
 
+## Security notice
+
+The locked `orjson` version has [unpatched security advisories](https://osv.dev/vulnerability/PYSEC-2026-4404).
+Their impact on this application has not been established. Restrict access to
+trusted users until a fixed release is available and tested. The root
+environment also pins `setuptools` below versions that fix known advisories
+because the current model stack requires `pkg_resources`.
+
 ## Quick Start
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then create
@@ -116,7 +124,9 @@ moves timestamped images into `images/<year>/<location>/`. The organiser also
 deletes videos and corrupt images under `data/`.
 
 JPEG duplicates are detected by decoded pixels, so filename and EXIF timestamp
-changes during organisation do not cause repeated downloads.
+changes during organisation do not cause repeated downloads. Distinct
+attachments with the same filename are saved separately without overwriting
+existing files.
 
 Supersim filenames such as `Aufnahme_YYMMDD_HHMM_CAMERA.jpg` provide a fallback
 when the downloaded JPEG has no EXIF time. The organiser writes that capture
@@ -499,7 +509,8 @@ Neither option rewrites human annotations. They also apply to `--all`;
 uses `weights.pt` from the newest timestamped `models/deepfaune_finetuned_*` run;
 incomplete runs without weights are ignored. If no fine-tuned model exists, it uses
 pretrained DeepFaune. A checkpoint loading error stops the run instead of silently
-falling back to a different model.
+falling back to a different model. Fine-tuned checkpoints load with PyTorch's
+restricted weights-only deserialiser; use weights from a trusted source.
 
 Infrared camera photos are usually nearly monochrome. Lighting detection treats
 those images as dark regardless of their exposure; other images retain the

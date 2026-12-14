@@ -3,6 +3,7 @@ import hashlib
 import imaplib
 import json
 import os
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -601,6 +602,63 @@ class EmailImageDownloadTests(unittest.TestCase):
         self.assertEqual(len(files), 2)
         self.assertEqual(
             {path.read_bytes() for path in files}, {b"image one", b"image two"}
+        )
+
+    def test_attachment_does_not_overwrite_existing_collision_candidates(self):
+        location = self.data_dir / "Grenzweg"
+        location.mkdir()
+        content = b"new camera image"
+        digest = hashlib.sha256(content).hexdigest()
+        existing = [
+            location / "camera.jpg",
+            location / f"camera_{digest[:12]}.jpg",
+            location / f"camera_{digest[:12]}_{digest[12:24]}.jpg",
+        ]
+        for index, path in enumerate(existing):
+            path.write_bytes(f"original {index}".encode())
+
+        target, saved = downloader._write_attachment(
+            "Grenzweg", "camera.jpg", content, digest, {}, {}, {}
+        )
+
+        self.assertTrue(saved)
+        self.assertNotIn(target, existing)
+        self.assertEqual(target.read_bytes(), content)
+        for index, path in enumerate(existing):
+            self.assertEqual(path.read_bytes(), f"original {index}".encode())
+
+    def test_attachment_does_not_follow_predictable_temporary_symlink(self):
+        location = self.data_dir / "Grenzweg"
+        location.mkdir()
+        outside = self.root / "outside"
+        outside.write_bytes(b"keep")
+        (location / ".camera.jpg.tmp").symlink_to(outside)
+        content = b"new camera image"
+        digest = hashlib.sha256(content).hexdigest()
+
+        target, saved = downloader._write_attachment(
+            "Grenzweg", "camera.jpg", content, digest, {}, {}, {}
+        )
+
+        self.assertTrue(saved)
+        self.assertEqual(outside.read_bytes(), b"keep")
+        self.assertFalse(target.is_symlink())
+        self.assertEqual(target.read_bytes(), content)
+
+    def test_attachment_respects_normal_file_creation_permissions(self):
+        reference = self.root / "reference"
+        reference.write_bytes(b"reference")
+        content = b"new camera image"
+        digest = hashlib.sha256(content).hexdigest()
+
+        target, saved = downloader._write_attachment(
+            "Grenzweg", "camera.jpg", content, digest, {}, {}, {}
+        )
+
+        self.assertTrue(saved)
+        self.assertEqual(
+            stat.S_IMODE(target.stat().st_mode),
+            stat.S_IMODE(reference.stat().st_mode),
         )
 
     def test_messages_without_matching_image_attachment_remain_unchanged(self):

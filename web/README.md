@@ -245,6 +245,10 @@ authentication. **Do not expose either port directly to the LAN or internet.**
 The visitor instance is not ready for internet access until an authentication
 gateway has been configured and tested.
 
+The locked `orjson` dependency has [unpatched security advisories](https://osv.dev/vulnerability/PYSEC-2026-4404).
+Their impact on this application has not been established. Restrict access to
+trusted users until a fixed release is available and tested.
+
 For the intended Cloudflare deployment, create an Access application covering
 all paths on `wildlife.robinweiss.de` with a deny-by-default policy allowing
 only approved identities. Connect a dedicated Cloudflare Tunnel to the visitor

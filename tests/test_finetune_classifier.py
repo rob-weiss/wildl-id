@@ -1,3 +1,4 @@
+import pickle
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -10,7 +11,62 @@ import torch
 from src.labelling import finetune_classifier
 
 
+def _checkpoint_write_marker(path):
+    Path(path).write_text("executed", encoding="utf-8")
+
+
 class FinetuneLabelTests(unittest.TestCase):
+    def test_classifier_checkpoint_rejects_executable_pickle(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "weights.pt"
+            marker = Path(temp_dir) / "marker"
+            model = torch.nn.Linear(2, 2)
+
+            class Payload:
+                def __reduce__(self):
+                    return _checkpoint_write_marker, (str(marker),)
+
+            torch.save(
+                {
+                    "backbone": "test",
+                    "class_names": ["fox", "badger"],
+                    "state_dict": model.state_dict(),
+                    "payload": Payload(),
+                },
+                path,
+            )
+            with patch.object(
+                finetune_classifier.timm, "create_model", return_value=model
+            ):
+                with self.assertRaises(pickle.UnpicklingError):
+                    finetune_classifier.load_finetuned_classifier(path)
+            self.assertFalse(marker.exists())
+
+    def test_classifier_loads_tensor_checkpoint(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "weights.pt"
+            source = torch.nn.Linear(2, 2)
+            model = torch.nn.Linear(2, 2)
+            torch.save(
+                {
+                    "backbone": "test",
+                    "class_names": ["fox", "badger"],
+                    "state_dict": source.state_dict(),
+                },
+                path,
+            )
+            with patch.object(
+                finetune_classifier.timm, "create_model", return_value=model
+            ):
+                loaded, names, transform = finetune_classifier.load_finetuned_classifier(
+                    path
+                )
+            self.assertEqual(names, ["fox", "badger"])
+            self.assertFalse(loaded.training)
+            self.assertIs(transform, finetune_classifier.EVAL_TRANSFORM)
+            torch.testing.assert_close(loaded.weight, source.weight)
+            torch.testing.assert_close(loaded.bias, source.bias)
+
     def test_classifier_class_names_keeps_native_classes_without_examples(self):
         native_names = finetune_classifier.DeepfauneClassifier.CLASS_NAMES["en"]
         expected = {

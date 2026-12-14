@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import unicodedata
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from email import message_from_bytes, policy
@@ -416,23 +417,36 @@ def _write_attachment(
     if not target_dir.resolve().is_relative_to(data_root):
         raise ValueError("download destination escapes data directory")
     target = target_dir / filename
-    if target.is_symlink():
-        raise ValueError("download target must not be a symlink")
-    if target.exists():
-        suffix = target.suffix
-        target = target.with_name(f"{target.stem}_{digest[:12]}{suffix}")
-    if target.is_symlink():
-        raise ValueError("download target must not be a symlink")
-    if target.exists():
-        if _sha256(target) == digest:
-            return target, False
-        target = target.with_name(f"{target.stem}_{digest[12:24]}{target.suffix}")
-    temporary = target.with_name(f".{target.name}.tmp")
+    temporary = None
     try:
-        temporary.write_bytes(content)
-        os.replace(temporary, target)
+        candidate = target_dir / f".download-{uuid.uuid4().hex}.tmp"
+        descriptor = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+        temporary = candidate
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(content)
+        collision = 0
+        while True:
+            try:
+                os.link(temporary, target)
+                break
+            except FileExistsError:
+                if target.is_symlink():
+                    raise ValueError("download target must not be a symlink")
+                if collision and _sha256(target) == digest:
+                    return target, False
+                collision += 1
+                if collision == 1:
+                    target = target.with_name(f"{target.stem}_{digest[:12]}{target.suffix}")
+                elif collision == 2:
+                    target = target.with_name(f"{target.stem}_{digest[12:24]}{target.suffix}")
+                else:
+                    base = Path(filename)
+                    target = target_dir / (
+                        f"{base.stem}_{digest[:12]}_{digest[12:24]}_{collision - 2}{base.suffix}"
+                    )
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     key = str(target.resolve())
     stat = target.stat()
     file_cache[key] = {

@@ -326,7 +326,7 @@ def evaluate(model, loader, criterion, device):
 
 def load_finetuned_classifier(weights_path, device="cpu"):
     """Return (model, class_names, transform) for a weights.pt written by this script."""
-    checkpoint = torch.load(weights_path, map_location=device, weights_only=False)
+    checkpoint = torch.load(weights_path, map_location=device, weights_only=True)
     model = timm.create_model(
         checkpoint["backbone"],
         pretrained=False,
