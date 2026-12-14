@@ -151,8 +151,9 @@ systemctl --user enable --now wildl-id-image-publish.timer
 ```
 
 The service uses the same lock as scheduled downloads and image processing.
-If the lock is busy or publishing fails, systemd retries twice at five-minute
-intervals; failures are written to the logs. Check the timer and logs with:
+If the lock is busy or publishing fails, the service retries twice at
+five-minute intervals; failures are written to the logs. Each manual or
+scheduled run has its own retry limit. Check the timer and logs with:
 
 ```bash
 systemctl --user list-timers wildl-id-image-publish.timer
@@ -162,7 +163,6 @@ tail -f logs/image-publish/stdout.log logs/image-publish/stderr.log
 The `wildl-id` AWS profile and an unlocked Secret Service keyring must be
 available to the user service. After reboot, unlock the keyring before the
 publish runs. If retries have already failed, unlock it and run
-`systemctl --user reset-failed wildl-id-image-publish.service` followed by
 `systemctl --user start wildl-id-image-publish.service` to retry manually.
 To run without an interactive login, enable user lingering for the account.
 Pause the schedule with `systemctl --user stop wildl-id-image-publish.timer`.

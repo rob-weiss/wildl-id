@@ -4,6 +4,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from src.background.job_control import exclusive_run, request_path, request_run
@@ -77,6 +78,52 @@ class ScheduledImagePublishTests(unittest.TestCase):
             self.assertEqual(self.module.main(), 0)
         publish.assert_called_once_with()
         self.assertFalse(request_path("image-publish", self.requests_dir).exists())
+
+    def test_attempt_does_not_consume_a_new_request(self):
+        self.pause.touch()
+        request_run("image-publish", self.requests_dir)
+        with (
+            patch.object(self.module, "LOCK_PATH", self.lock_path),
+            patch.object(self.module, "publish_main", return_value=0) as publish,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(self.module.main(manual=False), 0)
+            publish.assert_not_called()
+            self.assertEqual(self.module.main(manual=True), 0)
+            publish.assert_called_once_with()
+        self.assertTrue(request_path("image-publish", self.requests_dir).exists())
+
+    def test_manual_request_remains_manual_across_retries(self):
+        self.pause.touch()
+        request_run("image-publish", self.requests_dir)
+        with (
+            patch("subprocess.run", side_effect=[
+                SimpleNamespace(returncode=1),
+                SimpleNamespace(returncode=1),
+                SimpleNamespace(returncode=0),
+            ]) as run,
+            patch("time.sleep") as sleep,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(self.module.run_with_retries(), 0)
+        self.assertEqual(run.call_count, 3)
+        self.assertTrue(all(
+            call.kwargs["env"]["WILDL_ID_PUBLISH_ATTEMPT"] == "manual"
+            for call in run.call_args_list
+        ))
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [300, 300])
+        self.assertFalse(request_path("image-publish", self.requests_dir).exists())
+
+    def test_retry_limit_reports_failure_after_three_attempts(self):
+        with (
+            patch("subprocess.run", return_value=SimpleNamespace(returncode=1)) as run,
+            patch("time.sleep") as sleep,
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
+            self.assertNotEqual(self.module.run_with_retries(), 0)
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertIn("failed", stderr.getvalue().lower())
 
 
 if __name__ == "__main__":
