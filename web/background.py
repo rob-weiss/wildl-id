@@ -142,6 +142,12 @@ def keyring_status():
     return "unavailable (host readiness not configured)"
 
 
+def chat_service_status():
+    if not os.environ.get("WILDL_ID_HOST_STATUS"):
+        return None
+    return _host_status("chat_model"), _host_status("chat_bridge")
+
+
 def image_publish_status():
     if not os.environ.get("WILDL_ID_HOST_STATUS"):
         return None

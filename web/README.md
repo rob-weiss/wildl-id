@@ -195,6 +195,9 @@ The packaged model server normally logs its prompts. The supplied model
 service discards its output to avoid retaining the facts sent to it; manually
 started model servers may log them. Service failures remain visible in
 systemd status.
+The administrator Status page shows whether the configured chat model is
+listed by the running model server and whether the bridge service is active.
+These checks do not run inference or guarantee that a chat request will succeed.
 
 On the Pi, install the Hailo server and `qwen2.5-coder:1.5b` as described in
 the [Pi setup](https://github.com/rob-weiss/home/blob/main/pi/README.md).

@@ -1,17 +1,22 @@
 """Publish host systemd status for the web container without exposing host control."""
 
+import http.client
 import json
 from pathlib import Path
 import subprocess
 import time
+import urllib.request
 
 from .job_control import LOG_DIR
 from .state_storage import write_json_atomic
+from web.hailo_bridge import MODEL
 
 MAIL_UNIT = "wildl-id-mail-downloader"
 IMAGE_UNIT = "wildl-id-image-publish"
 CONSISTENCY_UNIT = "wildl-id-data-consistency"
 LABELLING_UNIT = "wildl-id-labelling"
+MODEL_UNIT = "wildl-id-model"
+BRIDGE_UNIT = "wildl-id-sightings-bridge"
 
 
 def _secret_metadata(*arguments):
@@ -92,6 +97,25 @@ def collect_mail_readiness(config_path=None, alerts_config_path=None):
     }
 
 
+def chat_model_readiness(unit):
+    if not unit or unit.get("LoadState") == "not-found":
+        return "not ready (model service not installed)"
+    state = unit.get("ActiveState", "unknown")
+    if state != "active":
+        return f"not ready (model service {state})"
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8000/api/tags", timeout=3) as response:
+            data = json.load(response)
+        models = data["models"]
+        if not isinstance(models, list) or any(not isinstance(model, dict) for model in models):
+            raise ValueError("invalid model list")
+        if any(model.get("name") == MODEL for model in models):
+            return f"ready ({MODEL})"
+        return f"not ready ({MODEL} not installed)"
+    except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError):
+        return "unavailable (model server unreachable or invalid response)"
+
+
 def collect_status():
     result = subprocess.run(
         [
@@ -100,6 +124,7 @@ def collect_status():
             f"{IMAGE_UNIT}.timer", f"{IMAGE_UNIT}.service",
             f"{CONSISTENCY_UNIT}.timer", f"{CONSISTENCY_UNIT}.service",
             f"{LABELLING_UNIT}.service",
+            f"{MODEL_UNIT}.service", f"{BRIDGE_UNIT}.service",
             "--property=Id,LoadState,ActiveState,SubState,MainPID,Result,ExecMainStatus,"
             "ExecMainExitTimestamp,NextElapseUSecRealtime",
         ],
@@ -181,6 +206,14 @@ def collect_status():
         labelling_job = f"failed; last result: {labelling_service['Result']}"
     else:
         labelling_job = "idle"
+    bridge = units.get(f"{BRIDGE_UNIT}.service", {})
+    if not bridge or bridge.get("LoadState") == "not-found":
+        bridge_status = "not installed"
+    else:
+        bridge_status = (
+            f"{bridge.get('ActiveState', 'unknown')} "
+            f"({bridge.get('SubState', 'unknown')})"
+        )
     return {
         "checked": time.time(), "scheduler": scheduler, "mail_job": mail_job,
         "labelling_job": labelling_job,
@@ -189,6 +222,8 @@ def collect_status():
         "consistency_scheduler": consistency_scheduler,
         "consistency_next": consistency_timer.get("NextElapseUSecRealtime") or "not scheduled",
         "consistency_job": consistency_job,
+        "chat_model": chat_model_readiness(units.get(f"{MODEL_UNIT}.service", {})),
+        "chat_bridge": bridge_status,
         **collect_mail_readiness(),
     }
 

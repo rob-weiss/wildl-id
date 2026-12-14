@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
@@ -960,6 +961,24 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     content="not ready (keyring locked)", kind=ui.label
                 ).elements))
                 self.assertIn("status-warning", readiness.classes)
+
+    async def test_status_shows_chat_model_and_bridge_from_host_snapshot(self):
+        snapshot = self.root / "host.json"
+        snapshot.write_text(json.dumps({
+            "checked": time.time(),
+            "chat_model": "not ready (qwen2.5-coder:1.5b not installed)",
+            "chat_bridge": "active (running)",
+        }))
+        with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
+            async with self.app_user("/status") as user:
+                await user.should_see("Chat model")
+                await user.should_see("not ready (qwen2.5-coder:1.5b not installed)")
+                await user.should_see("Chat bridge")
+                await user.should_see("active (running)")
+                warning = next(iter(user.find(
+                    content="not ready (qwen2.5-coder:1.5b not installed)", kind=ui.label
+                ).elements))
+                self.assertIn("status-warning", warning.classes)
 
     async def test_status_shows_image_publish_schedule_and_result(self):
         with patch.object(background, "image_publish_status", return_value=(

@@ -1,5 +1,6 @@
-import plistlib
+import io
 import json
+import plistlib
 import subprocess
 import time
 import tempfile
@@ -125,6 +126,59 @@ class BackgroundStatusTests(unittest.TestCase):
         self.assertEqual(status["consistency_scheduler"], "active (waiting)")
         self.assertEqual(status["consistency_next"], "tomorrow")
         self.assertIn("failed", status["consistency_job"])
+
+    def test_host_snapshot_reports_chat_model_and_bridge_health(self):
+        publisher = import_module("src.background.service_status")
+        base = (
+            "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-mail-downloader.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-image-publish.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-image-publish.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-model.service\nLoadState=loaded\nActiveState=active\nSubState=running\n\n"
+            "Id=wildl-id-sightings-bridge.service\nLoadState=loaded\n"
+            "ActiveState=failed\nSubState=failed\n"
+        )
+        with (
+            patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=base)) as run,
+            patch("urllib.request.urlopen", return_value=io.BytesIO(
+                b'{"models":[{"name":"qwen2.5-coder:1.5b"}]}'
+            )),
+        ):
+            status = publisher.collect_status()
+        self.assertIn("wildl-id-model.service", run.call_args.args[0])
+        self.assertIn("wildl-id-sightings-bridge.service", run.call_args.args[0])
+        self.assertEqual(status["chat_model"], "ready (qwen2.5-coder:1.5b)")
+        self.assertEqual(status["chat_bridge"], "failed (failed)")
+
+    def test_chat_model_status_reports_missing_model_and_unreachable_server(self):
+        publisher = import_module("src.background.service_status")
+        output = (
+            "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-mail-downloader.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-image-publish.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-image-publish.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-model.service\nLoadState=loaded\nActiveState=active\nSubState=running\n"
+        )
+        with (
+            patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
+            patch("urllib.request.urlopen") as request,
+        ):
+            request.return_value = io.BytesIO(b'{"models":[]}')
+            status = publisher.collect_status()
+            self.assertEqual(status["chat_model"], "not ready (qwen2.5-coder:1.5b not installed)")
+            self.assertEqual(status["chat_bridge"], "not installed")
+            request.side_effect = OSError("connection refused")
+            self.assertEqual(publisher.collect_status()["chat_model"], "unavailable (model server unreachable or invalid response)")
+            request.side_effect = None
+            request.return_value = io.BytesIO(b'{"models":null}')
+            self.assertEqual(publisher.collect_status()["chat_model"], "unavailable (model server unreachable or invalid response)")
+            request.reset_mock()
+            stopped = output.replace("ActiveState=active\nSubState=running", "ActiveState=inactive\nSubState=dead")
+            publisher.subprocess.run.return_value = SimpleNamespace(stdout=stopped)
+            self.assertEqual(publisher.collect_status()["chat_model"], "not ready (model service inactive)")
+            request.assert_not_called()
 
     def test_idle_status_lists_latest_run_events_without_progress(self):
         status = self.status()

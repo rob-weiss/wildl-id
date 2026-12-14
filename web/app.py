@@ -906,7 +906,8 @@ def status_row(label: str, value: str, *, warning: bool = False) -> None:
 def status_needs_attention(value: str) -> bool:
     value = value.casefold()
     return value.startswith((
-        "failed", "unavailable", "not ", "inactive", "disabled", "unknown", "locked", "stale",
+        "failed", "unavailable", "not ", "inactive", "activating", "deactivating",
+        "disabled", "unknown", "locked", "stale",
     )) or "last result: exit-code" in value
 
 
@@ -924,6 +925,9 @@ def service_details(expanded_findings: dict[str, bool]) -> None:
                 keyring = background.keyring_status()
                 status_row("Mail readiness", readiness, warning=status_needs_attention(readiness))
                 status_row("Keyring", keyring, warning=status_needs_attention(keyring))
+            if chat_status := background.chat_service_status():
+                for title, state in zip(("Chat model", "Chat bridge"), chat_status):
+                    status_row(title, state, warning=status_needs_attention(state))
             for title, label in (
                 ("Mail job scheduler", background.MAIL_AGENT),
                 ("Web app", background.WEB_AGENT),
