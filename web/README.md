@@ -292,6 +292,9 @@ for unrecognized species. Reviews, gallery captions and filters, maps, hunting
 seasons, forecasts, logos, and newly generated alerts all use
 this shared mapping. The logo uses `roe deer`, `badger`, and `duck`.
 Species aliases use the same icon as their canonical species.
+The iPhone home-screen icon uses the website's configured animal emoji with
+the bundled Noto artwork. Remove and add an existing bookmark again to pick
+up a new icon.
 Set `font` to `"noto"` (the default) for bundled Noto artwork throughout the
 web app, or `"system"` to return to the browser device's native emoji artwork.
 Notification clients select their own fonts; the configured characters still

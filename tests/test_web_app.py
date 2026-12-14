@@ -13,6 +13,7 @@ import unittest
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from importlib import import_module
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -4432,6 +4433,34 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             favicon.content,
             (web_app.ASSETS_DIRECTORY / "wildl-id-icon.svg").read_bytes(),
         )
+
+    async def test_pages_declare_iphone_home_screen_icon(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        for visitor in (False, True):
+            with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                async with self.http_client() as client:
+                    for path in ("/", "/gallery", "/chat"):
+                        response = await client.get(path)
+                        links = re.findall(r"<link\b[^>]*>", response.text)
+                        self.assertTrue(any(
+                            'rel="apple-touch-icon"' in link
+                            and 'href="/apple-touch-icon.png"' in link
+                            for link in links
+                        ))
+                    icon = await client.get("/apple-touch-icon.png")
+                    with patch.dict(species.LABEL_EMOJIS, {"roe deer": "🐗"}):
+                        changed_icon = await client.get("/apple-touch-icon.png")
+
+                self.assertEqual(icon.status_code, 200)
+                self.assertEqual(icon.headers["content-type"], "image/png")
+                self.assertEqual(changed_icon.status_code, 200)
+                self.assertEqual(changed_icon.headers["content-type"], "image/png")
+                with Image.open(BytesIO(icon.content)) as image:
+                    self.assertEqual(image.format, "PNG")
+                    self.assertEqual(image.size, (180, 180))
+                    self.assertEqual(image.convert("RGBA").getchannel("A").getextrema(), (255, 255))
+                    self.assertGreater(len(image.getcolors(maxcolors=65536)), 3)
+                self.assertNotEqual(icon.content, changed_icon.content)
 
     async def test_visualisations_page_generates_on_each_visit_without_button(self):
         output_dir = self.root / "automatic-results"

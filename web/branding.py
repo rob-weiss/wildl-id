@@ -26,6 +26,27 @@ def emoji_png(emoji: str) -> str:
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
+def brand_icon_png() -> bytes:
+    size = 720
+    scale = size / 128
+    image = Image.new("RGBA", (size, size), "#214a3a")
+    ImageDraw.Draw(image).ellipse(
+        (6.5 * scale, 6.5 * scale, 121.5 * scale, 121.5 * scale),
+        outline="#d5a45f",
+        width=round(2 * scale),
+    )
+    for index, label in enumerate(BRAND_SPECIES):
+        data = base64.b64decode(emoji_png(species.species_emoji(label)))
+        with Image.open(BytesIO(data)) as original:
+            emoji = original.convert("RGBA").resize(
+                (round(31 * scale), round(30 * scale)), Image.Resampling.LANCZOS
+            )
+        image.alpha_composite(emoji, (round((12.5 + index * 36) * scale), round(48 * scale)))
+    buffer = BytesIO()
+    image.convert("RGB").resize((180, 180), Image.Resampling.LANCZOS).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
 def brand_svg(name: str) -> str:
     icon = name == "icon"
     title = "wildl-id: roe deer, badger, and duck" if icon else "wildl-id"

@@ -22,7 +22,7 @@ from src.labelling import species as species_config
 from src.labelling.species import HUNTABLE_SPECIES, pluralize_species, species_emoji
 from web import background, gallery, sightings_chat
 from web.ballistics import build_ballistics_page
-from web.branding import brand_svg
+from web.branding import brand_icon_png, brand_svg
 from web.camera_map import MAX_SIGHTING_DAYS, build_best_seats, build_camera_map_page
 from web.gallery import LOCAL_IMAGE_ROUTE, build_gallery_page, build_recent_gallery
 from web.predictions import build_predictions_page
@@ -58,6 +58,11 @@ def brand_icon_asset() -> Response:
     return Response(brand_svg("icon"), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/apple-touch-icon.png")
+def apple_touch_icon() -> Response:
+    return Response(brand_icon_png(), media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
 app.mount("/assets", StaticFiles(directory=ASSETS_DIRECTORY), name="brand-assets")
 app.mount(
     LOCAL_IMAGE_ROUTE,
@@ -82,6 +87,7 @@ def add_brand_logo() -> None:
 
 def add_navigation(current_path: str) -> None:
     ui.colors(primary="#214a3a", positive=GREEN, warning=GOLD, negative=RED)
+    ui.add_head_html('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">')
     ui.add_head_html(
         f"<style>:root {{ --wildl-red: {RED}; --wildl-gold: {GOLD}; "
         f"--wildl-green: {GREEN}; }}</style>"
