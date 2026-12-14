@@ -4722,6 +4722,23 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             for animal in ("roe deer", "badger", "duck"):
                 self.assertIn(f'data-species="{animal}"', fallback.text)
 
+    def test_published_brand_logo_matches_default_website_logo(self):
+        with (
+            patch.dict(species.LABEL_EMOJIS, {"roe deer": "🦌", "badger": "🦡", "duck": "🦆"}),
+            patch.object(species, "EMOJI_FONT", "noto"),
+        ):
+            expected = web_app.brand_svg("logo")
+        self.assertEqual(
+            (web_app.ASSETS_DIRECTORY / "wildl-id-logo.svg").read_text(encoding="utf-8"),
+            expected,
+        )
+        with Image.open(web_app.ASSETS_DIRECTORY / "wildl-id-logo.png") as image:
+            self.assertEqual(image.format, "PNG")
+            self.assertEqual(image.size, (920, 420))
+            for box in ((222, 72, 358, 200), (392, 72, 528, 200),
+                        (562, 72, 698, 200), (0, 260, 920, 410)):
+                self.assertIsNotNone(image.convert("RGBA").crop(box).getchannel("A").getbbox())
+
     async def test_brand_icons_follow_species_config_and_font_choice(self):
         async with self.http_client() as client:
             original = await client.get("/assets/wildl-id-logo.svg")

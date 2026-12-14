@@ -319,7 +319,9 @@ already included in the bundled font, update
 `glyf`/`loca` tables, and retain the license in
 `docs/assets/OFL.txt`. In Noto mode, logos embed images rendered from that same
 font; in system mode, they use native emoji text. Brand assets are generated
-from the current config, not fixed illustrations.
+from the current config, not fixed illustrations. The tracked
+`docs/assets/wildl-id-logo.svg` and `docs/assets/wildl-id-logo.png` are public
+snapshots of the default website logo; update them when that branding changes.
 
 Build the image on each host's native architecture. Do not copy an image built
 for one architecture to another host.
