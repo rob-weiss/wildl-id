@@ -120,12 +120,69 @@ class BackgroundStatusTests(unittest.TestCase):
         )
         with (
             patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher, "timer_schedule", return_value={
+                "wildl-id-data-consistency.timer": "🕒 15. Dec 26 05:00",
+            }),
             patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
         ):
             status = publisher.collect_status()
         self.assertEqual(status["consistency_scheduler"], "active (waiting)")
-        self.assertEqual(status["consistency_next"], "tomorrow")
+        self.assertEqual(status["consistency_next"], "🕒 15. Dec 26 05:00")
         self.assertIn("failed", status["consistency_job"])
+
+    def test_host_snapshot_formats_systemd_dates_in_berlin_time(self):
+        publisher = import_module("src.background.service_status")
+        output = (
+            "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-mail-downloader.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-image-publish.timer\nLoadState=loaded\nActiveState=active\n"
+            "SubState=waiting\nNextElapseUSecRealtime=scheduled\n\n"
+            "Id=wildl-id-image-publish.service\nLoadState=loaded\nActiveState=inactive\n"
+            "MainPID=0\nResult=success\nExecMainStatus=0\n"
+            "ExecMainExitTimestamp=@1797243645\n\n"
+            "Id=wildl-id-data-consistency.timer\nLoadState=loaded\nActiveState=active\n"
+            "SubState=waiting\nNextElapseUSecRealtime=scheduled\n\n"
+            "Id=wildl-id-data-consistency.service\nLoadState=loaded\nActiveState=inactive\n"
+            "MainPID=0\nResult=success\nExecMainExitTimestamp=@1782907200\n"
+        )
+        timers = json.dumps([
+            {"unit": "wildl-id-image-publish.timer", "next": 1797300000000000},
+            {"unit": "wildl-id-data-consistency.timer", "next": 1782900000000000},
+        ])
+        def systemctl(command, **_kwargs):
+            if command[2] == "show":
+                self.assertIn("--timestamp=unix", command)
+                return SimpleNamespace(stdout=output)
+            self.assertEqual(command[2], "list-timers")
+            return SimpleNamespace(stdout=timers)
+
+        with (
+            patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher.subprocess, "run", side_effect=systemctl),
+        ):
+            status = publisher.collect_status()
+        self.assertEqual(status["image_next"], "🕒 15. Dec 26 03:00")
+        self.assertEqual(status["image_job"], "last result: success (exit 0); finished 🕒 14. Dec 26 11:20")
+        self.assertEqual(status["consistency_next"], "🕒 1. Jul 26 12:00")
+        self.assertEqual(status["consistency_job"], "finished 🕒 1. Jul 26 14:00")
+
+    def test_invalid_timer_data_is_unavailable_not_a_date(self):
+        publisher = import_module("src.background.service_status")
+        for output in (
+            '[{"unit":"wildl-id-image-publish.timer","next":"invalid"}]',
+            '[{"unit":"wildl-id-image-publish.timer"}]',
+            "not json",
+        ):
+            with (
+                self.subTest(output=output),
+                patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
+            ):
+                result = publisher.timer_schedule(["wildl-id-image-publish.timer"])
+            self.assertIn("unavailable", result["wildl-id-image-publish.timer"])
+
+    def test_invalid_completion_time_is_reported_as_unavailable(self):
+        publisher = import_module("src.background.service_status")
+        self.assertIn("unavailable", publisher.completion_time("invalid"))
 
     def test_host_snapshot_reports_chat_model_and_bridge_health(self):
         publisher = import_module("src.background.service_status")
@@ -378,17 +435,20 @@ class BackgroundStatusTests(unittest.TestCase):
             "SubState=waiting\nNextElapseUSecRealtime=Mon 2026-12-14 03:00:00 CET\n\n"
             "Id=wildl-id-image-publish.service\nLoadState=loaded\nActiveState=inactive\n"
             "MainPID=0\nResult=success\nExecMainStatus=0\n"
-            "ExecMainExitTimestamp=Sun 2026-12-13 12:48:01 CET\n"
+            "ExecMainExitTimestamp=@1797243645\n"
         )
         with (
             patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher, "timer_schedule", return_value={
+                "wildl-id-image-publish.timer": "🕒 14. Dec 26 03:00",
+            }),
             patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
         ):
             status = publisher.collect_status()
         self.assertEqual(status["scheduler"], "active (waiting)")
         self.assertEqual(status["mail_job"], "running (pid 123)")
         self.assertEqual(status["image_scheduler"], "active (waiting)")
-        self.assertIn("Mon 2026-12-14 03:00:00 CET", status["image_next"])
+        self.assertEqual(status["image_next"], "🕒 14. Dec 26 03:00")
         self.assertIn("success", status["image_job"])
         output = output.replace("ActiveState=activating", "ActiveState=failed").replace(
             "MainPID=123\nResult=success\nExecMainStatus=0",
@@ -396,6 +456,7 @@ class BackgroundStatusTests(unittest.TestCase):
         )
         with (
             patch.object(publisher, "collect_mail_readiness", return_value={}),
+            patch.object(publisher, "timer_schedule", return_value={}),
             patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
         ):
             self.assertEqual(publisher.collect_status()["mail_job"], "failed; last result: exit-code (exit 1)")

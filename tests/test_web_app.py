@@ -982,14 +982,24 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_status_shows_image_publish_schedule_and_result(self):
         with patch.object(background, "image_publish_status", return_value=(
-            "active (waiting)", "Mon 2026-12-14 03:00:00 CET",
-            "last result: success (exit 0)",
+            "active (waiting)", "🕒 14. Dec 26 03:00",
+            "last result: success (exit 0); finished 🕒 13. Dec 26 12:48",
         )):
             async with self.app_user("/status") as user:
                 await user.should_see("Image publishing")
                 await user.should_see("active (waiting)")
-                await user.should_see("Mon 2026-12-14 03:00:00 CET")
-                await user.should_see("last result: success (exit 0)")
+                await user.should_see("🕒 14. Dec 26 03:00")
+                await user.should_see("last result: success (exit 0); finished 🕒 13. Dec 26 12:48")
+
+    async def test_status_warns_when_completion_timestamp_is_invalid(self):
+        message = "last result: success (exit 0); finished unavailable (invalid completion timestamp)"
+        with patch.object(background, "image_publish_status", return_value=(
+            "active (waiting)", "not scheduled", message,
+        )):
+            async with self.app_user("/status") as user:
+                await user.should_see(message)
+                warning = next(iter(user.find(content=message, kind=ui.label).elements))
+                self.assertIn("status-warning", warning.classes)
 
     async def test_status_shows_consistency_findings_without_claiming_data_loss(self):
         result = {

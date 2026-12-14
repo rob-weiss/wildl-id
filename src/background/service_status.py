@@ -2,6 +2,7 @@
 
 import http.client
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 import subprocess
 import time
@@ -9,6 +10,7 @@ import urllib.request
 
 from .job_control import LOG_DIR
 from .state_storage import write_json_atomic
+from src.labelling.label_data import format_datetime
 from web.hailo_bridge import MODEL
 
 MAIL_UNIT = "wildl-id-mail-downloader"
@@ -116,10 +118,45 @@ def chat_model_readiness(unit):
         return "unavailable (model server unreachable or invalid response)"
 
 
+def timer_schedule(names):
+    try:
+        result = subprocess.run(
+            ["systemctl", "--user", "list-timers", *names, "--all", "--output=json", "--no-pager"],
+            check=True, capture_output=True, text=True, timeout=5,
+        )
+        timers = json.loads(result.stdout)
+        if not isinstance(timers, list):
+            raise ValueError("invalid timer list")
+        schedules = {}
+        for timer in timers:
+            if not isinstance(timer, dict) or timer.get("unit") not in names or "next" not in timer:
+                raise ValueError("invalid timer")
+            unit = timer["unit"]
+            stamp = timer.get("next")
+            if unit in schedules or (stamp is not None and (type(stamp) is not int or stamp < 0)):
+                raise ValueError("invalid timer timestamp")
+            schedules[unit] = (
+                format_datetime(datetime.fromtimestamp(stamp / 1_000_000, UTC))
+                if stamp else "not scheduled"
+            )
+        return {name: schedules.get(name, "unavailable (timer not listed)") for name in names}
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, OverflowError):
+        return {name: "unavailable (timer schedule invalid or inaccessible)" for name in names}
+
+
+def completion_time(value):
+    try:
+        if not value.startswith("@"):
+            raise ValueError("invalid systemd timestamp")
+        return format_datetime(datetime.fromtimestamp(int(value[1:]), UTC))
+    except (OSError, ValueError, OverflowError):
+        return "unavailable (invalid completion timestamp)"
+
+
 def collect_status():
     result = subprocess.run(
         [
-            "systemctl", "--user", "show",
+            "systemctl", "--user", "show", "--timestamp=unix",
             f"{MAIL_UNIT}.timer", f"{MAIL_UNIT}.service",
             f"{IMAGE_UNIT}.timer", f"{IMAGE_UNIT}.service",
             f"{CONSISTENCY_UNIT}.timer", f"{CONSISTENCY_UNIT}.service",
@@ -156,7 +193,15 @@ def collect_status():
     image_scheduler = f"{image_timer['ActiveState']} ({image_timer['SubState']})"
     if image_timer.get("LoadState") == "not-found":
         image_scheduler = "not installed"
-    image_next = image_timer.get("NextElapseUSecRealtime") or "not scheduled"
+    consistency_timer = units.get(f"{CONSISTENCY_UNIT}.timer", {})
+    scheduled_timers = [
+        unit for unit, fields in (
+            (f"{IMAGE_UNIT}.timer", image_timer),
+            (f"{CONSISTENCY_UNIT}.timer", consistency_timer),
+        ) if fields.get("NextElapseUSecRealtime")
+    ]
+    schedules = timer_schedule(scheduled_timers) if scheduled_timers else {}
+    image_next = schedules.get(f"{IMAGE_UNIT}.timer", "not scheduled")
     image_pid = image_service.get("MainPID", "0")
     if image_service.get("LoadState") == "not-found":
         image_job = "not installed"
@@ -173,9 +218,8 @@ def collect_status():
         image_job = (
             f"last result: {image_service.get('Result', 'unknown')} "
             f"(exit {image_service.get('ExecMainStatus', 'unknown')}); "
-            f"finished {image_service['ExecMainExitTimestamp']}"
+            f"finished {completion_time(image_service['ExecMainExitTimestamp'])}"
         )
-    consistency_timer = units.get(f"{CONSISTENCY_UNIT}.timer", {})
     consistency_service = units.get(f"{CONSISTENCY_UNIT}.service", {})
     if not consistency_timer or consistency_timer.get("LoadState") == "not-found":
         consistency_scheduler = "not installed"
@@ -196,7 +240,7 @@ def collect_status():
     elif not consistency_service.get("ExecMainExitTimestamp"):
         consistency_job = "not run yet"
     else:
-        consistency_job = f"finished {consistency_service['ExecMainExitTimestamp']}"
+        consistency_job = f"finished {completion_time(consistency_service['ExecMainExitTimestamp'])}"
     labelling_service = units.get(f"{LABELLING_UNIT}.service", {})
     if not labelling_service or labelling_service.get("LoadState") == "not-found":
         labelling_job = "not installed"
@@ -220,7 +264,7 @@ def collect_status():
         "image_scheduler": image_scheduler, "image_next": image_next,
         "image_job": image_job, "image_pid": image_pid,
         "consistency_scheduler": consistency_scheduler,
-        "consistency_next": consistency_timer.get("NextElapseUSecRealtime") or "not scheduled",
+        "consistency_next": schedules.get(f"{CONSISTENCY_UNIT}.timer", "not scheduled"),
         "consistency_job": consistency_job,
         "chat_model": chat_model_readiness(units.get(f"{MODEL_UNIT}.service", {})),
         "chat_bridge": bridge_status,

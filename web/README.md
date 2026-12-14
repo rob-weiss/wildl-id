@@ -140,7 +140,8 @@ for multiple species detections in one photo.
 Timezone-free camera EXIF times use fixed CET (UTC+01:00); explicit offsets
 determine elapsed time. Displayed dates use `1. Jan 26`, and ranges use
 `1. Jan 26 – 31. Dec 26`. Displayed times use `Europe/Berlin`, including
-daylight saving time. Machine-readable timestamps retain their existing formats.
+daylight saving time. Status timestamps use the same format, for example
+`🕒 14. Dec 26 11:20`. Machine-readable timestamps retain their existing formats.
 The observed span is the last detection minus the first, not proven dwell time.
 A single-photo visit has an observed span of zero. New images and label changes
 recompute visits; visit IDs identify the current derived dataset, not immutable

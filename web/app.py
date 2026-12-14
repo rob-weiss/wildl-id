@@ -908,7 +908,7 @@ def status_needs_attention(value: str) -> bool:
     return value.startswith((
         "failed", "unavailable", "not ", "inactive", "activating", "deactivating",
         "disabled", "unknown", "locked", "stale",
-    )) or "last result: exit-code" in value
+    )) or "last result: exit-code" in value or "unavailable" in value
 
 
 @ui.refreshable
