@@ -23,6 +23,13 @@ class PublishImagesTests(unittest.TestCase):
         self.addCleanup(self.temporary_directory.cleanup)
         self.images_directory = Path(self.temporary_directory.name) / "images"
         self.images_directory.mkdir()
+        self.deleted_images_path = (
+            Path(self.temporary_directory.name) / "labels" / "deleted_images.csv"
+        )
+        self.deleted_images_path.parent.mkdir()
+        self.deleted_images_path.write_text(
+            "location_id,image_file\n", encoding="utf-8"
+        )
 
     def stack_output_result(self, outputs=None):
         if outputs is None:
@@ -113,7 +120,6 @@ class PublishImagesTests(unittest.TestCase):
         command = build_sync_command(
             Path("/tmp/images"), "image-bucket", "upload", True, False
         )
-
         self.assertEqual(
             command,
             [
@@ -127,6 +133,167 @@ class PublishImagesTests(unittest.TestCase):
                 "--delete",
             ],
         )
+
+    @patch.object(publisher, "run_aws")
+    def test_publish_deletes_only_s3_images_in_deleted_ledger(self, run):
+        self.deleted_images_path.write_text(
+            "location_id,image_file\n"
+            "Wendeplatte,image_0015526.jpg\n",
+            encoding="utf-8",
+        )
+        listing = {
+            "IsTruncated": False,
+            "KeyCount": 2,
+            "Contents": [
+                {"Key": "images/2025/Wendeplatte/image_0015526.jpg"},
+                {"Key": "images/2025/Wendeplatte/image_0015527.jpg"},
+            ],
+        }
+        run.side_effect = [
+            self.stack_output_result({
+                "ImagesBucketName": "image-bucket",
+                "CloudFrontDistributionId": "E123EXAMPLE",
+            }),
+            subprocess.CompletedProcess([], 0, json.dumps(listing), ""),
+            subprocess.CompletedProcess([], 0, "", ""),
+            subprocess.CompletedProcess([], 0, "", ""),
+            subprocess.CompletedProcess([], 0, "", ""),
+        ]
+        publish_images(
+            "wildl-id-images",
+            "wildl-id",
+            "eu-central-1",
+            self.images_directory,
+            direction="upload",
+            delete_extraneous=False,
+            dry_run=False,
+            force_upload=None,
+        )
+        commands = [call.args[0] for call in run.call_args_list]
+        remove_commands = [
+            command for command in commands if command[:3] == ["aws", "s3", "rm"]
+        ]
+        self.assertEqual(
+            remove_commands,
+            [
+                [
+                    "aws",
+                    "s3",
+                    "rm",
+                    "s3://image-bucket/images/2025/Wendeplatte/image_0015526.jpg",
+                ]
+            ],
+        )
+
+    @patch.object(publisher, "run_aws")
+    def test_dry_run_previews_tombstone_deletions_without_invalidating(self, run):
+        self.deleted_images_path.write_text(
+            "location_id,image_file\n"
+            "Wendeplatte,image_0015526.jpg\n",
+            encoding="utf-8",
+        )
+        tombstoned = (
+            self.images_directory
+            / "2025"
+            / "Wendeplatte"
+            / "image_0015526.jpg"
+        )
+        tombstoned.parent.mkdir(parents=True)
+        tombstoned.write_bytes(b"deleted")
+        listing = {
+            "IsTruncated": False,
+            "KeyCount": 1,
+            "Contents": [
+                {"Key": "images/2025/Wendeplatte/image_0015526.jpg"},
+            ],
+        }
+        run.side_effect = [
+            self.stack_output_result(),
+            subprocess.CompletedProcess([], 0, json.dumps(listing), ""),
+            subprocess.CompletedProcess([], 0, "dryrun: delete", ""),
+            subprocess.CompletedProcess([], 0, "dryrun: upload", ""),
+        ]
+
+        publish_images(
+            "wildl-id-images",
+            "wildl-id",
+            "eu-central-1",
+            self.images_directory,
+            direction="upload",
+            delete_extraneous=False,
+            dry_run=True,
+            force_upload=None,
+        )
+
+        commands = [call.args[0] for call in run.call_args_list]
+        remove_commands = [
+            command for command in commands if command[:3] == ["aws", "s3", "rm"]
+        ]
+        self.assertEqual(len(remove_commands), 1)
+        self.assertEqual(remove_commands[0][-1], "--dryrun")
+        sync_command = next(
+            command for command in commands if command[:3] == ["aws", "s3", "sync"]
+        )
+        self.assertIn("--exclude", sync_command)
+        self.assertIn("2025/Wendeplatte/image_0015526.jpg", sync_command)
+        self.assertFalse(any("cloudfront" in command for command in commands))
+
+    @patch.object(publisher, "run_aws")
+    def test_publish_removes_local_tombstones_before_sync(self, run):
+        tombstoned = (
+            self.images_directory
+            / "2026"
+            / "Wendeplatte"
+            / "image_0015526.jpg"
+        )
+        retained = (
+            self.images_directory
+            / "2026"
+            / "Wendeplatte"
+            / "image_0015527.jpg"
+        )
+        tombstoned.parent.mkdir(parents=True)
+        tombstoned.write_bytes(b"deleted")
+        retained.write_bytes(b"keep")
+        self.deleted_images_path.write_text(
+            "location_id,image_file\n"
+            "Wendeplatte,image_0015526.jpg\n",
+            encoding="utf-8",
+        )
+        listing = {
+            "IsTruncated": False,
+            "KeyCount": 1,
+            "Contents": [
+                {"Key": "images/2026/Wendeplatte/image_0015526.jpg"},
+            ],
+        }
+
+        def run_command(command, *_args, **_kwargs):
+            if command[:2] == ["aws", "cloudformation"]:
+                return self.stack_output_result({
+                    "ImagesBucketName": "image-bucket",
+                    "CloudFrontDistributionId": "E123EXAMPLE",
+                })
+            if command[:3] == ["aws", "s3", "sync"]:
+                self.assertFalse(tombstoned.exists())
+            if command[:3] == ["aws", "s3api", "list-objects-v2"]:
+                return subprocess.CompletedProcess([], 0, json.dumps(listing), "")
+            return subprocess.CompletedProcess([], 0, "", "")
+
+        run.side_effect = run_command
+        publish_images(
+            "wildl-id-images",
+            "wildl-id",
+            "eu-central-1",
+            self.images_directory,
+            direction="upload",
+            delete_extraneous=False,
+            dry_run=False,
+            force_upload=None,
+        )
+
+        self.assertFalse(tombstoned.exists())
+        self.assertTrue(retained.exists())
 
     def test_sync_command_dry_run_adds_aws_cli_dryrun_flag(self):
         command = build_sync_command(

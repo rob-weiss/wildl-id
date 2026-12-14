@@ -357,7 +357,9 @@ the daily data-consistency check, and the serving web process. The check
 reports exact duplicate annotations, differing annotations for review, missing
 originals, and local-only and S3-only paths. One-sided paths may be pending
 uploads or intentionally retained cloud objects; they are not proof of data
-loss. Findings with examples can be expanded, and stay open during refresh.
+loss. Deleted-image ledger entries are removed locally and from S3 on the next
+publish.
+Findings with examples can be expanded, and stay open during refresh.
 A failed or stale check is marked explicitly, and the last completed
 findings remain visible after a failure. A different image job holding the shared lock is
 identified separately from the scheduled mail job. Missing or stale snapshots

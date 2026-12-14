@@ -1,4 +1,6 @@
 import argparse
+import csv
+import glob
 import json
 import subprocess
 import sys
@@ -18,6 +20,7 @@ def build_sync_command(
     delete_extraneous: bool,
     dry_run: bool,
     progress: bool = False,
+    exclude_paths: tuple[str, ...] = (),
 ) -> list[str]:
     # Determine source and destination based on direction
     local_path = f"{source}/"
@@ -46,6 +49,8 @@ def build_sync_command(
         command.append("--dryrun")
     if progress:
         command.append("--progress-multiline")
+    for path in exclude_paths:
+        command.extend(["--exclude", path])
     return command
 
 
@@ -132,6 +137,137 @@ def stack_outputs(stack_name: str, profile: str, region: str) -> dict[str, str]:
     return {output["OutputKey"]: output["OutputValue"] for output in outputs}
 
 
+def deleted_image_identities(path: Path) -> set[tuple[str, str]]:
+    with path.open(newline="", encoding="utf-8") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        if (
+            not reader.fieldnames
+            or not {"location_id", "image_file"}.issubset(reader.fieldnames)
+            or len(set(reader.fieldnames)) != len(reader.fieldnames)
+        ):
+            raise ValueError(f"{path.name}: missing or duplicate identity columns")
+        identities: set[tuple[str, str]] = set()
+        for row in reader:
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(f"{path.name}: malformed record at line {reader.line_num}")
+            identity = (row["location_id"], row["image_file"])
+            if any(
+                not value.strip()
+                or value in {".", ".."}
+                or "/" in value
+                or "\\" in value
+                for value in identity
+            ):
+                raise ValueError(
+                    f"{path.name}: invalid image identity at line {reader.line_num}"
+                )
+            identities.add(identity)
+        return identities
+
+
+def list_s3_image_keys(bucket: str, profile: str, region: str) -> set[str]:
+    keys: set[str] = set()
+    tokens: set[str] = set()
+    token = None
+    while True:
+        command = [
+            "aws",
+            "s3api",
+            "list-objects-v2",
+            "--bucket",
+            bucket,
+            "--prefix",
+            "images/",
+            "--no-paginate",
+            "--output",
+            "json",
+        ]
+        if token:
+            command.extend(["--continuation-token", token])
+        result = run_aws(command, profile, region, echo_output=False)
+        try:
+            listing = json.loads(result.stdout)
+        except json.JSONDecodeError as error:
+            raise RuntimeError("Invalid S3 image inventory response") from error
+        if not isinstance(listing, dict):
+            raise RuntimeError("Invalid S3 image inventory response")
+        contents = listing.get("Contents", [])
+        if (
+            type(listing.get("IsTruncated")) is not bool
+            or not isinstance(contents, list)
+            or type(listing.get("KeyCount")) is not int
+            or listing["KeyCount"] != len(contents)
+        ):
+            raise RuntimeError("Invalid S3 image inventory response")
+        for item in contents:
+            if not isinstance(item, dict):
+                raise RuntimeError("Invalid S3 image inventory response")
+            key = item.get("Key")
+            if not isinstance(key, str) or not key.startswith("images/"):
+                raise RuntimeError("Invalid S3 image inventory response")
+            if key != "images/":
+                keys.add(key)
+        if listing["IsTruncated"] is False:
+            return keys
+        token = listing.get("NextContinuationToken")
+        if not isinstance(token, str) or not token or token in tokens:
+            raise RuntimeError("Invalid S3 continuation token")
+        tokens.add(token)
+
+
+def local_tombstone_paths(
+    source: Path, identities: set[tuple[str, str]]
+) -> list[Path]:
+    if source.is_symlink():
+        raise ValueError("image source must not be a symlink")
+    paths: list[Path] = []
+    for path in sorted(source.glob("*/*/*")):
+        if (path.parent.name, path.name) not in identities:
+            continue
+        relative = path.relative_to(source)
+        parent = source
+        unsafe_parent = False
+        for component in relative.parts[:-1]:
+            parent /= component
+            unsafe_parent = unsafe_parent or parent.is_symlink()
+        if path.is_symlink() or unsafe_parent:
+            raise ValueError(f"Tombstoned image path is unsafe: {path}")
+        if path.is_file():
+            paths.append(path)
+    return paths
+
+
+def remove_local_tombstones(paths: list[Path], dry_run: bool) -> None:
+    for path in paths:
+        if dry_run:
+            print(f"(dryrun) delete local: {path}")
+        else:
+            path.unlink()
+
+
+def delete_tombstoned_images(
+    bucket: str,
+    profile: str,
+    region: str,
+    identities: set[tuple[str, str]],
+    dry_run: bool,
+) -> bool:
+    if not identities:
+        return False
+    keys = list_s3_image_keys(bucket, profile, region)
+    matching_keys: list[str] = []
+    for key in keys:
+        parts = key.removeprefix("images/").split("/")
+        if len(parts) == 3 and (parts[1], parts[2]) in identities:
+            matching_keys.append(key)
+    for key in sorted(matching_keys):
+        command = ["aws", "s3", "rm", f"s3://{bucket}/{key}"]
+        if dry_run:
+            command.append("--dryrun")
+        run_aws(command, profile, region)
+    return bool(matching_keys)
+
+
 def wait_for_invalidation(
     distribution_id: str, invalidation_id: str, profile: str, region: str
 ) -> None:
@@ -186,17 +322,50 @@ def publish_images(
             f"CloudFormation stack output {error.args[0]} is missing"
         ) from error
 
+    deleted_identities = deleted_image_identities(
+        source.parent / "labels" / "deleted_images.csv"
+    )
+    local_paths = local_tombstone_paths(source, deleted_identities)
+    force_upload_command = None
     if force_upload is not None:
-        transfer_command = build_force_upload_command(source, bucket, force_upload)
+        relative = Path(force_upload)
+        if len(relative.parts) == 3 and (
+            relative.parent.name,
+            relative.name,
+        ) in deleted_identities:
+            raise ValueError("--force-upload cannot target a deleted image")
+        force_upload_command = build_force_upload_command(
+            source, bucket, force_upload
+        )
+    remove_local_tombstones(local_paths, dry_run)
+    deleted_images_found = delete_tombstoned_images(
+        bucket, profile, region, deleted_identities, dry_run
+    )
+
+    if force_upload_command is not None:
+        transfer_command = force_upload_command
     else:
+        excluded_paths = (
+            tuple(
+                glob.escape(path.relative_to(source).as_posix())
+                for path in local_paths
+            )
+            if dry_run
+            else ()
+        )
         transfer_command = build_sync_command(
-            source, bucket, direction, delete_extraneous, dry_run, progress
+            source,
+            bucket,
+            direction,
+            delete_extraneous,
+            dry_run,
+            progress,
+            excluded_paths,
         )
     
     run_aws(transfer_command, profile, region, stream_output=progress)
 
-    # CloudFront invalidation is only needed when altering remote S3 assets
-    if not dry_run and direction == "upload":
+    if not dry_run and (direction == "upload" or deleted_images_found):
         result = run_aws(
             [
                 "aws",
@@ -263,6 +432,7 @@ def main() -> int:
         FileNotFoundError,
         RuntimeError,
         ValueError,
+        csv.Error,
         subprocess.CalledProcessError,
     ) as error:
         parser.exit(1, f"sync-images: {error}\n")

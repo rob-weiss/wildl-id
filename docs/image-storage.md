@@ -101,15 +101,18 @@ uv run --locked python src/labelling/publish_images.py --dry-run
 ```
 
 The real command uploads files below `images/` to the bucket's `images/`
-prefix. It updates changed objects but does not delete S3-only objects:
+prefix. It updates changed objects and removes S3 copies of images recorded in
+`labels/deleted_images.csv`. It also removes any local remnants of those
+deleted images. Other S3-only objects remain untouched:
 
 ```bash
 uv run --locked python src/labelling/publish_images.py
 ```
 
-To also delete S3 objects absent locally, review a dry-run with
+To also delete every other S3 object absent locally, review a dry-run with
 `--delete-extraneous` first, then explicitly pass that option to the real
-command.
+command. This broader option can remove intentionally retained S3-only
+objects.
 
 Add `--progress` to show AWS CLI transfer progress and wait for CloudFront invalidation:
 
@@ -134,9 +137,10 @@ Do not edit files during a publish. S3 writes each completed object atomically, 
 
 ### Daily Linux Publish
 
-Install the systemd user timer to upload at 03:00 local time. It does not
-download from S3 or delete S3-only objects. A missed run starts when the user
-service is next available.
+Install the systemd user timer to publish at 03:00 local time. It removes local
+and S3 copies recorded in `labels/deleted_images.csv`, but leaves other
+S3-only objects untouched and does not download from S3. A missed run starts
+when the user service is next available.
 
 ```bash
 mkdir -p ~/.config/systemd/user
