@@ -28,6 +28,7 @@ Keep documentation and user-facing prose in British English. Preserve establishe
 
 ## Data
 
-The tracked labelled CSV is licensed under [CC BY 4.0](data-licence.md). This licence does not cover third-party model software or weights. Do not add source photographs without confirming their rights and updating the documentation.
+See [dataset licence and provenance](data-licence.md) before reusing data. Do not
+add source photographs without confirming their rights and updating the documentation.
 
 [Home](index.md)

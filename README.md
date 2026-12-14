@@ -2,10 +2,13 @@
 
 Python tools for identifying wildlife in camera-trap images and analysing activity patterns from labelled detections.
 
+The [documentation](https://robinweiss.de/wildlife/) includes screenshots of
+the web interface, with no account required.
+
 ## Quick Start
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then create
-the default Python 3.14.9 environment from the lockfile:
+a Python 3.14 environment from the lockfile:
 
 ```bash
 uv sync --locked
@@ -710,10 +713,10 @@ Edit [src/visualisation/evaluate_labels.py](src/visualisation/evaluate_labels.py
 
 ## Data and Licensing
 
-The tracked CSV contains labels and camera metadata; original photographs are not
-included. The CSV is licensed under [CC BY 4.0](DATA-LICENCE.md). The MIT licence
-applies to the code only; neither licence covers third-party model software or
-weights.
+The repository includes labels and camera metadata, but not original
+photographs. See [dataset licence and provenance](DATA-LICENCE.md) for reuse
+terms. The MIT licence applies to the code only; third-party model software and
+weights have separate terms.
 
 ## Contributing
 

@@ -278,6 +278,10 @@ Review the images and camera locations that approved visitors can see. Keep
 backups: a read-only visitor container does not protect against a compromised
 host, administrator account, or an exposed administrator service.
 
+Cloudflare Access protects the visitor app, not the separate public CloudFront
+image URLs. Anyone with an image URL can view it without signing in. See
+[Cloud Image Storage](../docs/image-storage.md) before publishing photos.
+
 ## Requirements
 
 - macOS with OrbStack or Docker Desktop and Docker Compose.

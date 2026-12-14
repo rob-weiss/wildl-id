@@ -2,6 +2,12 @@
 
 The local `images/` directory remains the source of truth. AWS S3 stores its published copy; CloudFront serves browser images through public HTTPS URLs. The S3 bucket itself stays private.
 
+**Privacy:** The CloudFront URLs are public and do not use the visitor app's
+Cloudflare Access policy. Anyone with an image URL can view it without signing
+in. Publish only images you are willing to expose; protecting the app does not
+protect these URLs. Camera location configuration and dataset CSVs are also
+tracked in this public repository.
+
 ## First-Time Setup
 
 Install AWS CLI v2, then sign in with the IAM user profile:

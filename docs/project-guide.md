@@ -5,7 +5,7 @@ Python tools for identifying wildlife in camera-trap images and analysing activi
 ## Quick Start
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then create
-the default Python 3.14.9 environment from the lockfile:
+a Python 3.14 environment from the lockfile:
 
 ```bash
 uv sync --locked
@@ -28,7 +28,8 @@ The menu provides these actions:
 2. Label and classify images with MegaDetector and DeepFaune.
 3. Generate visualisations and analysis reports.
 4. Run all supported steps in sequence.
-5. Exit.
+5. Download new images from email.
+6. Exit.
 
 ## Features
 
@@ -190,10 +191,10 @@ Edit [the visualisation configuration](https://github.com/rob-weiss/wildl-id/blo
 
 ## Data and Licensing
 
-The tracked CSV contains labels and camera metadata; original photographs are not
-included. The CSV is licensed under [CC BY 4.0](data-licence.md). The code is under
-the [MIT licence](code-licence.md). Neither licence covers third-party model software
-or weights.
+The repository includes labels and camera metadata, but not original photographs.
+See [dataset licence and provenance](data-licence.md) for reuse terms. The code
+is under the [MIT licence](code-licence.md); third-party model software and weights
+have separate terms.
 
 ## Contributing
 
