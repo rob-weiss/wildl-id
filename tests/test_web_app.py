@@ -246,6 +246,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(any(item is link for item in descendants))
                 self.assertFalse(facts.value)
                 self.assertTrue(response.props["sent"])
+                self.assertIn("w-full", response.classes)
+                self.assertEqual(response.props.get("bg-color"), "green-2")
+                prompt = next(item for item in user.find(kind=ui.chat_message).elements
+                              if item.props.get("name") == "You")
+                self.assertNotEqual(prompt.props.get("bg-color"), "green-2")
                 self.assertEqual(len(user.find(kind=ui.chat_message).elements), 2)
 
     async def test_chat_examples_follow_search_guidance(self):

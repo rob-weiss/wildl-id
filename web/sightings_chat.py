@@ -232,7 +232,9 @@ def build_sightings_chat(csv_path):
                         with transcript:
                             with ui.chat_message(
                                 name="Model commentary (unverified)", sent=True
-                            ).mark("chat-assistant-response"):
+                            ).classes("w-full").props("bg-color=green-2").mark(
+                                "chat-assistant-response"
+                            ):
                                 with ui.column().classes("w-full gap-2") as response_content:
                                     commentary = ui.label("")
                     explanation += chunk
