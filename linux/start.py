@@ -19,6 +19,10 @@ REQUEST_PATH_UNITS = tuple(
     f"wildl-id-{job}-request.path"
     for job in ("mail-job", "labelling", "image-publish", "data-consistency")
 )
+MODEL_UNIT = "wildl-id-model.service"
+BRIDGE_UNIT = "wildl-id-sightings-bridge.service"
+APP_HEALTH_URLS = ("http://127.0.0.1:8080/health", "http://127.0.0.1:8081/health")
+STATUS_PROBLEM = re.compile(r"\b(failed|not ready|not installed|unavailable|locked|inactive)\b")
 
 
 def _unit_quote(value):
@@ -56,9 +60,9 @@ def install_unit(template, target, root, confirm):
     if target.exists():
         existing = target.read_text(encoding="utf-8")
         if Path(root).resolve() == (Path.home() / "repos/wildl-id").resolve() and existing == source:
-            return
+            return False
         if existing == rendered:
-            return
+            return False
         if existing != source and not confirm(f"Replace custom unit {target}?"):
             raise RuntimeError(f"custom unit preserved: {target}")
     elif target.is_symlink() and not confirm(f"Replace broken unit link {target}?"):
@@ -75,6 +79,7 @@ def install_unit(template, target, root, confirm):
         os.replace(temporary.name, target)
     finally:
         Path(temporary.name).unlink(missing_ok=True)
+    return True
 
 
 def _compose_states(output):
@@ -144,8 +149,8 @@ def start_containers(root, environment, confirm):
     ):
         raise RuntimeError("Cloudflare Access confirmation required to start the tunnel")
     subprocess.run(
-        [*compose, "up", "-d", "--wait", "--wait-timeout", "180",
-         "web", "visitor"],
+        [*compose, "up", "-d", "--build", "--force-recreate",
+         "--wait", "--wait-timeout", "180", "web", "visitor"],
         cwd=root, env=environment, check=True,
     )
     if not running:
@@ -169,9 +174,11 @@ def start_user_services(root, units_dir, confirm):
             "wildl-id-model.service", "wildl-id-sightings-bridge.service",
         ),
     }
+    changed = set()
     for directory, names in templates.items():
         for name in names:
-            install_unit(root / "linux" / directory / name, units_dir / name, root, confirm)
+            if install_unit(root / "linux" / directory / name, units_dir / name, root, confirm):
+                changed.add(name)
     (root / "logs" / "mail-job").mkdir(parents=True, exist_ok=True)
     (root / "logs" / "image-publish").mkdir(parents=True, exist_ok=True)
     (root / "logs" / "requests").mkdir(parents=True, exist_ok=True)
@@ -186,8 +193,24 @@ def start_user_services(root, units_dir, confirm):
     ]
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
     subprocess.run(["systemctl", "--user", "enable", "--now", *units], check=True)
+    restart_changed_units(changed)
     for unit in units:
         subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit], check=True)
+
+
+def restart_changed_units(changed):
+    """Apply unit and code changes to units that keep running.
+
+    The bridge runs code from this checkout, so it always restarts. Timers,
+    path units and the model server restart only when their unit changed.
+    Oneshot job services are never restarted, so a running job is not killed;
+    their next run uses the new unit and code.
+    """
+    units = sorted(
+        name for name in changed
+        if name.endswith((".timer", ".path")) or name == MODEL_UNIT
+    )
+    subprocess.run(["systemctl", "--user", "restart", *units, BRIDGE_UNIT], check=True)
 
 
 def _command_ready(command, environment, cwd=None):
@@ -406,6 +429,39 @@ def check_running_containers(root, environment):
     verify_containers(_compose_states(result.stdout))
 
 
+def check_app_health():
+    def healthy(url):
+        try:
+            with urllib.request.urlopen(url, timeout=5) as response:
+                return response.status == 200
+        except OSError:
+            return False
+
+    for url in APP_HEALTH_URLS:
+        if not _wait_for(lambda url=url: healthy(url), 30):
+            raise RuntimeError(f"health check failed for {url}")
+
+
+def report_status(root):
+    """Print the host status snapshot and return the keys that need attention."""
+    path = root / "logs/state/service-status.json"
+    try:
+        status = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"Status snapshot unavailable: {error}", file=sys.stderr)
+        return ["status"]
+    problems = []
+    print("Service status:")
+    for key, value in sorted(status.items()):
+        if key in {"checked", "image_pid"}:
+            continue
+        problem = isinstance(value, str) and STATUS_PROBLEM.search(value) is not None
+        if problem:
+            problems.append(key)
+        print(f"{'!' if problem else ' '} {key}: {value}")
+    return problems
+
+
 def run_setup(root, home, environment, confirm):
     environment["HOST_UID"] = str(os.getuid())
     environment["HOST_GID"] = str(os.getgid())
@@ -417,18 +473,27 @@ def run_setup(root, home, environment, confirm):
     subprocess.run(["systemctl", "--user", "start", "wildl-id-service-status.service"], check=True)
     start_containers(root, environment, confirm)
     check_running_containers(root, environment)
+    check_app_health()
+    return report_status(root)
 
 
 def main():
     root = Path(__file__).resolve().parents[1]
     try:
-        run_setup(root, Path.home(), os.environ.copy(), _confirm)
+        problems = run_setup(root, Path.home(), os.environ.copy(), _confirm)
     except (RuntimeError, ValueError, OSError, KeyError, subprocess.SubprocessError, EOFError) as error:
         print(f"Startup failed: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("\nStartup cancelled.", file=sys.stderr)
         return 1
+    if problems:
+        print(
+            f"App services are running, but {len(problems)} status item(s) need attention: "
+            f"{', '.join(problems)}. Open http://localhost:8080/status for details.",
+            file=sys.stderr,
+        )
+        return 2
     print("App services are running. Open http://localhost:8080/status for details.")
     return 0
 

@@ -57,11 +57,13 @@ class LinuxStartupTests(unittest.TestCase):
         target = self.units / "test.service"
         target.parent.mkdir()
         target.write_text(template.read_text())
-        self.startup.install_unit(
+        changed = self.startup.install_unit(
             template, target, self.root,
             confirm=lambda _: self.fail("unmodified unit should not prompt"),
         )
+        self.assertTrue(changed)
         self.assertIn(f'WorkingDirectory={self.root}', target.read_text())
+        self.assertFalse(self.startup.install_unit(template, target, self.root, lambda _: False))
 
     def test_locked_keyring_rejects_unencrypted_unlock_without_prompt(self):
         helper = importlib.import_module("linux.unlock_keyring")
@@ -116,6 +118,65 @@ class LinuxStartupTests(unittest.TestCase):
         self.assertTrue(any("web" in cmd and "visitor" in cmd and "up" in cmd for cmd in commands))
         self.assertFalse(any("tunnel" in cmd[cmd.index("up") + 1:] for cmd in commands if "up" in cmd))
 
+    def test_app_containers_are_rebuilt_and_recreated(self):
+        output = '{"Service":"tunnel","State":"running"}\n'
+        run = Mock(return_value=SimpleNamespace(stdout=output))
+        with patch.object(self.startup.subprocess, "run", run):
+            self.startup.start_containers(self.root, {}, lambda _: False)
+        up = next(call.args[0] for call in run.call_args_list if "up" in call.args[0])
+        self.assertIn("--build", up)
+        self.assertIn("--force-recreate", up)
+        self.assertEqual(up[-2:], ["web", "visitor"])
+
+    def test_code_and_changed_long_running_units_are_restarted(self):
+        with patch.object(self.startup.subprocess, "run") as run:
+            self.startup.restart_changed_units({
+                "wildl-id-mail-downloader.service", "wildl-id-mail-downloader.timer",
+            })
+        run.assert_called_once_with([
+            "systemctl", "--user", "restart",
+            "wildl-id-mail-downloader.timer", "wildl-id-sightings-bridge.service",
+        ], check=True)
+
+        with patch.object(self.startup.subprocess, "run") as run:
+            self.startup.restart_changed_units({"wildl-id-model.service"})
+        run.assert_called_once_with([
+            "systemctl", "--user", "restart",
+            "wildl-id-model.service", "wildl-id-sightings-bridge.service",
+        ], check=True)
+
+    def test_app_health_requires_both_endpoints(self):
+        def urlopen(url, timeout):
+            if "8081" in url:
+                raise OSError("connection refused")
+            response = Mock()
+            response.__enter__ = Mock(return_value=response)
+            response.__exit__ = Mock(return_value=False)
+            response.status = 200
+            return response
+
+        with (
+            patch.object(self.startup.urllib.request, "urlopen", side_effect=urlopen),
+            patch.object(self.startup, "_wait_for", side_effect=lambda check, seconds: check()),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "8081"):
+                self.startup.check_app_health()
+
+    def test_status_summary_flags_problems(self):
+        status = self.root / "logs/state/service-status.json"
+        status.parent.mkdir(parents=True)
+        status.write_text(json.dumps({
+            "checked": 1, "chat_model": "ready (qwen)", "keyring": "unlocked",
+            "image_job": "failed; last result: exit-code (exit 1)",
+            "mail_readiness": "not ready (password missing)", "image_pid": "0",
+        }))
+        output = io.StringIO()
+        with patch("sys.stdout", output):
+            problems = self.startup.report_status(self.root)
+        self.assertEqual(problems, ["image_job", "mail_readiness"])
+        self.assertIn("! image_job: failed", output.getvalue())
+        self.assertIn("  chat_model: ready", output.getvalue())
+
     def test_install_starts_timers_and_model_services(self):
         names = {
             "systemd": [
@@ -147,6 +208,10 @@ class LinuxStartupTests(unittest.TestCase):
             self.assertIn(f"wildl-id-{job}-request.path", enable)
         checks = [command for command in commands if "is-active" in command]
         self.assertEqual(len(checks), 10)
+        restart = next(command for command in commands if "restart" in command)
+        self.assertGreater(commands.index(restart), commands.index(enable))
+        self.assertIn("wildl-id-model.service", restart)
+        self.assertNotIn("wildl-id-mail-downloader.service", restart)
         self.assertEqual(len(list(self.units.iterdir())), 15)
         self.assertTrue((self.root / "logs" / "requests").is_dir())
 

@@ -62,13 +62,13 @@ outputs and bucket listing; it does not prove upload or invalidation
 permissions. It reports missing requirements and lets you retry after fixing
 them. Keep credentials and tunnel tokens out of Git and command history.
 
-The command uses the existing Docker image; it does not rebuild app code.
-After updating the checkout, rebuild the app image before rerunning startup:
-
-```bash
-HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose build web
-python3 linux/start.py
-```
+Rerun the same command after any code, configuration or unit change. It
+rebuilds the app image and recreates the private and visitor containers,
+restarts the sightings bridge and any changed timers, path units or model
+server, and leaves running jobs and a running tunnel untouched. It then checks
+both `/health` endpoints and prints the service status, marking items that need
+attention with `!`. It exits with `0` when everything is healthy, `2` when
+services run but a status item needs attention, and `1` when startup fails.
 
 The easiest way to use this system is through the main interface:
 

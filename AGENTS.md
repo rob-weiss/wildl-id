@@ -14,35 +14,30 @@ this default.
 2. Make focused changes and run the relevant existing tests or checks. Do not
    bypass failing checks or Git hooks.
 3. After changes that affect application code, dependencies, assets, runtime
-   configuration, or the Docker build, rebuild and recreate **both** app
-   services from the repository root:
+   configuration, systemd units, or the Docker build, run the start script from
+   the repository root instead of individual Docker or systemctl commands:
 
    ```bash
-   HOST_UID="$(id -u)" HOST_GID="$(id -g)" \
-     docker compose --profile visitor up --build --force-recreate \
-     --wait --wait-timeout 120 -d web visitor
+   python3 linux/start.py </dev/null
    ```
 
-   `web` is the private administrator app at <http://127.0.0.1:8080>.
-   `visitor` is the public-facing read-only app at <http://127.0.0.1:8081>.
-   Both use the shared `wildl-id-web` image. A plain `docker compose restart`
-   does not rebuild code copied into the image and is not sufficient.
+   It checks prerequisites, installs changed systemd units, restarts the
+   sightings bridge and any changed timers, path units, or model server,
+   rebuilds and recreates both app containers (`web` at
+   <http://127.0.0.1:8080> and `visitor` at <http://127.0.0.1:8081>), checks
+   container health and both `/health` endpoints, and prints the service
+   status. Running oneshot jobs are not interrupted. Redirecting stdin makes
+   any prompt fail instead of waiting, so the script never starts a stopped
+   tunnel or replaces a custom unit without the user. If something required
+   is missing from the script, add it there rather than running extra commands.
    Documentation-only and test-only changes do not require a restart.
-4. Verify both app services are healthy and both health endpoints respond
-   successfully:
-
-   ```bash
-   HOST_UID="$(id -u)" HOST_GID="$(id -g)" \
-     docker compose --profile visitor ps web visitor
-   curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/health
-   curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8081/health
-   ```
-
+4. Treat the exit code as the result: `0` means everything is running and the
+   status is clean; `2` means services are running but status items marked `!`
+   need attention; `1` means startup failed. Report any non-zero result.
    For runtime changes, also check the changed behavior in both modes where
    applicable; health alone does not prove the feature works. Preserve the
-   visitor's read-only restrictions and localhost bindings. Leave the existing
-   tunnel running; do not start a stopped tunnel, alter Cloudflare Access, or
-   expose additional ports as part of this workflow. See
+   visitor's read-only restrictions and localhost bindings. Do not alter
+   Cloudflare Access or expose additional ports as part of this workflow. See
    [web setup](web/README.md) for tunnel prerequisites.
 5. Commit each completed, verified, coherent chunk using explicit paths or
    selected hunks for only the agent's changes. Inspect the intended staged
