@@ -127,6 +127,95 @@ class WebTestIsolationTests(unittest.TestCase):
         self.assertNotIn("cannot reuse already awaited coroutine", result.stderr)
 
 
+CONNECTION_RECOVERY_HARNESS = r"""
+const fs = require("fs");
+const script = fs.readFileSync(0, "utf8");
+const scenario = JSON.parse(process.argv[1]);
+let now = 0;
+const intervals = [];
+const result = { reloads: 0, fetches: [] };
+const listeners = {};
+const popup = {
+  children: [],
+  style: {},
+  appendChild(child) { this.children.push(child); },
+};
+global.Date = { now: () => now };
+global.setInterval = (callback) => intervals.push(callback);
+global.document = {
+  visibilityState: scenario.hidden ? "hidden" : "visible",
+  readyState: "complete",
+  getElementById: (id) => (id === "popup" ? popup : null),
+  createElement: () => ({ style: {}, addEventListener(type, callback) { this[type] = callback; } }),
+  addEventListener: (type, callback) => { listeners[type] = callback; },
+};
+global.window = {
+  socket: { connected: scenario.connected },
+  location: { reload: () => { result.reloads += 1; } },
+  addEventListener: (type, callback) => { listeners[type] = callback; },
+};
+global.fetch = async (url, options) => {
+  result.fetches.push({ url, redirect: options.redirect });
+  if (scenario.probe === "network-error") throw new TypeError("Failed to fetch");
+  return scenario.probe === "redirect"
+    ? { ok: false, status: 0, type: "opaqueredirect" }
+    : { ok: scenario.probe === "ok", status: scenario.probe === "ok" ? 200 : 502, type: "basic" };
+};
+(async () => {
+  eval(script);
+  for (const elapsed of [0, 5000, 11000]) {
+    now = elapsed;
+    intervals.forEach((callback) => callback());
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  if (scenario.clickButton) popup.children[0].click();
+  result.buttons = popup.children.length;
+  console.log(JSON.stringify(result));
+})();
+"""
+
+
+@unittest.skipIf(shutil.which("node") is None, "Node.js is required")
+class ConnectionRecoveryScriptTests(unittest.TestCase):
+    def run_script(self, **scenario):
+        from web.connection_recovery import CONNECTION_RECOVERY_SCRIPT
+
+        scenario = {"connected": False, "probe": "ok"} | scenario
+        result = subprocess.run(
+            ["node", "-e", CONNECTION_RECOVERY_HARNESS, json.dumps(scenario)],
+            input=CONNECTION_RECOVERY_SCRIPT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_reloads_when_access_redirects_after_prolonged_disconnect(self):
+        result = self.run_script(probe="redirect")
+
+        self.assertEqual(result["reloads"], 1)
+        self.assertEqual(result["fetches"], [{"url": "/health", "redirect": "manual"}])
+
+    def test_reloads_when_server_is_reachable_after_prolonged_disconnect(self):
+        self.assertEqual(self.run_script(probe="ok")["reloads"], 1)
+
+    def test_keeps_waiting_while_server_is_unreachable(self):
+        for probe in ("network-error", "bad-gateway"):
+            with self.subTest(probe=probe):
+                self.assertEqual(self.run_script(probe=probe)["reloads"], 0)
+
+    def test_does_not_probe_while_connected_or_hidden(self):
+        self.assertEqual(self.run_script(connected=True)["fetches"], [])
+        self.assertEqual(self.run_script(hidden=True)["fetches"], [])
+
+    def test_popup_reload_button_reloads_page(self):
+        result = self.run_script(connected=True, clickButton=True)
+
+        self.assertEqual(result["buttons"], 1)
+        self.assertEqual(result["reloads"], 1)
+
+
 def call_cloud_image_url(image_path, images_root, base_url):
     mapper = getattr(review_module, "cloud_image_url", None)
     return mapper(image_path, images_root, base_url) if mapper else None

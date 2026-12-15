@@ -11,6 +11,7 @@
 !web/background.py
 !web/ballistics.py
 !web/branding.py
+!web/connection_recovery.py
 !config/
 config/*
 !config/ballistics.json

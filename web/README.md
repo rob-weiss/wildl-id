@@ -55,7 +55,11 @@ without reloading the page; older sightings drop out automatically. Data
 is prepared in a background thread, including initial home and gallery loads,
 so dataset reads and visit grouping do not block live WebSocket heartbeats.
 Connections allow a 30-second reconnection window for transient delays and
-backgrounded browser tabs.
+backgrounded browser tabs. If a visible page stays disconnected for 10 seconds,
+for example after the computer sleeps, iOS suspends the tab, or the Cloudflare
+Access session expires, it checks `/health` and reloads once the server or the
+Access login is reachable. The connection-lost popup also has a
+**Reload page** button.
 Gallery and Ballistics page loads allow up to 60 seconds for data preparation,
 weather requests, and initial chart calculations.
 Results are paginated when there are more than 48 images. Discovery is read-only and
