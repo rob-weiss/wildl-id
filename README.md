@@ -335,8 +335,7 @@ and camera data are ignored by Git, so back up those folders separately.
 ### Push Alerts
 
 The LaunchAgent also runs `--notify`. It sends an [ntfy](https://ntfy.sh)
-push notification when a newly organised image shows wild boar or raccoon.
-Alerts stay off until the config file exists.
+push notification for species selected in the project configuration.
 
 1. Install the ntfy app and subscribe to a long random topic name. On the public
    server, anyone who knows the topic can read it.
@@ -346,7 +345,8 @@ Alerts stay off until the config file exists.
    security add-generic-password -U -s "wildl-id-ntfy" -a "topic" -w
    ```
 
-3. Create `~/.config/wildl-id/push-alerts.json`. `{}` uses these defaults:
+3. Edit `config/push-alerts.json` to adjust the tracked project settings. Missing
+   fields use the following built-in defaults:
 
    ```json
    {
@@ -379,7 +379,7 @@ uv run --locked python wildl_id.py --notify
 
 #### Daily Summary
 
-Set `"daily_summary": true` in `~/.config/wildl-id/push-alerts.json` to receive
+Set `"daily_summary": true` in `config/push-alerts.json` to receive
 one daily digest on the same ntfy topic at 07:00 `Europe/Berlin`, including
 summer-time changes. The existing minute-by-minute LaunchAgent sends it;
 no reinstall is needed if the job already passes `--notify`.
@@ -400,7 +400,7 @@ after waking that day; previous days are not backfilled. Failed sends retry
 on the next run. Successful-send state is stored separately in
 `logs/state/push-alerts/daily-summary.json`, with the same automatic migration.
 
-Both notification species lists live in `~/.config/wildl-id/push-alerts.json`:
+Both notification species lists live in `config/push-alerts.json`:
 
 ```json
 {

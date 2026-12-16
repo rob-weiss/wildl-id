@@ -92,6 +92,19 @@ class PushAlertTests(unittest.TestCase):
         self.assertFalse(result.enabled)
         self.assertFalse(self.state.exists())
 
+    def test_default_alert_configuration_comes_from_project(self):
+        project = Path(__file__).resolve().parents[1]
+        with patch.object(alerts, "CONFIG_PATH", project / "config/push-alerts.json"):
+            result = alerts.send_push_alerts(
+                state_path=self.state,
+                images_dir=self.images,
+                keychain_reader=lambda *_: "test-topic",
+                now=NOW,
+            )
+        self.assertTrue(result.enabled)
+        self.assertEqual(result.failures, ())
+        self.assertEqual(alerts.CONFIG_PATH, project / "config/push-alerts.json")
+
     def test_missing_topic_reports_platform_secret_store(self):
         for platform, store in (("linux", "Secret Service"), ("darwin", "macOS Keychain")):
             with self.subTest(platform=platform), patch("sys.platform", platform):

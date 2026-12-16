@@ -172,6 +172,7 @@ def start_user_services(root, units_dir, confirm):
         ),
         "systemd-user": (
             "wildl-id-model.service", "wildl-id-sightings-bridge.service",
+            "wildl-id-cloudflared.service",
         ),
     }
     changed = set()
@@ -193,6 +194,7 @@ def start_user_services(root, units_dir, confirm):
     ]
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
     subprocess.run(["systemctl", "--user", "enable", "--now", *units], check=True)
+    subprocess.run(["systemctl", "--user", "enable", "wildl-id-cloudflared.service"], check=True)
     restart_changed_units(changed)
     for unit in units:
         subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit], check=True)
@@ -300,7 +302,7 @@ def check_prerequisites(root, home, environment, confirm):
     from src.background.service_status import collect_mail_readiness
 
     def mail_ready():
-        result = collect_mail_readiness()
+        result = collect_mail_readiness(alerts_config_path=root / "config/push-alerts.json")
         if not result["mail_readiness"].startswith("ready "):
             print(f"Mail readiness: {result['mail_readiness']}", file=sys.stderr)
             return False
@@ -308,7 +310,7 @@ def check_prerequisites(root, home, environment, confirm):
 
     require_prerequisite(
         "Push alerts configuration",
-        lambda: (home / ".config/wildl-id/push-alerts.json").is_file(),
+        lambda: (root / "config/push-alerts.json").is_file(),
         "Configure push alerts and the ntfy topic as described in README.md.",
     )
     require_prerequisite(
@@ -429,6 +431,30 @@ def check_running_containers(root, environment):
     verify_containers(_compose_states(result.stdout))
 
 
+def ensure_tunnel_runtime_mount(root, environment):
+    def mounted_source():
+        container = subprocess.run(
+            ["docker", "compose", "--profile", "tunnel", "ps", "-q", "tunnel"],
+            cwd=root, env=environment, check=True, capture_output=True, text=True,
+        ).stdout.strip()
+        if not container:
+            raise RuntimeError("Tunnel container is missing")
+        return subprocess.run(
+            [
+                "docker", "inspect", "--format",
+                '{{range .Mounts}}{{if eq .Destination "/run/secrets/tunnel_token"}}{{.Source}}{{end}}{{end}}',
+                container,
+            ],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    expected = str(Path(environment["CLOUDFLARED_TOKEN_FILE"]).resolve())
+    if mounted_source() != expected:
+        subprocess.run(["systemctl", "--user", "restart", "wildl-id-cloudflared.service"], check=True)
+        if mounted_source() != expected:
+            raise RuntimeError("Tunnel does not use the runtime token file")
+
+
 def check_app_health():
     def healthy(url):
         try:
@@ -467,11 +493,18 @@ def run_setup(root, home, environment, confirm):
     environment["HOST_GID"] = str(os.getgid())
     environment["PATH"] = str(home / ".local/bin") + os.pathsep + environment.get("PATH", os.defpath)
     check_prerequisites(root, home, environment, confirm)
+    from linux.cloudflared_token import materialize_token
+
+    runtime = environment.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    environment["CLOUDFLARED_TOKEN_FILE"] = str(materialize_token(runtime))
     prepare_compose(root, home, environment)
     start_user_services(root, home / ".config/systemd/user", confirm)
     require_model(root)
     subprocess.run(["systemctl", "--user", "start", "wildl-id-service-status.service"], check=True)
     start_containers(root, environment, confirm)
+    subprocess.run(["systemctl", "--user", "start", "wildl-id-cloudflared.service"], check=True)
+    subprocess.run(["systemctl", "--user", "is-active", "--quiet", "wildl-id-cloudflared.service"], check=True)
+    ensure_tunnel_runtime_mount(root, environment)
     check_running_containers(root, environment)
     check_app_health()
     return report_status(root)

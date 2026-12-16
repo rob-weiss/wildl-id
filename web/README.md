@@ -106,11 +106,13 @@ photo unambiguously. Missing or ambiguous historical images stay absent rather
 than showing a guessed photo. The notification CSV keeps its original columns.
 
 The notification heading has a hover and tap help button with iPhone setup
-instructions. To display the ntfy.sh topic, place it in `config/ntfy-topic`
-as a single line, readable by the app's host UID and private to that user.
-This file is ignored by Git and mounted read-only in the administrator container
-only. Keep it in sync with the topic stored in the notification publisher's
-keyring. The visitor container does not mount the topic or display setup details.
+instructions. Before starting the containers, place the ntfy.sh topic in
+`config/ntfy-topic` as a single line, readable by the app's host UID and private
+to that user. The visitor container will not start if this file is absent.
+This file is ignored by Git and mounted read-only in both app containers.
+Keep it in sync with the topic stored in the notification publisher's keyring.
+The visitor page displays it to users with app access. Cloudflare Access must
+protect that page; local processes can reach the localhost visitor port directly.
 Anyone who learns a public ntfy.sh topic can read and send notifications,
 independently of Cloudflare Access; changing the topic requires resubscribing.
 
@@ -263,16 +265,23 @@ a tunnel alone does not provide authentication. Restrict access to the tunnel
 credentials and the Cloudflare administration account. No router port forwarding
 is needed.
 
-The optional `tunnel` Compose service shares only the visitor network and
-reads its token from `~/.config/wildl-id/cloudflared-token`, a host file that
-must be readable by the configured host UID and inaccessible to other users.
-Set `CLOUDFLARED_TOKEN_FILE` to use another file. Keep the token out of Git,
-shell history and chat. Once the remote tunnel is configured and the token is
-in place, start the connector with:
+The optional `tunnel` Compose service shares only the visitor network.
+On Linux, store the tunnel token in Secret Service. For a migration from the
+old private token file, enter:
 
 ```bash
-HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose --profile tunnel up -d tunnel
+secret-tool store --label="wildl-id Cloudflare tunnel" \
+  service wildl-id-cloudflare account tunnel-token \
+  < ~/.config/wildl-id/cloudflared-token
 ```
+
+For a new installation, omit the input redirection and enter the token at the
+prompt. Keep it out of Git, shell history and chat. The Linux startup script
+retrieves it into a user-only file on the memory-backed runtime filesystem.
+The installed user service retries after reboot until the keyring is unlocked;
+it then starts the connector without reconfiguring the visitor container.
+After verifying tunnel connectivity, remove the old persistent token file.
+If the keyring cannot be unlocked, the tunnel cannot be restored.
 
 Configure its only published application to reach `http://visitor:8080` and
 enable **Protect with Access** for the application's Access audience. Do not

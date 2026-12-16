@@ -60,6 +60,7 @@ class VisitorComposeTests(unittest.TestCase):
                 "/app/config/camera_locations.json",
                 "/app/config/game_species.json",
                 "/app/config/huntable_species.json",
+                "/app/config/ntfy-topic",
                 "/app/config/relevant_species.json",
                 "/app/config/species_emojis.json",
             }.issubset(visitor_mount_targets)
@@ -1020,7 +1021,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertIn("test-topic-123", tooltip.text)
 
-    async def test_visitor_home_never_displays_notification_topic(self):
+    async def test_visitor_home_displays_notification_topic(self):
         topic_file = self.root / "ntfy-topic"
         topic_file.write_text("private-topic-456\n", encoding="utf-8")
         self.csv_path.write_text(
@@ -1031,8 +1032,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             patch.object(web_app, "NOTIFICATION_TOPIC_FILE", topic_file, create=True),
         ):
             async with self.app_user("/") as user:
-                await user.should_not_see("private-topic-456")
-                await user.should_not_see(marker="notification-setup-menu")
+                await user.should_see("private-topic-456")
+                await user.should_see(marker="notification-setup-menu")
 
     async def test_home_notification_setup_reports_missing_topic(self):
         with patch.object(

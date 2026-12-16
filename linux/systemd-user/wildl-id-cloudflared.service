@@ -1,0 +1,14 @@
+[Unit]
+Description=Start the visitor tunnel using the user keyring
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/repos/wildl-id
+ExecStart=/usr/bin/python3 %h/repos/wildl-id/linux/cloudflared_token.py
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

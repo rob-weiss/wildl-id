@@ -100,6 +100,14 @@ class LinuxStartupTests(unittest.TestCase):
             self.assertEqual(helper.main(), 1)
         self.assertIn("gir1.2-secret-1", errors.getvalue())
 
+    def test_status_module_loads_with_system_python(self):
+        project = Path(__file__).resolve().parents[1]
+        result = subprocess.run(
+            ["python3", "-c", "from src.background.service_status import collect_mail_readiness"],
+            cwd=project, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_stopped_tunnel_requires_access_confirmation_before_start(self):
         run = Mock(return_value=SimpleNamespace(stdout=""))
         with patch.object(self.startup.subprocess, "run", run):
@@ -127,6 +135,23 @@ class LinuxStartupTests(unittest.TestCase):
         self.assertIn("--build", up)
         self.assertIn("--force-recreate", up)
         self.assertEqual(up[-2:], ["web", "visitor"])
+
+    def test_tunnel_restarts_if_it_still_mounts_the_old_token_file(self):
+        token = self.root / "runtime-token"
+        environment = {"CLOUDFLARED_TOKEN_FILE": str(token)}
+        results = [
+            SimpleNamespace(stdout="container-id\n"),
+            SimpleNamespace(stdout="/old/token\n"),
+            SimpleNamespace(stdout=""),
+            SimpleNamespace(stdout="new-container-id\n"),
+            SimpleNamespace(stdout=f"{token}\n"),
+        ]
+        with patch.object(self.startup.subprocess, "run", side_effect=results) as run:
+            self.startup.ensure_tunnel_runtime_mount(self.root, environment)
+        self.assertIn(
+            unittest.mock.call(["systemctl", "--user", "restart", "wildl-id-cloudflared.service"], check=True),
+            run.call_args_list,
+        )
 
     def test_code_and_changed_long_running_units_are_restarted(self):
         with patch.object(self.startup.subprocess, "run") as run:
@@ -187,7 +212,10 @@ class LinuxStartupTests(unittest.TestCase):
                 "wildl-id-labelling.service",
                 *(f"wildl-id-{job}-request.path" for job in REQUEST_JOBS),
             ],
-            "systemd-user": ["wildl-id-model.service", "wildl-id-sightings-bridge.service"],
+            "systemd-user": [
+                "wildl-id-model.service", "wildl-id-sightings-bridge.service",
+                "wildl-id-cloudflared.service",
+            ],
         }
         for directory, files in names.items():
             path = self.root / "linux" / directory
@@ -204,6 +232,10 @@ class LinuxStartupTests(unittest.TestCase):
         self.assertIn("wildl-id-data-consistency.timer", enable)
         self.assertIn("wildl-id-model.service", enable)
         self.assertIn("wildl-id-sightings-bridge.service", enable)
+        self.assertTrue(any(
+            command == ["systemctl", "--user", "enable", "wildl-id-cloudflared.service"]
+            for command in commands
+        ))
         for job in REQUEST_JOBS:
             self.assertIn(f"wildl-id-{job}-request.path", enable)
         checks = [command for command in commands if "is-active" in command]
@@ -212,7 +244,7 @@ class LinuxStartupTests(unittest.TestCase):
         self.assertGreater(commands.index(restart), commands.index(enable))
         self.assertIn("wildl-id-model.service", restart)
         self.assertNotIn("wildl-id-mail-downloader.service", restart)
-        self.assertEqual(len(list(self.units.iterdir())), 15)
+        self.assertEqual(len(list(self.units.iterdir())), 16)
         self.assertTrue((self.root / "logs" / "requests").is_dir())
 
     def test_path_units_trigger_matching_services(self):
@@ -273,7 +305,7 @@ class LinuxStartupTests(unittest.TestCase):
                 config.write_text('{"server":{"host":"%s","port":8000}}' % (
                     "0.0.0.0" if missing == "Private Hailo configuration" else "127.0.0.1",
                 ))
-                alerts = home / ".config/wildl-id/push-alerts.json"
+                alerts = root / "config/push-alerts.json"
                 alerts.parent.mkdir(parents=True)
                 alerts.write_text("{}")
                 result = SimpleNamespace(returncode=0, stdout="yes\n")
@@ -384,18 +416,20 @@ class LinuxStartupTests(unittest.TestCase):
     def test_setup_verifies_model_and_containers_before_success(self):
         with (
             patch.object(self.startup, "check_prerequisites"),
+            patch("linux.cloudflared_token.materialize_token", return_value=self.root / "token"),
             patch.object(self.startup, "prepare_compose"),
             patch.object(self.startup, "start_user_services"),
             patch.object(self.startup, "require_model"),
             patch.object(self.startup.subprocess, "run") as run,
             patch.object(self.startup, "start_containers"),
+            patch.object(self.startup, "ensure_tunnel_runtime_mount"),
             patch.object(self.startup, "check_running_containers", side_effect=RuntimeError("unhealthy visitor")),
         ):
             with self.assertRaisesRegex(RuntimeError, "unhealthy visitor"):
                 self.startup.run_setup(self.root, self.units.parent, {}, lambda _: False)
-        run.assert_called_once_with(
-            ["systemctl", "--user", "start", "wildl-id-service-status.service"],
-            check=True,
+        self.assertIn(
+            unittest.mock.call(["systemctl", "--user", "start", "wildl-id-service-status.service"], check=True),
+            run.call_args_list,
         )
 
     def test_image_stack_requires_bucket_and_cloudfront_url(self):

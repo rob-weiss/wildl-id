@@ -1,0 +1,9 @@
+{
+    "daily_summary": true,
+    "min_confidence": 0.1,
+    "species": [
+        "wild boar",
+        "raccoon",
+        "badger"
+    ]
+}

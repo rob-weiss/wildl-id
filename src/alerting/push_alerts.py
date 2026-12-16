@@ -40,7 +40,7 @@ except ImportError:
         species_emoji,
     )
 
-CONFIG_PATH = Path.home() / ".config/wildl-id/push-alerts.json"
+CONFIG_PATH = label_data.REPO_DIR / "config/push-alerts.json"
 LEGACY_STATE_PATH = Path.home() / "Library/Application Support/wildl-id/push-alerts/state.json"
 LEGACY_SUMMARY_STATE_PATH = LEGACY_STATE_PATH.with_name("daily-summary.json")
 STATE_PATH = Path(__file__).resolve().parents[2] / "logs/state/push-alerts/state.json"

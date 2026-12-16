@@ -70,6 +70,12 @@ services:
       - ./config/camera_locations.json:/app/config/camera_locations.json:ro
       - ./config/game_species.json:/app/config/game_species.json:ro
       - ./config/huntable_species.json:/app/config/huntable_species.json:ro
+      - type: bind
+        source: ./config/ntfy-topic
+        target: /app/config/ntfy-topic
+        read_only: true
+        bind:
+          create_host_path: false
       - ./config/relevant_species.json:/app/config/relevant_species.json:ro
       - ./config/species_emojis.json:/app/config/species_emojis.json:ro
     networks:
@@ -96,7 +102,7 @@ services:
 
 secrets:
   tunnel_token:
-    file: ${CLOUDFLARED_TOKEN_FILE:-${HOME}/.config/wildl-id/cloudflared-token}
+    file: ${CLOUDFLARED_TOKEN_FILE:-${XDG_RUNTIME_DIR}/wildl-id/cloudflared-token}
 
 networks:
   visitor:

@@ -10,7 +10,7 @@ import urllib.request
 
 from .job_control import LOG_DIR
 from .state_storage import write_json_atomic
-from src.labelling.label_data import format_datetime
+from src.labelling.label_data import REPO_DIR, format_datetime
 from web.hailo_bridge import MODEL
 
 MAIL_UNIT = "wildl-id-mail-downloader"
@@ -19,6 +19,7 @@ CONSISTENCY_UNIT = "wildl-id-data-consistency"
 LABELLING_UNIT = "wildl-id-labelling"
 MODEL_UNIT = "wildl-id-model"
 BRIDGE_UNIT = "wildl-id-sightings-bridge"
+ALERTS_CONFIG_PATH = REPO_DIR / "config/push-alerts.json"
 
 
 def _secret_metadata(*arguments):
@@ -80,9 +81,7 @@ def collect_mail_readiness(config_path=None, alerts_config_path=None):
         missing = []
         if not _credential_present("wildl-id-mail-downloader", username):
             missing.append("mailbox password missing")
-        alerts_path = Path(
-            alerts_config_path or Path.home() / ".config/wildl-id/push-alerts.json"
-        )
+        alerts_path = Path(alerts_config_path or ALERTS_CONFIG_PATH)
         if alerts_path.exists() and not _credential_present("wildl-id-ntfy", "topic"):
             missing.append("ntfy topic missing")
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
