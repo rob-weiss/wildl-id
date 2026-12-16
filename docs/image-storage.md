@@ -96,7 +96,11 @@ Rebuild and restart the web container:
 HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up -d --build web
 ```
 
-The reviewer continues reading local originals for image dimensions and processing. It uses CloudFront only for browser display. Annotated-image fallbacks remain local.
+Home and Gallery request CloudFront images first and try local originals when a
+cloud request fails. New images can remain local-only until publication; the
+daily publish normally runs at 03:00. Review continues to use local images for
+display and processing. CloudFront can serve stale cached images until a
+successful publish invalidates them.
 
 ## Publish Changes
 

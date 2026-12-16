@@ -4307,6 +4307,52 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         self.assertIn(viewer.style.get("transform"), ("none", None))
                         self.assertIn('stroke-width="4"', viewer.content)
 
+    async def test_home_and_gallery_prefer_cloud_with_local_fallback(self):
+        taken = datetime.now() - timedelta(minutes=1)
+        self.write_original_image("fox.jpg", taken)
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class"],
+            [{
+                "location_id": "camera1",
+                "image_file": "fox.jpg",
+                "timestamp_exif": taken.isoformat(),
+                "class": "fox",
+            }],
+        )
+        cloud = f"https://cdn.example.test/images/{taken.year}/camera1/fox.jpg"
+        local = f"/local-images/{taken.year}/camera1/fox.jpg"
+        with patch.dict(
+            os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
+        ):
+            for visitor, path, prefix in (
+                (visitor, path, prefix)
+                for visitor in (False, True)
+                for path, prefix in (("/", "recent"), ("/gallery", "gallery"))
+            ):
+                with self.subTest(visitor=visitor, path=path), patch.object(
+                    web_app, "VISITOR_MODE", visitor
+                ):
+                    async with self.app_user(path) as user:
+                        await user.should_see(marker=f"{prefix}-boxes")
+                        image = next(
+                            image for image in user.find(kind=ui.interactive_image).elements
+                            if image.source.endswith("/fox.jpg")
+                        )
+                        self.assertEqual(image.source, cloud)
+                        self.assertEqual(image.props.get("data-local-image"), local)
+                        user.find(kind=ui.interactive_image, content=cloud).click()
+                        viewer = next(iter(user.find(marker=f"{prefix}-viewer-image").elements))
+                        self.assertEqual(viewer.source, cloud)
+                        self.assertEqual(viewer.props.get("data-local-image"), local)
+                        user.find(marker=f"{prefix}-image-close").click()
+                        user.find(marker=f"{prefix}-boxes").click()
+                        plain = next(
+                            image for image in user.find(kind=ui.image).elements
+                            if image.source == cloud
+                        )
+                        user.find(kind=ui.image, content=cloud).trigger("error")
+                        self.assertEqual(plain.source, local)
+
     async def test_gallery_and_viewer_toggle_bounding_boxes(self):
         self.write_csv(
             ["location_id", "image_file", "timestamp_exif", "class", "box"],

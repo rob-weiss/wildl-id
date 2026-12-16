@@ -634,8 +634,12 @@ search terms remain aliases for dark/bright lighting.
 Near-monochrome infrared images are classified as dark even when illuminated
 by the camera. Monochrome daylight photos may also be classified as dark.
 Bounding boxes are shown by default.
-Local originals under `images/` are shown when present; otherwise the app uses
-`WILDL_ID_IMAGE_BASE_URL` (the published `images/` prefix). The **Smart filter**
+Home and Gallery request images from `WILDL_ID_IMAGE_BASE_URL` (the published
+`images/` prefix) first. If an image request fails, they try its local original
+when available, including for images awaiting publication. Without a configured
+URL, they use local originals. Review continues to use local images.
+Public CloudFront links are accessible to anyone who has the URL.
+The **Smart filter**
 turns a prompt such as “Show only wild boar of the last two weeks” into a CSV
 filter inside the app; no prompt leaves the machine and no generated code is
 executed. The line under the filter shows how the prompt was interpreted. It

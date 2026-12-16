@@ -516,6 +516,44 @@ class ImageSourceTests(unittest.TestCase):
         )
         self.assertIsNone(image_source(row, {}, self.images_dir, None))
 
+    def test_gallery_prefers_cloud_and_keeps_actual_local_path_for_fallback(self):
+        local_path = self.images_dir / "2024" / "Madenhäule" / "fox 1.jpg"
+        row = make_row("fox 1.jpg", "fox", "2025-03-01T00:00:00", location="Madenhäule")
+
+        self.assertEqual(
+            gallery.gallery_image_sources(
+                row,
+                {("Madenhäule", "fox 1.jpg"): local_path},
+                self.images_dir,
+                "https://cdn.example.test/images",
+            ),
+            (
+                "https://cdn.example.test/images/2024/Madenh%C3%A4ule/fox%201.jpg",
+                "/local-images/2024/Madenh%C3%A4ule/fox%201.jpg",
+            ),
+        )
+
+    def test_gallery_uses_local_when_cloud_unconfigured(self):
+        row = make_row("fox.jpg", "fox", "")
+        local = self.images_dir / "2024" / "Douglasien" / "fox.jpg"
+
+        self.assertEqual(
+            gallery.gallery_image_sources(
+                row, {("Douglasien", "fox.jpg"): local}, self.images_dir, None
+            ),
+            ("/local-images/2024/Douglasien/fox.jpg", None),
+        )
+
+    def test_gallery_uses_cloud_only_when_local_original_is_missing(self):
+        row = make_row("fox.jpg", "fox", "2025-03-01T00:00:00")
+
+        self.assertEqual(
+            gallery.gallery_image_sources(
+                row, {}, self.images_dir, "https://cdn.example.test/images"
+            ),
+            ("https://cdn.example.test/images/2025/Douglasien/fox.jpg", None),
+        )
+
 
 class CanonicalMetadataTests(unittest.TestCase):
     def setUp(self):

@@ -852,6 +852,53 @@ def image_source(row, local_images, images_dir, base_url):
     )
 
 
+def gallery_image_sources(row, local_images, images_dir, base_url):
+    local_path = local_images.get((nfc(row["location_id"]), row["image_file"]))
+    if local_path is not None:
+        relative_path = local_path.relative_to(images_dir).as_posix()
+        local_url = f"{LOCAL_IMAGE_ROUTE}/{quote(relative_path, safe='/')}"
+        cloud_url = cloud_image_url(local_path, images_dir, base_url)
+        return (cloud_url, local_url) if cloud_url else (local_url, None)
+    return image_source(row, local_images, images_dir, base_url), None
+
+
+def gallery_available_items(rows, local_images, images_dir, base_url):
+    items = []
+    for row in rows:
+        source, fallback = gallery_image_sources(row, local_images, images_dir, base_url)
+        if source:
+            items.append(({**row, "_local_image_fallback": fallback}, source))
+    return items
+
+
+def enable_interactive_image_fallback():
+    ui.add_head_html("""
+    <script>
+    if (!window.wildlIdImageFallbackInstalled) {
+        window.wildlIdImageFallbackInstalled = true;
+        document.addEventListener('error', event => {
+            const image = event.target;
+            if (!(image instanceof HTMLImageElement)) return;
+            const container = image.closest('[data-cloud-image][data-local-image]');
+            if (!container || image.src !== new URL(container.dataset.cloudImage, document.baseURI).href) return;
+            console.warn('Cloud image failed; trying local image', image.src);
+            image.src = (window.path_prefix || '') + container.dataset.localImage;
+        }, true);
+    }
+    </script>
+    """)
+
+
+def set_image_fallback(image, source, fallback):
+    if fallback:
+        image.props["data-cloud-image"] = source
+        image.props["data-local-image"] = fallback
+    else:
+        image.props.pop("data-cloud-image", None)
+        image.props.pop("data-local-image", None)
+    image.update()
+
+
 def load_rows(csv_path):
     csv_path = Path(csv_path)
     if Path(csv_path).name == "human_labels.csv":
@@ -1133,6 +1180,16 @@ def gallery_card(row, source, on_click, show_boxes=False, detailed=False, focus=
                     "w-full cursor-pointer"
                 )
             )
+            fallback = row.get("_local_image_fallback")
+            if show_boxes:
+                set_image_fallback(image, source, fallback)
+            elif fallback:
+                def use_local_image(_):
+                    if image.source == source:
+                        logger.warning("Cloud image failed; trying local image: %s", source)
+                        image.set_source(fallback)
+
+                image.on("error", use_local_image)
             focus_image(image, row, focus)
             image.on("click", on_click)
             if count := animal_count(row):
@@ -1331,6 +1388,7 @@ def build_image_viewer(items, boxes, focus, compact=False):
                     viewer_image.on("loaded", on_image_loaded)
         elif viewer_image.source != source:
             viewer_image.set_source(source)
+        set_image_fallback(viewer_image, source, row.get("_local_image_fallback"))
         focus_image(viewer_image, row, focus.visible)
         update_overlay()
         labels = annotation_labels(row)
@@ -1406,6 +1464,7 @@ def build_image_viewer(items, boxes, focus, compact=False):
 async def build_recent_gallery(
     csv_path, images_dir=None, image_base_url=None, after_heading=None, show_review=True
 ):
+    enable_interactive_image_fallback()
     images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
     all_items = []
     selected_species = set()
@@ -1597,15 +1656,7 @@ async def build_recent_gallery(
                 str(total) if all(per_image) else f"≥{total}" if total else "Unknown"
             )
         rows = recent_rows(with_visit_groups(merged))
-        available = [
-            (row, source)
-            for row in rows
-            if (
-                source := image_source(
-                    row, local_images, Path(images_dir), image_base_url
-                )
-            )
-        ]
+        available = gallery_available_items(rows, local_images, images_dir, image_base_url)
         return visits, counts, rows, available
 
     def source_signature():
@@ -1688,6 +1739,7 @@ async def build_gallery_page(
     csv_path, images_dir=None, image_base_url=None, today=None, location=None,
     search=None, hours=None,
 ):
+    enable_interactive_image_fallback()
     ui.label("Gallery").classes("text-xl font-semibold")
     images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
 
@@ -1924,11 +1976,9 @@ async def build_gallery_page(
                 row for row in matches
                 if nfc(row["location_id"]) in gallery_filter.locations
             ]
-        available = [
-            (row, source)
-            for row in matches
-            if (source := image_source(row, local_images, images_dir, image_base_url))
-        ]
+        available = gallery_available_items(
+            matches, local_images, images_dir, image_base_url
+        )
         photos = {species: set() for species in species_buttons}
         for row, _ in available:
             key = label_data.image_key(row)
