@@ -1089,6 +1089,52 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 ).elements))
                 self.assertIn("status-warning", readiness.classes)
 
+    async def test_status_shows_tunnel_and_notification_readiness_without_secrets(self):
+        snapshot = self.root / "host.json"
+        snapshot.write_text(json.dumps({
+            "checked": time.time(),
+            "tunnel_helper": "active (exited)",
+            "tunnel_credential": "not ready (keyring locked)",
+            "tunnel_connector": "running",
+            "tunnel_connection": "connected (4 connections)",
+        }))
+        config = self.root / "push.json"
+        config.write_text('{"min_confidence":2}')
+        topic = self.root / "topic"
+        topic.write_text("invalid secret with spaces")
+        with (
+            patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}),
+            patch.object(import_module("src.alerting.push_alerts"), "CONFIG_PATH", config),
+            patch.object(web_app, "NOTIFICATION_TOPIC_FILE", topic),
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("Tunnel startup")
+                await user.should_see("active (exited)")
+                await user.should_see("Tunnel credential")
+                await user.should_see("not ready (keyring locked)")
+                await user.should_see("Tunnel connector")
+                await user.should_see("running")
+                await user.should_see("Tunnel connection")
+                await user.should_see("connected (4 connections)")
+                await user.should_see("not ready (notification configuration invalid)")
+                await user.should_see("not ready (notification topic invalid)")
+                await user.should_not_see("invalid secret with spaces")
+
+    async def test_status_shows_valid_notification_configuration_and_topic(self):
+        config = self.root / "push.json"
+        config.write_text("{}")
+        topic = self.root / "topic"
+        topic.write_text("private-topic")
+        with (
+            patch.object(import_module("src.alerting.push_alerts"), "CONFIG_PATH", config),
+            patch.object(web_app, "NOTIFICATION_TOPIC_FILE", topic),
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("Notification configuration")
+                await user.should_see("Notification topic")
+                await user.should_not_see("private-topic")
+                self.assertGreaterEqual(len(user.find(content="ready", kind=ui.label).elements), 2)
+
     async def test_status_shows_chat_model_and_bridge_from_host_snapshot(self):
         snapshot = self.root / "host.json"
         snapshot.write_text(json.dumps({

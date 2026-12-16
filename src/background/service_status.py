@@ -1,7 +1,9 @@
 """Publish host systemd status for the web container without exposing host control."""
 
 import http.client
+import ipaddress
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 import subprocess
@@ -19,6 +21,7 @@ CONSISTENCY_UNIT = "wildl-id-data-consistency"
 LABELLING_UNIT = "wildl-id-labelling"
 MODEL_UNIT = "wildl-id-model"
 BRIDGE_UNIT = "wildl-id-sightings-bridge"
+TUNNEL_UNIT = "wildl-id-cloudflared"
 ALERTS_CONFIG_PATH = REPO_DIR / "config/push-alerts.json"
 
 
@@ -98,6 +101,70 @@ def collect_mail_readiness(config_path=None, alerts_config_path=None):
     }
 
 
+def tunnel_credential_readiness(keyring):
+    if keyring != "unlocked":
+        return f"not ready (keyring {keyring})"
+    try:
+        if _credential_present("wildl-id-cloudflare", "tunnel-token"):
+            return "ready"
+        return "not ready (tunnel token missing)"
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return "unavailable (credential metadata unavailable)"
+
+
+def collect_tunnel_status():
+    result = {
+        "tunnel_connector": "unavailable (connector status unavailable)",
+        "tunnel_connection": "unavailable (connector status unavailable)",
+    }
+    environment = os.environ.copy()
+    environment["HOST_UID"] = str(os.getuid())
+    environment["HOST_GID"] = str(os.getgid())
+    try:
+        container = subprocess.run(
+            ["docker", "compose", "--profile", "tunnel", "ps", "--all", "--quiet", "tunnel"],
+            cwd=REPO_DIR, env=environment, check=True, capture_output=True, text=True, timeout=5,
+        ).stdout.strip()
+        if not container:
+            return {"tunnel_connector": "not installed", "tunnel_connection": "not connected"}
+        if len(container.splitlines()) != 1:
+            return result
+        fields = subprocess.run(
+            ["docker", "inspect", "--format",
+             "{{.State.Status}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}",
+             container],
+            check=True, capture_output=True, text=True, timeout=5,
+        ).stdout.split()
+        if not fields:
+            return result
+        state = fields[0]
+        if state != "running":
+            return {"tunnel_connector": f"not running ({state})", "tunnel_connection": "not connected"}
+        result = {
+            "tunnel_connector": "running",
+            "tunnel_connection": "unavailable (connection probe failed)",
+        }
+        if len(fields) != 2 or not ipaddress.ip_address(fields[1]).is_private:
+            return result
+        connection = http.client.HTTPConnection(fields[1], 20241, timeout=3)
+        try:
+            connection.request("GET", "/ready")
+            response = connection.getresponse()
+            body = response.read(4097)
+            if response.status == 503:
+                result["tunnel_connection"] = "not connected"
+            elif response.status == 200 and len(body) <= 4096:
+                count = json.loads(body)["readyConnections"]
+                if type(count) is int and count > 0:
+                    result["tunnel_connection"] = f"connected ({count} connections)"
+        finally:
+            connection.close()
+        return result
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError,
+            http.client.HTTPException):
+        return result
+
+
 def chat_model_readiness(unit):
     if not unit or unit.get("LoadState") == "not-found":
         return "not ready (model service not installed)"
@@ -160,7 +227,7 @@ def collect_status():
             f"{IMAGE_UNIT}.timer", f"{IMAGE_UNIT}.service",
             f"{CONSISTENCY_UNIT}.timer", f"{CONSISTENCY_UNIT}.service",
             f"{LABELLING_UNIT}.service",
-            f"{MODEL_UNIT}.service", f"{BRIDGE_UNIT}.service",
+            f"{MODEL_UNIT}.service", f"{BRIDGE_UNIT}.service", f"{TUNNEL_UNIT}.service",
             "--property=Id,LoadState,ActiveState,SubState,MainPID,Result,ExecMainStatus,"
             "ExecMainExitTimestamp,NextElapseUSecRealtime",
         ],
@@ -257,6 +324,20 @@ def collect_status():
             f"{bridge.get('ActiveState', 'unknown')} "
             f"({bridge.get('SubState', 'unknown')})"
         )
+    tunnel = units.get(f"{TUNNEL_UNIT}.service")
+    if not tunnel:
+        tunnel_helper = "unavailable (service not listed)"
+        tunnel_status = {
+            "tunnel_connector": "unavailable (service not listed)",
+            "tunnel_connection": "unavailable (service not listed)",
+        }
+    else:
+        tunnel_helper = (
+            "not installed" if tunnel.get("LoadState") == "not-found"
+            else f"{tunnel.get('ActiveState', 'unknown')} ({tunnel.get('SubState', 'unknown')})"
+        )
+        tunnel_status = collect_tunnel_status()
+    readiness = collect_mail_readiness()
     return {
         "checked": time.time(), "scheduler": scheduler, "mail_job": mail_job,
         "labelling_job": labelling_job,
@@ -267,7 +348,10 @@ def collect_status():
         "consistency_job": consistency_job,
         "chat_model": chat_model_readiness(units.get(f"{MODEL_UNIT}.service", {})),
         "chat_bridge": bridge_status,
-        **collect_mail_readiness(),
+        "tunnel_helper": tunnel_helper,
+        "tunnel_credential": tunnel_credential_readiness(readiness.get("keyring", "unavailable")),
+        **tunnel_status,
+        **readiness,
     }
 
 

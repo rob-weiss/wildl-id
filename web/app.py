@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from nicegui import ui
-from src.alerting import notification_log
+from src.alerting import notification_log, push_alerts
 from src.alerting.push_alerts import CAMERA_TIME
 from src.background import job_control
 from src.labelling.colours import GOLD, GREEN, RED
@@ -623,17 +623,32 @@ def notification_display_title(title: str) -> str:
     return title
 
 
-def build_recent_notifications() -> None:
+def notification_topic() -> tuple[str, str]:
     try:
         topic = NOTIFICATION_TOPIC_FILE.read_text(encoding="utf-8").strip()
     except FileNotFoundError:
-        topic = ""
+        return "", "not ready (notification topic missing)"
     except (OSError, UnicodeError):
         logger.exception("Could not read notification topic file")
-        topic = ""
-    if topic and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", topic):
+        return "", "unavailable (notification topic unreadable)"
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", topic):
         logger.error("Notification topic file contains an invalid topic")
-        topic = ""
+        return "", "not ready (notification topic invalid)"
+    return topic, "ready"
+
+
+def notification_config_status() -> str:
+    try:
+        push_alerts._read_config(push_alerts.CONFIG_PATH)
+    except FileNotFoundError:
+        return "not ready (notification configuration missing)"
+    except (OSError, UnicodeError, ValueError, TypeError):
+        return "not ready (notification configuration invalid)"
+    return "ready"
+
+
+def build_recent_notifications() -> None:
+    topic, _ = notification_topic()
 
     topic_text = topic or "Notification topic is not configured."
     instructions = (
@@ -932,6 +947,17 @@ def service_details(expanded_findings: dict[str, bool]) -> None:
             if chat_status := background.chat_service_status():
                 for title, state in zip(("Chat model", "Chat bridge"), chat_status):
                     status_row(title, state, warning=status_needs_attention(state))
+            if tunnel := background.tunnel_status():
+                for title, state in zip(
+                    ("Tunnel startup", "Tunnel credential", "Tunnel connector", "Tunnel connection"),
+                    tunnel,
+                ):
+                    status_row(title, state, warning=status_needs_attention(state))
+            for title, state in (
+                ("Notification configuration", notification_config_status()),
+                ("Notification topic", notification_topic()[1]),
+            ):
+                status_row(title, state, warning=status_needs_attention(state))
             for title, label in (
                 ("Mail job scheduler", background.MAIL_AGENT),
                 ("Web app", background.WEB_AGENT),

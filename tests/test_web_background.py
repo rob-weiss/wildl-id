@@ -75,6 +75,83 @@ class BackgroundStatusTests(unittest.TestCase):
             plist_path=self.plist,
         )
 
+    def test_tunnel_status_distinguishes_connector_and_live_connections(self):
+        publisher = import_module("src.background.service_status")
+        for state, http_status, body, expected_connector, expected_connection in (
+            ("running", 200, b'{"readyConnections":4}', "running", "connected (4 connections)"),
+            ("running", 503, b'{"readyConnections":0}', "running", "not connected"),
+            ("exited", None, b"", "not running (exited)", "not connected"),
+        ):
+            response = SimpleNamespace(status=http_status, read=lambda _size: body)
+            connection = unittest.mock.MagicMock()
+            connection.getresponse.return_value = response
+            with (
+                self.subTest(state=state, http_status=http_status),
+                patch.object(publisher.subprocess, "run", side_effect=[
+                    SimpleNamespace(stdout="container-id\n"),
+                    SimpleNamespace(stdout=f"{state} 172.19.0.3\n"),
+                ]),
+                patch.object(publisher.http.client, "HTTPConnection", return_value=connection),
+            ):
+                result = publisher.collect_tunnel_status()
+            self.assertEqual(result["tunnel_connector"], expected_connector)
+            self.assertEqual(result["tunnel_connection"], expected_connection)
+
+    def test_tunnel_status_reports_unavailable_and_invalid_probes(self):
+        publisher = import_module("src.background.service_status")
+        for body in (b"{}", b'{"readyConnections":true}', b'{"readyConnections":0}'):
+            response = SimpleNamespace(status=200, read=lambda _size: body)
+            connection = unittest.mock.MagicMock()
+            connection.getresponse.return_value = response
+            with (
+                self.subTest(body=body),
+                patch.object(publisher.subprocess, "run", side_effect=[
+                    SimpleNamespace(stdout="container-id"),
+                    SimpleNamespace(stdout="running 172.19.0.3"),
+                ]),
+                patch.object(publisher.http.client, "HTTPConnection", return_value=connection),
+            ):
+                self.assertIn("unavailable", publisher.collect_tunnel_status()["tunnel_connection"])
+        with patch.object(publisher.subprocess, "run", side_effect=OSError("docker unavailable")):
+            self.assertIn("unavailable", publisher.collect_tunnel_status()["tunnel_connector"])
+        with patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout="")):
+            result = publisher.collect_tunnel_status()
+            self.assertEqual(result["tunnel_connector"], "not installed")
+            self.assertEqual(result["tunnel_connection"], "not connected")
+
+    def test_tunnel_credential_readiness_does_not_read_secrets(self):
+        publisher = import_module("src.background.service_status")
+        with patch.object(publisher, "_credential_present", return_value=True) as search:
+            self.assertEqual(publisher.tunnel_credential_readiness("unlocked"), "ready")
+            self.assertIn("locked", publisher.tunnel_credential_readiness("locked"))
+            self.assertEqual(search.call_count, 1)
+        with patch.object(publisher, "_credential_present", return_value=False):
+            self.assertIn("missing", publisher.tunnel_credential_readiness("unlocked"))
+        with patch.object(publisher, "_credential_present", side_effect=OSError()):
+            self.assertIn("unavailable", publisher.tunnel_credential_readiness("unlocked"))
+
+    def test_host_snapshot_includes_tunnel_status_and_helper_failure(self):
+        publisher = import_module("src.background.service_status")
+        output = (
+            "Id=wildl-id-mail-downloader.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-mail-downloader.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-image-publish.timer\nActiveState=active\nSubState=waiting\n\n"
+            "Id=wildl-id-image-publish.service\nActiveState=inactive\nMainPID=0\n\n"
+            "Id=wildl-id-cloudflared.service\nLoadState=loaded\nActiveState=failed\nSubState=failed\n"
+        )
+        with (
+            patch.object(publisher.subprocess, "run", return_value=SimpleNamespace(stdout=output)),
+            patch.object(publisher, "collect_mail_readiness", return_value={"keyring": "locked"}),
+            patch.object(publisher, "collect_tunnel_status", return_value={
+                "tunnel_connector": "running", "tunnel_connection": "connected (4 connections)",
+            }),
+        ):
+            status = publisher.collect_status()
+        self.assertEqual(status["tunnel_helper"], "failed (failed)")
+        self.assertIn("keyring locked", status["tunnel_credential"])
+        self.assertEqual(status["tunnel_connector"], "running")
+        self.assertEqual(status["tunnel_connection"], "connected (4 connections)")
+
     def test_consistency_result_shows_findings_and_stale_failures(self):
         state = self.root / "data-consistency.json"
         host = self.root / "service-status.json"

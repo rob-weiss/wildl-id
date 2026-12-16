@@ -22,7 +22,9 @@ REQUEST_PATH_UNITS = tuple(
 MODEL_UNIT = "wildl-id-model.service"
 BRIDGE_UNIT = "wildl-id-sightings-bridge.service"
 APP_HEALTH_URLS = ("http://127.0.0.1:8080/health", "http://127.0.0.1:8081/health")
-STATUS_PROBLEM = re.compile(r"\b(failed|not ready|not installed|unavailable|locked|inactive)\b")
+STATUS_PROBLEM = re.compile(
+    r"\b(failed|not ready|not installed|not connected|not running|unavailable|locked|inactive)\b"
+)
 
 
 def _unit_quote(value):

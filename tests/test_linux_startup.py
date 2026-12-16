@@ -194,11 +194,14 @@ class LinuxStartupTests(unittest.TestCase):
             "checked": 1, "chat_model": "ready (qwen)", "keyring": "unlocked",
             "image_job": "failed; last result: exit-code (exit 1)",
             "mail_readiness": "not ready (password missing)", "image_pid": "0",
+            "tunnel_connection": "not connected", "tunnel_connector": "not running (exited)",
         }))
         output = io.StringIO()
         with patch("sys.stdout", output):
             problems = self.startup.report_status(self.root)
-        self.assertEqual(problems, ["image_job", "mail_readiness"])
+        self.assertEqual(problems, [
+            "image_job", "mail_readiness", "tunnel_connection", "tunnel_connector",
+        ])
         self.assertIn("! image_job: failed", output.getvalue())
         self.assertIn("  chat_model: ready", output.getvalue())
 

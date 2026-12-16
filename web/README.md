@@ -404,6 +404,12 @@ keyring report "not ready". This does not test remote authentication or delivery
 the last mail result remains separate. Docker's web health check remains an
 independent HTTP liveness check, so a locked host keyring does not mark a working
 web container unhealthy.
+Status also separates the Cloudflare startup helper, token metadata, connector
+process, and the connector's local `/ready` connection count. An active startup
+helper only means its last startup succeeded. Connected means the connector
+reports connections to Cloudflare; it does not verify visitor access or delivery.
+The notification configuration and topic file are validated separately without
+displaying the topic. These checks do not compare the file with the keyring.
 The mail, image-publishing, and data-consistency tiles each have an automatic-runs
 switch and a **Run now** button. A switch creates or removes the job's pause
 file, `logs/mail-job.paused`, `logs/image-publish.paused`, or

@@ -148,6 +148,14 @@ def chat_service_status():
     return _host_status("chat_model"), _host_status("chat_bridge")
 
 
+def tunnel_status():
+    if not os.environ.get("WILDL_ID_HOST_STATUS"):
+        return None
+    return tuple(_host_status(key) for key in (
+        "tunnel_helper", "tunnel_credential", "tunnel_connector", "tunnel_connection",
+    ))
+
+
 def image_publish_status():
     if not os.environ.get("WILDL_ID_HOST_STATUS"):
         return None
