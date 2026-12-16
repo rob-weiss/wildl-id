@@ -158,6 +158,7 @@ global.window = {
 global.fetch = async (url, options) => {
   result.fetches.push({ url, redirect: options.redirect });
   if (scenario.probe === "network-error") throw new TypeError("Failed to fetch");
+  if (scenario.reconnectDuringProbe) window.socket.connected = true;
   return scenario.probe === "redirect"
     ? { ok: false, status: 0, type: "opaqueredirect" }
     : { ok: scenario.probe === "ok", status: scenario.probe === "ok" ? 200 : 502, type: "basic" };
@@ -198,8 +199,14 @@ class ConnectionRecoveryScriptTests(unittest.TestCase):
         self.assertEqual(result["reloads"], 1)
         self.assertEqual(result["fetches"], [{"url": "/health", "redirect": "manual"}])
 
-    def test_reloads_when_server_is_reachable_after_prolonged_disconnect(self):
-        self.assertEqual(self.run_script(probe="ok")["reloads"], 1)
+    def test_does_not_reload_when_server_is_reachable_after_prolonged_disconnect(self):
+        result = self.run_script(probe="ok")
+        self.assertEqual(result["fetches"], [{"url": "/health", "redirect": "manual"}])
+        self.assertEqual(result["reloads"], 0)
+
+    def test_does_not_reload_if_connection_returns_during_redirect_probe(self):
+        result = self.run_script(probe="redirect", reconnectDuringProbe=True)
+        self.assertEqual(result["reloads"], 0)
 
     def test_keeps_waiting_while_server_is_unreachable(self):
         for probe in ("network-error", "bad-gateway"):

@@ -57,9 +57,10 @@ so dataset reads and visit grouping do not block live WebSocket heartbeats.
 Connections allow a 30-second reconnection window for transient delays and
 backgrounded browser tabs. If a visible page stays disconnected for 10 seconds,
 for example after the computer sleeps, iOS suspends the tab, or the Cloudflare
-Access session expires, it checks `/health` and reloads once the server or the
-Access login is reachable. The connection-lost popup also has a
-**Reload page** button.
+Access session expires, it checks `/health` and reloads if Access redirects to
+its login. Otherwise it keeps trying to reconnect without forcing a reload.
+NiceGUI may reload if the server has discarded the disconnected session.
+The connection-lost popup also has a **Reload page** button.
 Gallery and Ballistics page loads allow up to 60 seconds for data preparation,
 weather requests, and initial chart calculations.
 Results are paginated when there are more than 48 images. Discovery is read-only and

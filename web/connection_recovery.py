@@ -7,9 +7,8 @@ network error. socket.io then retries forever and the "Connection lost" popup
 never clears, typically after a computer sleeps or iOS suspends the tab.
 
 This script waits for a prolonged disconnect, then probes ``/health`` without
-following redirects. A response or an Access redirect means a full page reload
-can recover (or show the Access login); a network error or gateway failure
-means the server is still unavailable, so socket.io keeps retrying.
+following redirects. An Access redirect triggers a reload to show the login;
+otherwise socket.io keeps retrying without an unnecessary page reload.
 """
 
 RECOVERY_DELAY_MS = 10_000
@@ -37,7 +36,7 @@ CONNECTION_RECOVERY_SCRIPT = f"""
         credentials: "same-origin",
         redirect: "manual",
       }});
-      if (!window.socket.connected && (response.ok || response.type === "opaqueredirect")) {{
+      if (!window.socket.connected && response.type === "opaqueredirect") {{
         window.location.reload();
       }}
     }} catch {{
