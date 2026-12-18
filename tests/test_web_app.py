@@ -1569,6 +1569,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     "Exploratory forecast (trained model where supported)"
                 )
                 await user.should_see("Trained activity model")
+                await user.should_see("Model: Poisson regression")
                 await user.should_see("Peak 10.0% of recorded maximum")
                 await user.should_see("Model cutoff 🕒 30. Mar 26 00:30 CEST")
                 await user.should_see("All times are German local time")
@@ -1667,6 +1668,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             {"species": species, "valid_time": stamp, "expected_count": float("nan"),
              "encounter_probability": .2, "activity_index": .2, "above_peak": False,
              "method": "environment", "environment": "sun, moon, season, weather",
+             "model_name": "Logistic regression" if species == "raccoon"
+             else "Gradient-boosted trees",
              "evaluation_status": "Held-out Brier skill -3.6% versus constant baseline"}
             for species in gallery.RECENT_SPECIES
             for stamp in pd.date_range(origin, periods=24, freq="h")
@@ -1698,6 +1701,17 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("Model cutoff 🕒 19. Oct 26 02:00 CEST")
                 await user.should_see("No camera captures")
                 await user.should_see("Held-out Brier skill -3.6%")
+                info = next(iter(user.find(marker="forecast-info").elements))
+                self.assertIn("How predictions work", info.text)
+                await user.should_see("not a neural network")
+                await user.should_see("grouped into visits")
+                await user.should_see("final test period")
+                await user.should_see("unknown coverage is not treated as zero activity")
+                await user.should_see("negative skill means worse")
+                fox_model = next(iter(user.find(marker="forecast-model-fox").elements))
+                raccoon_model = next(iter(user.find(marker="forecast-model-raccoon").elements))
+                self.assertEqual(fox_model.text, "Model: Gradient-boosted trees")
+                self.assertEqual(raccoon_model.text, "Model: Logistic regression")
 
     async def test_predictions_page_explains_recent_history_forecast(self):
         import pandas as pd
@@ -1740,6 +1754,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_not_see("Observation coverage is unverified")
                 await user.should_not_see("Forecast ready: continuous operation assumed")
                 await user.should_see("Seven-day same-hour average")
+                await user.should_see("Model: Seven-day same-hour average")
+                await user.should_not_see("not a neural network")
                 self.assertEqual(forecast.call_args.args[2], "new")
                 await user.should_not_see(marker="forecast-units")
 

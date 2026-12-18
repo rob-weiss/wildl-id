@@ -215,6 +215,8 @@ class EncounterWebTests(unittest.TestCase):
         self.assertEqual(len(result.frame), 168)
         np.testing.assert_allclose(result.frame.encounter_probability, .2)
         self.assertTrue(result.frame.activity_index.between(0, 1).all())
+        self.assertIn("model_name", result.frame)
+        self.assertEqual(set(result.frame.model_name), {"Constant probability"})
         self.assertIsNone(result.latest_record)
         options = self.predictions.chart_options("fox", result)
         self.assertEqual(options["yAxis"]["max"], 100)
@@ -232,8 +234,49 @@ class EncounterWebTests(unittest.TestCase):
             result = self.predictions.forecast_next24(
                 Path("labels/human_labels.csv"), self.path, "site", now=self.now)
         self.assertEqual(set(result.frame.method), {"calendar"})
+        self.assertIn("model_name", result.frame)
+        self.assertEqual(set(result.frame.model_name), {"Constant probability"})
         np.testing.assert_allclose(result.frame.encounter_probability, .2)
         self.assertIn("Weather unavailable", result.weather_status)
+
+    def test_displayed_model_tracks_actual_history_and_environment_selection(self):
+        from src.forecasting import activity, weather
+
+        self.write_model()
+        bundle = json.loads(self.path.read_text())
+        dimensions = len(bundle["columns"])
+        for model in bundle["models"]:
+            model["environment"] = {
+                "kind": "logistic", "dimensions": dimensions,
+                "mean": [0.] * dimensions, "scale": [1.] * dimensions,
+                "coef": [0.] * dimensions, "intercept": 0.,
+            }
+            model["history"] = {
+                "kind": "boosted", "dimensions": dimensions + 6,
+                "intercept": 0., "learning_rate": .1, "trees": [
+                    {"left": [-1], "right": [-1], "feature": [-2],
+                     "threshold": [-2.], "value": [1.]}],
+            }
+        self.path.write_text(json.dumps(bundle))
+        active = [{"start": self.now - pd.Timedelta(days=10),
+                   "end": self.now + pd.Timedelta(days=1), "status": "active"}]
+        for intervals, method, name in (
+            ([], "environment", "Logistic regression"),
+            (active, "history", "Gradient-boosted trees"),
+        ):
+            with (
+                self.subTest(method=method),
+                patch.object(self.predictions.label_data, "load_rows", return_value=[]),
+                patch.object(activity, "read_coverage", return_value={"site": intervals}),
+                patch.object(weather, "fetch_activity_weather", return_value=pd.DataFrame()),
+                patch.object(weather, "select_activity_weather",
+                             return_value=np.zeros((29, len(weather.ACTIVITY_VARIABLES)))),
+            ):
+                result = self.predictions.forecast_next24(
+                    Path("labels/human_labels.csv"), self.path, "site", now=self.now)
+            self.assertEqual(set(result.frame.method), {method})
+            self.assertIn("model_name", result.frame)
+            self.assertEqual(set(result.frame.model_name), {name})
 
     def test_confirmed_quiet_history_can_adjust_but_does_not_veto(self):
         from src.forecasting import activity, weather

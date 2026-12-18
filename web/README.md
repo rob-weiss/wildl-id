@@ -555,6 +555,12 @@ All prediction timestamps use the same `format_datetime` helper as the gallery
 and status pages, with German local time and explicit CET/CEST zone labels.
 The page distinguishes the 24 hourly window starts from the end of the final
 window. The model cutoff is the actual training boundary, not the refresh time.
+Each species chart names the actual model used for the selected camera,
+including calendar, weather and recent-activity fallback choices. The
+**How predictions work** info box explains the model families, visit-based
+training, feature inputs, coverage rules, calibration and evaluation limits.
+It describes legacy Poisson or recent-history forecasts when those are loaded
+instead of the encounter checkpoint.
 
 The predictor works even when a camera has no recent images. Recent silence
 does not veto promising environmental conditions. Models learn calendar,

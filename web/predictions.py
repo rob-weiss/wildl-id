@@ -37,6 +37,14 @@ DEFAULT_MODEL = (
     / "metadata.json"
 )
 ENCOUNTER_MODEL = DEFAULT_MODEL.parent.parent / "encounter" / "metadata.json"
+MODEL_NAMES = {
+    "boosted": "Gradient-boosted trees",
+    "logistic": "Logistic regression",
+    "constant": "Constant probability",
+    "poisson": "Poisson regression",
+    "baseline": "Seven-day same-hour average (fallback)",
+    "recent-history": "Seven-day same-hour average",
+}
 
 
 class ForecastUnavailable(ValueError):
@@ -568,6 +576,7 @@ def encounter_forecast(csv_path: Path, bundle: dict, location_id: str,
             design = np.column_stack([environment, np.tile(recent, (24, 1))])
             history_used = True
         probabilities = activity.predict(models[method], design)
+        model_name = MODEL_NAMES[models[method]["kind"]]
         test_report = bundle.get("evaluation", {}).get("metrics", {}).get(
             species, {}).get("test", {})
         deployed = test_report.get("deployed", {})
@@ -582,7 +591,7 @@ def encounter_forecast(csv_path: Path, bundle: dict, location_id: str,
             output.append({"species": species, "valid_time": stamp,
                            "encounter_probability": float(probability),
                            "activity_index": float(probability), "expected_count": np.nan,
-                           "above_peak": False, "method": method,
+                           "above_peak": False, "method": method, "model_name": model_name,
                            "evaluation_status": evaluation_status,
                            "environment": "sun, moon, season" if method == "calendar"
                            else "sun, moon, season, weather"})
@@ -729,6 +738,17 @@ async def build_predictions_page(csv_path: Path) -> None:
         ui.label("All times are German local time (CET/CEST).").classes(
             "text-sm text-gray-600"
         )
+        explanation_labels = {}
+        with ui.expansion("How predictions work", icon="info").classes(
+            "w-full border rounded-lg"
+        ).mark("forecast-info"):
+            with ui.element("div").classes("grid grid-cols-1 md:grid-cols-2 gap-4 p-2"):
+                for title in ("Model families", "Training", "Inputs",
+                              "Fallbacks and output", "Reliability"):
+                    with ui.column().classes("gap-1"):
+                        ui.label(title).classes("text-base font-semibold")
+                        explanation_labels[title] = ui.label().classes(
+                            "text-sm leading-relaxed text-gray-600")
         with ui.column().classes("w-full min-w-0 gap-3 border rounded-lg p-4 sm:p-5"):
             ui.label("Best location by species in the next 24 hours").props(
                 "role=heading aria-level=2").classes(
@@ -783,7 +803,7 @@ async def build_predictions_page(csv_path: Path) -> None:
         history = ui.label().classes("text-sm leading-relaxed text-gray-600")
         ui.label("Activity by species").props("role=heading aria-level=2").classes(
             "text-xl font-semibold")
-        plots, peaks, windows, captions = {}, {}, {}, {}
+        plots, model_labels, peaks, windows, captions = {}, {}, {}, {}, {}
         with ui.element("div").classes(
             "w-full grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5"
         ):
@@ -793,6 +813,9 @@ async def build_predictions_page(csv_path: Path) -> None:
                 ):
                     ui.label(species.capitalize()).props("role=heading aria-level=3").classes(
                         "text-xl font-semibold")
+                    model_labels[species] = ui.label().classes(
+                        "text-sm font-medium").mark(
+                            f"forecast-model-{species.replace(' ', '-')}")
                     peaks[species] = ui.label().classes("text-base font-medium tabular-nums")
                     windows[species] = ui.label().classes("text-sm leading-relaxed")
                     captions[species] = ui.label().classes(
@@ -809,9 +832,12 @@ async def build_predictions_page(csv_path: Path) -> None:
             chart.options.clear()
             chart.options.update(chart_options(species, result))
             chart.update()
-            peak_text, window_text, caption = "", "", ""
+            model_text, peak_text, window_text, caption = "", "", "", ""
             if result is not None:
                 frame = result.frame.loc[result.frame.species == species]
+                model_name = (frame.model_name.iloc[0] if "model_name" in frame
+                              else MODEL_NAMES[frame.method.iloc[0]])
+                model_text = f"Model: {model_name}"
                 if result.window_hours == 3:
                     peak = frame.loc[frame.encounter_probability.idxmax()]
                     peak_text = f"Peak encounter chance {peak.encounter_probability * 100:.1f}%"
@@ -844,6 +870,7 @@ async def build_predictions_page(csv_path: Path) -> None:
                         caption += f" | Inputs: {frame.environment.iloc[0]}"
                 if frame.above_peak.any():
                     caption += " | Above the recorded peak"
+            model_labels[species].set_text(model_text)
             peaks[species].set_text(peak_text)
             windows[species].set_text(window_text)
             captions[species].set_text(caption.removeprefix(" | "))
@@ -867,6 +894,46 @@ async def build_predictions_page(csv_path: Path) -> None:
                 else "Exploratory forecast (trained model where supported)"
             )
             if probability_mode:
+                explanations = {
+                    "Model families": (
+                        "Classical models, not a neural network. Gradient-boosted trees "
+                        "combine small decision trees to learn nonlinear patterns; logistic "
+                        "regression learns smoother patterns. Sparse species can use a "
+                        "constant probability. Each chart names the model actually used, "
+                        "including fallbacks. Inference runs locally on CPU, not the AI HAT."
+                    ),
+                    "Training": (
+                        "Labelled historical photos are grouped into visits using a "
+                        "30-minute gap. Models learn whether a visit starts in each "
+                        "three-hour window. Rolling chronological development checks "
+                        "select models per species. Calibration adjusts probabilities "
+                        "when data support it. The final test period is reserved for "
+                        "evaluation, not fitting or selection. Opening this page does "
+                        "not retrain models."
+                    ),
+                    "Inputs": (
+                        "Weather models use forecast temperature, humidity, rain, wind, "
+                        "pressure and other available weather inputs alongside time, "
+                        "season, sun and moon. Recent activity is used only where "
+                        "development checks support it and camera coverage is sufficient; "
+                        "unknown coverage is not treated as zero activity."
+                    ),
+                    "Fallbacks and output": (
+                        "No recent detections does not force zero chance. Missing weather "
+                        "switches to calendar, sun and moon models. Constant models give "
+                        "a fixed chance rather than responding to weather. Predictions "
+                        "assume an operating camera. Three-hour windows start hourly "
+                        "and overlap; do not add their probabilities."
+                    ),
+                    "Reliability": (
+                        "Held-out Brier skill compares the deployed policy with a "
+                        "constant-probability baseline; negative skill means worse "
+                        "performance. This comparison does not automatically replace "
+                        "deployed models. Missing historical camera-uptime records and "
+                        "sparse visits limit reliability. The best-location table "
+                        "compares each species' peak probability across cameras."
+                    ),
+                }
                 description_label.classes(remove="palette-warning")
                 description_label.set_text(
                     "Chance of at least one grouped wildlife visit in each three-hour "
@@ -877,6 +944,42 @@ async def build_predictions_page(csv_path: Path) -> None:
                     "adjusts predictions only where development tests support it. "
                     "Quiet cameras can still receive forecasts."
                 )
+            else:
+                explanations = {
+                    "Model families": (
+                        "No fitted model is installed; forecasts use the seven-day "
+                        "same-hour average."
+                        if baseline_only else
+                        "Legacy Poisson regression estimates hourly image activity where "
+                        "supported. Unsupported species or cameras use the seven-day "
+                        "same-hour average. Each chart names the actual method."
+                    ),
+                    "Training": (
+                        "Recent-history averages use recorded hourly image counts from "
+                        "the preceding seven days. Installed Poisson models use "
+                        "historical counts, time and supported environmental features. "
+                        "Opening this page does not retrain models."
+                    ),
+                    "Inputs": (
+                        "Recent image activity and time of day determine averages. "
+                        "Trained models also use season, sun, moon and weather where "
+                        "supported. Complete uploads and camera operation are assumed."
+                    ),
+                    "Fallbacks and output": (
+                        "Missing weather switches affected species to recent-history "
+                        "averages. Percentages compare predicted activity with this "
+                        "camera and species' busiest recorded hour; they are not "
+                        "encounter probabilities and may exceed 100%."
+                    ),
+                    "Reliability": (
+                        "Different camera baselines prevent absolute activity comparisons. "
+                        "Camera placement, settings and multiple images per visit affect "
+                        "these legacy forecasts. No recent sightings is not proof of "
+                        "future absence."
+                    ),
+                }
+            for title, text in explanations.items():
+                explanation_labels[title].set_text(text)
             options = {
                 site["location_id"]: site["location_id"]
                 for site in bundle["config"]["sites"]
