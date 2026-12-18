@@ -551,6 +551,11 @@ three-hour chance. The overall ranking averages chances across species and
 windows; it is not a joint probability of seeing any wildlife.
 The best-location summary is a seven-species table. Peak chances, time windows,
 model inputs and evaluation results appear separately in each chart section.
+Species headings and table rows reuse the configured species emojis. Table
+percentages include small bars on the same 0-100% scale, using the shared
+red/gold/green palette: below 33%, 33% to below 67%, and 67% or higher.
+Unavailable values have no bar. Legacy relative-activity bars stop at 100%
+without changing displayed percentages above 100%.
 All prediction timestamps use the same `format_datetime` helper as the gallery
 and status pages, with German local time and explicit CET/CEST zone labels.
 The page distinguishes the 24 hourly window starts from the end of the final

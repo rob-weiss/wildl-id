@@ -1625,6 +1625,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         species_results["fox"] = predictions.SpeciesLocation(
             "Eichelesgarten", pd.Timestamp("2026-12-13T02:00Z"), 0.9
         )
+        species_results["roe deer"] = predictions.SpeciesLocation(
+            "Grenzweg", pd.Timestamp("2026-12-13T04:00Z"), 1.2
+        )
         summary = predictions.BestLocationResult(
             species_results, ("offline",), False,
             predictions.CombinedLocation("Grenzweg", pd.Timestamp("2026-12-13T04:00Z")),
@@ -1658,6 +1661,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(rows["Fox"]["activity"], "90.0%")
                 self.assertEqual(rows["Hare"]["location"], "Unavailable")
                 self.assertEqual(rows["Hare"]["activity"], "Not available")
+                self.assertIn("activity_fraction", rows["Hare"])
+                self.assertEqual(rows["Hare"]["activity_fraction"], None)
+                self.assertEqual(rows["Wild boar"]["emoji"], "🐗")
+                self.assertEqual(rows["Roe deer"]["activity"], "120.0%")
+                self.assertEqual(rows["Roe deer"]["activity_fraction"], 1.)
 
     async def test_predictions_encounter_table_and_window_dates(self):
         import pandas as pd
@@ -1679,6 +1687,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             "Europe/Berlin", True, window_hours=3)
         best = {species: None for species in gallery.RECENT_SPECIES}
         best["fox"] = predictions.SpeciesLocation("Grenzweg", origin, .2)
+        best["roe deer"] = predictions.SpeciesLocation("Grenzweg", origin, .329)
+        best["raccoon"] = predictions.SpeciesLocation("Grenzweg", origin, .33)
+        best["badger"] = predictions.SpeciesLocation("Grenzweg", origin, .669)
+        best["marten"] = predictions.SpeciesLocation("Grenzweg", origin, .67)
         summary = predictions.BestLocationResult(best, (), False)
         with (
             patch.object(predictions, "read_model", return_value={
@@ -1712,6 +1724,20 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 raccoon_model = next(iter(user.find(marker="forecast-model-raccoon").elements))
                 self.assertEqual(fox_model.text, "Model: Gradient-boosted trees")
                 self.assertEqual(raccoon_model.text, "Model: Logistic regression")
+                rows = {row["species"]: row for row in table.rows}
+                self.assertIn("activity_fraction", rows["Fox"])
+                for species, fraction, colour in (
+                    ("Fox", .2, "negative"), ("Roe deer", .329, "negative"),
+                    ("Raccoon", .33, "warning"), ("Badger", .669, "warning"),
+                    ("Marten", .67, "positive"),
+                ):
+                    with self.subTest(species=species):
+                        self.assertEqual(rows[species]["activity_fraction"], fraction)
+                        self.assertEqual(rows[species]["activity_colour"], colour)
+                self.assertEqual(rows["Fox"]["emoji"], "🦊")
+                await user.should_see("🦊")
+                await user.should_see("Low <33%")
+                await user.should_see("High ≥67%")
 
     async def test_predictions_page_explains_recent_history_forecast(self):
         import pandas as pd

@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 from src.forecasting import activity, astronomy, weather
 from src.labelling import label_data
+from src.labelling.species import species_emoji
 from src.visits import group_visits
 from web import camera_map
 from web.gallery import RECENT_SPECIES, row_label
@@ -661,6 +662,14 @@ def forecast_hour_label(stamp: pd.Timestamp, window_hours: int = 1) -> str:
     )
 
 
+def activity_colour(value: float) -> str:
+    if value < .33:
+        return "negative"
+    if value < .67:
+        return "warning"
+    return "positive"
+
+
 def chart_options(species, result=None):
     colours = {
         "roe deer": "#157f72",
@@ -768,6 +777,38 @@ async def build_predictions_page(csv_path: Path) -> None:
                 rows=[], row_key="species", pagination={"rowsPerPage": 0},
             ).props("flat hide-bottom wrap-cells").classes(
                 "w-full max-w-full").mark("forecast-best-locations")
+            summary_table.add_slot("body-cell-species", """
+                <q-td :props="props">
+                    <span aria-hidden="true" class="mr-2">{{ props.row.emoji }}</span>
+                    {{ props.value }}
+                </q-td>
+            """)
+            summary_table.add_slot("body-cell-activity", """
+                <q-td :props="props">
+                    <div class="flex items-center justify-end gap-2">
+                        <span class="tabular-nums">{{ props.value }}</span>
+                        <q-linear-progress v-if="props.row.activity_fraction !== null"
+                            :value="props.row.activity_fraction"
+                            :color="props.row.activity_colour" track-color="grey-3"
+                            size="8px" rounded
+                            style="width: 5rem; flex-shrink: 0" role="progressbar"
+                            :aria-label="props.row.activity_label"
+                            aria-valuemin="0" aria-valuemax="100"
+                            :aria-valuenow="props.row.activity_fraction * 100"
+                            :aria-valuetext="props.value" />
+                    </div>
+                </q-td>
+            """)
+            with ui.row().classes("items-center gap-x-4 gap-y-1"):
+                for colour, text in (
+                    ("negative", "Low <33%"), ("warning", "Medium 33–<67%"),
+                    ("positive", "High ≥67%"),
+                ):
+                    with ui.row().classes("items-center gap-2"):
+                        ui.element("span").props("aria-hidden=true").classes(
+                            f"w-2 h-2 rounded-full bg-{colour}")
+                        ui.label(text).classes("text-xs text-gray-600")
+            bar_scale_note = ui.label().classes("text-xs text-gray-600")
             summary_warning = ui.label().classes("text-sm palette-warning")
             summary_ranking = ui.label(
                 "Ranked by each location's predicted peak relative to its own "
@@ -811,8 +852,11 @@ async def build_predictions_page(csv_path: Path) -> None:
                 with ui.column().classes(
                     "w-full min-w-0 gap-2 border rounded-lg p-4"
                 ):
-                    ui.label(species.capitalize()).props("role=heading aria-level=3").classes(
-                        "text-xl font-semibold")
+                    with ui.row().classes("items-center gap-2"):
+                        ui.label(species_emoji(species)).props("aria-hidden=true").classes(
+                            "text-xl")
+                        ui.label(species.capitalize()).props("role=heading aria-level=3").classes(
+                            "text-xl font-semibold")
                     model_labels[species] = ui.label().classes(
                         "text-sm font-medium").mark(
                             f"forecast-model-{species.replace(' ', '-')}")
@@ -1090,14 +1134,24 @@ async def build_predictions_page(csv_path: Path) -> None:
                 "Encounter chance" if probability_mode else "Relative peak")
             summary_table.columns[3]["label"] = (
                 "Best three-hour window" if probability_mode else "Busiest hour")
+            bar_scale_note.set_text(
+                "" if probability_mode else
+                "Bar fill stops at 100%; relative activity may exceed 100%.")
             rows = []
             for species in sorted(RECENT_SPECIES):
                 best = summary.best_by_species[species]
+                value = best.activity_index if best is not None else None
                 rows.append({
                     "species": species.capitalize(),
+                    "emoji": species_emoji(species),
                     "location": best.location if best is not None else "Unavailable",
                     "activity": f"{best.activity_index * 100:.1f}%"
                     if best is not None else "Not available",
+                    "activity_fraction": min(value, 1.) if value is not None else None,
+                    "activity_colour": activity_colour(value) if value is not None else None,
+                    "activity_label": (
+                        f"{'Encounter chance' if probability_mode else 'Relative activity'} "
+                        f"for {species.capitalize()}"),
                     "window": forecast_hour_label(best.peak_time, window_hours)
                     if best is not None else "No positive forecast",
                 })
