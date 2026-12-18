@@ -1,5 +1,12 @@
 # Local Web App
 
+The private `/status` page starts with an automatically refreshed summary:
+green **Everything is working**, yellow **Some checks need attention**, or
+red **Failures need attention**. It lists affected items above the detailed
+cards. Unavailable, stale, and unconfigured checks and consistency findings
+show yellow; failed jobs and notification sends show red. Idle or running
+jobs are not failures. Visitor access to this page remains disabled.
+
 The home page at <http://127.0.0.1:8080> centres the logo and the summary
 "Explore wildlife sightings, camera images, activity trends, forecasts, maps,
 and ballistics." above recent sightings. The side navigation on

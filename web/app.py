@@ -810,6 +810,7 @@ def status_page() -> None:
             ui.label("Monitor services, data checks and notifications.").classes(
                 "text-sm text-gray-600"
             )
+        status_summary()
         with ui.card().classes("status-panel w-full gap-3"):
             ui.label("Mail download and labelling").classes("text-lg font-semibold")
             with ui.row().classes("w-full items-center gap-3"):
@@ -839,6 +840,7 @@ def status_page() -> None:
     ui.timer(5, mail_job_details.refresh)
     ui.timer(5, refresh_mail_controls)
     ui.timer(5, service_details.refresh)
+    ui.timer(5, status_summary.refresh)
 
 
 def start_mail_job() -> None:
@@ -930,6 +932,80 @@ def status_needs_attention(value: str) -> bool:
     )) or "last result: exit-code" in value or "unavailable" in value
 
 
+def service_status_checks() -> list[tuple[str, str]]:
+    checks = []
+    if os.environ.get("WILDL_ID_HOST_STATUS"):
+        checks.extend((
+            ("Mail readiness", background.mail_readiness()),
+            ("Keyring", background.keyring_status()),
+        ))
+    if chat := background.chat_service_status():
+        checks.extend(zip(("Chat model", "Chat bridge"), chat))
+    if tunnel := background.tunnel_status():
+        checks.extend(zip(
+            ("Tunnel startup", "Tunnel credential", "Tunnel connector", "Tunnel connection"),
+            tunnel,
+        ))
+    checks.extend((
+        ("Notification configuration", notification_config_status()),
+        ("Notification topic", notification_topic()[1]),
+        ("Mail job scheduler", background.agent_status(background.MAIL_AGENT)),
+        ("Web app", background.agent_status(background.WEB_AGENT)),
+    ))
+    return checks
+
+
+@ui.refreshable
+def status_summary() -> None:
+    checks = service_status_checks()
+    mail = background.mail_job_status()
+    if mail.service_state:
+        checks.append(("Mail download and labelling", mail.service_state))
+    if labelling := background.job_service_status("labelling"):
+        checks.append(("Labelling", labelling))
+    if image := background.image_publish_status():
+        checks.extend(("Image publishing", state) for state in image)
+    findings_need_attention = False
+    if schedule := background.consistency_schedule():
+        checks.extend(("Data consistency", state) for state in schedule)
+        result = background.consistency_result()
+        checks.append(("Data consistency check", result["status"]))
+        findings_need_attention = any(
+            finding["count"] for finding in result.get("findings", {}).values()
+        )
+    notification = notification_log.latest_status()
+    notification_failed = notification is not None and bool(notification["failures"])
+    if notification is not None and not notification["enabled"]:
+        checks.append(("Notification status", "Not configured"))
+
+    affected = list(dict.fromkeys(
+        title for title, state in checks if status_needs_attention(state)
+    ))
+    if findings_need_attention:
+        affected.append("Data consistency findings")
+    if notification_failed:
+        affected.append("Notification sends")
+    failed = notification_failed or any(
+        state.casefold().startswith("failed") or "last result: exit-code" in state.casefold()
+        for _, state in checks
+    )
+    if failed:
+        message, color, icon = "Failures need attention", "red", "error"
+    elif affected:
+        message, color, icon = "Some checks need attention", "yellow", "warning"
+    else:
+        message, color, icon = "Everything is working", "green", "check_circle"
+    with ui.card().classes(
+        f"w-full gap-2 bg-{color}-100 text-{color}-900"
+    ).props('role="status" aria-live="polite"').mark("status-summary"):
+        with ui.row().classes("items-center gap-2"):
+            ui.icon(icon).classes("text-2xl")
+            ui.label(message).classes("text-lg font-semibold")
+        if affected:
+            ui.label("Needs attention: " + ", ".join(affected)).classes("text-sm")
+            ui.label("See details below.").classes("text-sm")
+
+
 @ui.refreshable
 def service_details(expanded_findings: dict[str, bool]) -> None:
     image_status = background.image_publish_status()
@@ -939,30 +1015,7 @@ def service_details(expanded_findings: dict[str, bool]) -> None:
             service_classes += " status-grid-wide"
         with ui.card().classes(service_classes):
             ui.label("Services").classes("text-lg font-semibold")
-            if os.environ.get("WILDL_ID_HOST_STATUS"):
-                readiness = background.mail_readiness()
-                keyring = background.keyring_status()
-                status_row("Mail readiness", readiness, warning=status_needs_attention(readiness))
-                status_row("Keyring", keyring, warning=status_needs_attention(keyring))
-            if chat_status := background.chat_service_status():
-                for title, state in zip(("Chat model", "Chat bridge"), chat_status):
-                    status_row(title, state, warning=status_needs_attention(state))
-            if tunnel := background.tunnel_status():
-                for title, state in zip(
-                    ("Tunnel startup", "Tunnel credential", "Tunnel connector", "Tunnel connection"),
-                    tunnel,
-                ):
-                    status_row(title, state, warning=status_needs_attention(state))
-            for title, state in (
-                ("Notification configuration", notification_config_status()),
-                ("Notification topic", notification_topic()[1]),
-            ):
-                status_row(title, state, warning=status_needs_attention(state))
-            for title, label in (
-                ("Mail job scheduler", background.MAIL_AGENT),
-                ("Web app", background.WEB_AGENT),
-            ):
-                state = background.agent_status(label)
+            for title, state in service_status_checks():
                 status_row(title, state, warning=status_needs_attention(state))
         if image_status:
             with ui.card().classes("status-panel w-full gap-1"):

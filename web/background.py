@@ -261,6 +261,14 @@ JOB_HOST_KEYS = {
     "data-consistency": "consistency_job",
 }
 
+
+def job_service_status(job: str) -> str | None:
+    """Return a job's last service result when host monitoring is configured."""
+    if os.environ.get("WILDL_ID_HOST_STATUS"):
+        return _host_status(JOB_HOST_KEYS[job])
+    return None
+
+
 # The host snapshot refreshes every 15 seconds, so a consumed request may not
 # show as running yet.
 REQUEST_GRACE_SECONDS = 20

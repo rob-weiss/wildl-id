@@ -1055,6 +1055,72 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 ]
                 self.assertIn("Notification topic is not configured.", labels)
 
+    async def test_status_summary_is_green_and_above_job_controls_when_healthy(self):
+        with (
+            patch.object(web_app, "notification_config_status", return_value="ready"),
+            patch.object(web_app, "notification_topic", return_value=("private", "ready")),
+            patch.object(web_app.notification_log, "latest_status", return_value=None),
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("Everything is working")
+                summary = next(iter(user.find(marker="status-summary").elements))
+                controls = next(iter(user.find(marker="run-now").elements))
+                self.assertIn("bg-green-100", summary.classes)
+                self.assertLess(summary.id, controls.id)
+                self.job_status.service_state = "failed; last result: exit-code (exit 1)"
+                await web_app.status_summary.refresh()
+                await user.should_see("Failures need attention")
+                await user.should_not_see("Everything is working")
+                summary = next(iter(user.find(marker="status-summary").elements))
+                self.assertIn("bg-red-100", summary.classes)
+                await user.should_see("Mail download and labelling")
+
+    async def test_status_summary_warns_about_unavailable_checks_and_findings(self):
+        with (
+            patch.object(web_app, "notification_config_status", return_value="ready"),
+            patch.object(web_app, "notification_topic", return_value=("private", "ready")),
+            patch.object(web_app.notification_log, "latest_status", return_value=None),
+            patch.object(background, "image_publish_status", return_value=(
+                "active (waiting)", "tomorrow", "unavailable (host status stale)",
+            )),
+            patch.object(background, "consistency_schedule", return_value=(
+                "active (waiting)", "tomorrow", "finished",
+            )),
+            patch.object(background, "consistency_result", return_value={
+                "status": "complete", "findings": {
+                    key: {"count": int(key == "local_only"), "examples": []}
+                    for key in ("duplicate_annotations", "differing_annotations",
+                                "missing_originals", "local_only", "cloud_only")
+                },
+            }),
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("Some checks need attention")
+                summary = next(iter(user.find(marker="status-summary").elements))
+                self.assertIn("bg-yellow-100", summary.classes)
+                labels = [element.text for element in summary.descendants()
+                          if isinstance(element, ui.label)]
+                self.assertTrue(any("Image publishing" in label for label in labels))
+                self.assertTrue(any("Data consistency findings" in label for label in labels))
+                await user.should_not_see("Everything is working")
+
+    async def test_status_summary_reports_notification_failures_and_unconfigured_checks(self):
+        with (
+            patch.object(web_app, "notification_config_status", return_value="not ready (missing)"),
+            patch.object(web_app.notification_log, "latest_status", return_value={
+                "enabled": True, "checked": datetime.now(UTC), "sent": 0,
+                "failures": ["send failed"],
+            }),
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("Failures need attention")
+                summary = next(iter(user.find(marker="status-summary").elements))
+                self.assertIn("bg-red-100", summary.classes)
+                labels = [element.text for element in summary.descendants()
+                          if isinstance(element, ui.label)]
+                self.assertTrue(any("Notification sends" in label for label in labels))
+                self.assertTrue(any("Notification configuration" in label for label in labels))
+
     async def test_status_page_shows_running_job_progress_and_services(self):
         self.job_status = background.MailJobStatus(
             running_pid=4242,
