@@ -250,6 +250,158 @@ class LinuxStartupTests(unittest.TestCase):
         self.assertEqual(len(list(self.units.iterdir())), 16)
         self.assertTrue((self.root / "logs" / "requests").is_dir())
 
+    def test_retry_failed_jobs_retries_only_failed_inactive_services(self):
+        states = {
+            "wildl-id-mail-downloader.service": "ActiveState=failed\nResult=exit-code\n",
+            "wildl-id-labelling.service": "ActiveState=inactive\nResult=success\n",
+            "wildl-id-image-publish.service": "ActiveState=active\nResult=success\n",
+            "wildl-id-data-consistency.service": "ActiveState=failed\nResult=exit-code\n",
+        }
+        events = []
+        start_commands = []
+
+        def run(command, **kwargs):
+            if command[2] == "show":
+                return SimpleNamespace(stdout=states[command[3]])
+            if command[2] == "reset-failed":
+                events.append(("reset", command[3]))
+            return SimpleNamespace(stdout="", stderr="", returncode=0)
+
+        def popen(command, **kwargs):
+            events.append(("start", command[-1]))
+            start_commands.append(command)
+            process = Mock()
+            process.poll.return_value = 0
+            process.communicate.return_value = ("", "")
+            process.returncode = 0
+            return process
+
+        with (
+            patch.object(self.startup.subprocess, "run", side_effect=run),
+            patch.object(self.startup.subprocess, "Popen", side_effect=popen),
+            patch("src.background.job_control.running_pid", return_value=None),
+        ):
+            problems = self.startup.retry_failed_jobs(self.root)
+
+        self.assertEqual(problems, [])
+        self.assertEqual(events, [
+            ("reset", "wildl-id-mail-downloader.service"),
+            ("start", "wildl-id-mail-downloader.service"),
+            ("reset", "wildl-id-data-consistency.service"),
+            ("start", "wildl-id-data-consistency.service"),
+        ])
+        self.assertEqual(start_commands, [
+            ["systemctl", "--user", "--wait", "start", "wildl-id-mail-downloader.service"],
+            ["systemctl", "--user", "--wait", "start", "wildl-id-data-consistency.service"],
+        ])
+
+    def test_retry_failed_jobs_waits_for_lock_and_reports_progress(self):
+        states = {
+            "wildl-id-mail-downloader.service": "ActiveState=failed\nResult=exit-code\n",
+            "wildl-id-labelling.service": "ActiveState=inactive\nResult=success\n",
+            "wildl-id-image-publish.service": "ActiveState=inactive\nResult=success\n",
+            "wildl-id-data-consistency.service": "ActiveState=inactive\nResult=success\n",
+        }
+        output = io.StringIO()
+        process = Mock()
+        process.poll.side_effect = [None, 0]
+        process.communicate.return_value = ("", "")
+        process.returncode = 0
+
+        def run(command, **kwargs):
+            if command[2] == "show":
+                return SimpleNamespace(stdout=states[command[3]])
+            return SimpleNamespace(stdout="", stderr="", returncode=0)
+
+        with (
+            patch.object(self.startup.subprocess, "run", side_effect=run),
+            patch.object(self.startup.subprocess, "Popen", return_value=process),
+            patch("src.background.job_control.running_pid", side_effect=[2589064, 2589064, None]),
+            patch.object(self.startup, "RETRY_PROGRESS_INTERVAL", 0, create=True),
+            patch.object(self.startup.time, "monotonic", return_value=0),
+            patch.object(self.startup.time, "sleep"),
+            patch("sys.stdout", output),
+        ):
+            self.startup.retry_failed_jobs(self.root)
+
+        self.assertIn("2589064", output.getvalue())
+        self.assertIn("lock", output.getvalue().lower())
+        self.assertIn("still running", output.getvalue().lower())
+        self.assertRegex(output.getvalue(), r"\b0s\b")
+
+    def test_retry_failed_jobs_reports_failure_and_continues(self):
+        states = {
+            "wildl-id-mail-downloader.service": "ActiveState=failed\nResult=exit-code\n",
+            "wildl-id-labelling.service": "ActiveState=inactive\nResult=success\n",
+            "wildl-id-image-publish.service": "ActiveState=failed\nResult=exit-code\n",
+            "wildl-id-data-consistency.service": "ActiveState=inactive\nResult=success\n",
+        }
+        started = []
+        results = [(1, "mail failed"), (0, "")]
+
+        def run(command, **kwargs):
+            if command[2] == "show":
+                return SimpleNamespace(stdout=states[command[3]])
+            return SimpleNamespace(stdout="", stderr="", returncode=0)
+
+        def popen(command, **kwargs):
+            started.append(command[-1])
+            returncode, stderr = results.pop(0)
+            process = Mock()
+            process.poll.return_value = returncode
+            process.communicate.return_value = ("", stderr)
+            process.returncode = returncode
+            return process
+
+        with (
+            patch.object(self.startup.subprocess, "run", side_effect=run),
+            patch.object(self.startup.subprocess, "Popen", side_effect=popen),
+            patch("src.background.job_control.running_pid", return_value=None),
+            patch("sys.stderr", io.StringIO()),
+        ):
+            problems = self.startup.retry_failed_jobs(self.root)
+
+        self.assertEqual(problems, ["mail_job"])
+        self.assertEqual(started, [
+            "wildl-id-mail-downloader.service",
+            "wildl-id-image-publish.service",
+        ])
+
+    def test_setup_retries_jobs_before_refreshing_and_reporting_status(self):
+        events = []
+
+        def mark(name):
+            return lambda *args, **kwargs: events.append(name)
+
+        def run(command, **kwargs):
+            if command == ["systemctl", "--user", "start", "wildl-id-service-status.service"]:
+                events.append("refresh")
+            return SimpleNamespace(stdout="", stderr="", returncode=0)
+
+        with (
+            patch.object(self.startup, "check_prerequisites", side_effect=mark("prerequisites")),
+            patch("linux.cloudflared_token.materialize_token", return_value=self.root / "token"),
+            patch.object(self.startup, "prepare_compose", side_effect=mark("compose")),
+            patch.object(self.startup, "start_user_services", side_effect=mark("services")),
+            patch.object(self.startup, "require_model", side_effect=mark("model")),
+            patch.object(self.startup, "retry_failed_jobs", create=True,
+                         side_effect=lambda root: events.append("retry") or ["mail_job"]),
+            patch.object(self.startup.subprocess, "run", side_effect=run),
+            patch.object(self.startup, "start_containers", side_effect=mark("containers")),
+            patch.object(self.startup, "ensure_tunnel_runtime_mount", side_effect=mark("mount")),
+            patch.object(self.startup, "check_running_containers", side_effect=mark("containers healthy")),
+            patch.object(self.startup, "check_app_health", side_effect=mark("app healthy")),
+            patch.object(self.startup, "report_status",
+                         side_effect=lambda root: events.append("report") or ["image_job"]),
+        ):
+            problems = self.startup.run_setup(self.root, self.units.parent, {}, lambda _: False)
+
+        self.assertLess(events.index("app healthy"), events.index("retry"))
+        last_refresh = max(index for index, event in enumerate(events) if event == "refresh")
+        self.assertLess(events.index("retry"), last_refresh)
+        self.assertLess(last_refresh, events.index("report"))
+        self.assertCountEqual(problems, ["mail_job", "image_job"])
+
     def test_path_units_trigger_matching_services(self):
         units = Path(__file__).resolve().parents[1] / "linux/systemd"
         for job, service in REQUEST_JOBS.items():

@@ -45,6 +45,12 @@ pause setting or replacing custom units without approval. Before starting a
 stopped tunnel, it asks you to confirm that Cloudflare Access is configured and
 tested. Open <http://localhost:8080/status> for service details.
 
+After startup checks pass, the script retries previously failed background
+jobs one at a time. It waits for the shared job lock and each retry to finish,
+printing the job and elapsed time every 30 seconds. This can take several
+minutes. Active jobs are not interrupted, and the final status reflects the
+latest retry results.
+
 On a new Linux host, install systemd, Docker with Compose, AWS CLI v2,
 `libsecret-tools`, `python3-gi` and `gir1.2-secret-1`. Install `uv` and run
 `uv sync --locked`. Restore `images/`, `labels/` (including

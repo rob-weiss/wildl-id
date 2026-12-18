@@ -25,6 +25,13 @@ APP_HEALTH_URLS = ("http://127.0.0.1:8080/health", "http://127.0.0.1:8081/health
 STATUS_PROBLEM = re.compile(
     r"\b(failed|not ready|not installed|not connected|not running|unavailable|locked|inactive)\b"
 )
+RETRYABLE_JOB_SERVICES = (
+    ("mail_job", "Mail download and labelling", "wildl-id-mail-downloader.service"),
+    ("labelling_job", "Labelling", "wildl-id-labelling.service"),
+    ("image_job", "Image publishing", "wildl-id-image-publish.service"),
+    ("consistency_job", "Data consistency", "wildl-id-data-consistency.service"),
+)
+RETRY_PROGRESS_INTERVAL = 30
 
 
 def _unit_quote(value):
@@ -490,6 +497,137 @@ def report_status(root):
     return problems
 
 
+def _systemd_job_state(unit):
+    result = subprocess.run(
+        ["systemctl", "--user", "show", unit, "--property=ActiveState,Result"],
+        check=True, capture_output=True, text=True, timeout=5,
+    )
+    fields = dict(
+        line.split("=", 1) for line in result.stdout.splitlines() if "=" in line
+    )
+    if "ActiveState" not in fields or "Result" not in fields:
+        raise RuntimeError(f"Could not read systemd state for {unit}.")
+    return fields["ActiveState"], fields["Result"]
+
+
+def _wait_for_job_lock(root, description, running_pid):
+    lock_path = root / "logs/mail-job.lock"
+    started = time.monotonic()
+    last_progress = started
+    owner = running_pid(lock_path)
+    if owner is None:
+        return
+    print(
+        f"Waiting to retry {description}: shared job lock held by PID {owner}.",
+        flush=True,
+    )
+    while owner is not None:
+        time.sleep(1)
+        owner = running_pid(lock_path)
+        now = time.monotonic()
+        if owner is not None and now - last_progress >= RETRY_PROGRESS_INTERVAL:
+            elapsed = int(now - started)
+            print(
+                f"Still waiting to retry {description} ({elapsed}s elapsed; "
+                f"lock held by PID {owner}).",
+                flush=True,
+            )
+            last_progress = now
+
+
+def _wait_for_retry(process, description):
+    started = time.monotonic()
+    last_progress = started
+    returncode = process.poll()
+    while returncode is None:
+        time.sleep(1)
+        now = time.monotonic()
+        if now - last_progress >= RETRY_PROGRESS_INTERVAL:
+            elapsed = int(now - started)
+            print(
+                f"{description} retry still running ({elapsed}s elapsed).",
+                flush=True,
+            )
+            last_progress = now
+        returncode = process.poll()
+    _, stderr = process.communicate()
+    return returncode, stderr
+
+
+def retry_failed_jobs(root: Path) -> list[str]:
+    """Retry failed one-shot jobs after startup checks, reporting current outcomes."""
+    from src.background.job_control import running_pid
+
+    retry_problems = []
+    found_failed = False
+    active_states = {"active", "activating", "deactivating", "reloading"}
+    for status_key, description, unit in RETRYABLE_JOB_SERVICES:
+        try:
+            active_state, result = _systemd_job_state(unit)
+        except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+            print(f"Could not inspect {description}: {error}", file=sys.stderr, flush=True)
+            retry_problems.append(status_key)
+            continue
+        if active_state in active_states:
+            print(f"Not retrying {description}: already running.", flush=True)
+            continue
+        if active_state != "failed" and result in ("", "success"):
+            continue
+
+        found_failed = True
+        print(f"Previous failure found for {description} ({result}).", flush=True)
+        try:
+            _wait_for_job_lock(root, description, running_pid)
+            active_state, result = _systemd_job_state(unit)
+        except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+            print(f"Could not prepare retry for {description}: {error}", file=sys.stderr, flush=True)
+            retry_problems.append(status_key)
+            continue
+        if active_state in active_states:
+            print(f"Not retrying {description}: it started while waiting.", flush=True)
+            continue
+        if active_state != "failed" and result in ("", "success"):
+            print(f"No retry needed for {description}: it recovered while waiting.", flush=True)
+            continue
+
+        try:
+            reset = subprocess.run(
+                ["systemctl", "--user", "reset-failed", unit],
+                capture_output=True, text=True, timeout=5,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Could not reset {description} before retry: {error}", file=sys.stderr, flush=True)
+            retry_problems.append(status_key)
+            continue
+        if reset.returncode:
+            detail = reset.stderr.strip() or f"exit {reset.returncode}"
+            print(f"Could not reset {description} before retry: {detail}", file=sys.stderr, flush=True)
+            retry_problems.append(status_key)
+            continue
+
+        print(f"Retrying {description}; waiting for completion.", flush=True)
+        try:
+            process = subprocess.Popen(
+                ["systemctl", "--user", "--wait", "start", unit],
+                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Could not start retry for {description}: {error}", file=sys.stderr, flush=True)
+            retry_problems.append(status_key)
+            continue
+        returncode, stderr = _wait_for_retry(process, description)
+        if returncode:
+            detail = stderr.strip() or f"systemctl exit {returncode}"
+            print(f"Retry failed for {description}: {detail}", file=sys.stderr, flush=True)
+            retry_problems.append(status_key)
+        else:
+            print(f"Retry succeeded for {description}.", flush=True)
+
+    if not found_failed and not retry_problems:
+        print("No failed background jobs need retry.", flush=True)
+    return retry_problems
+
+
 def run_setup(root, home, environment, confirm):
     environment["HOST_UID"] = str(os.getuid())
     environment["HOST_GID"] = str(os.getgid())
@@ -509,7 +647,14 @@ def run_setup(root, home, environment, confirm):
     ensure_tunnel_runtime_mount(root, environment)
     check_running_containers(root, environment)
     check_app_health()
-    return report_status(root)
+    retry_problems = retry_failed_jobs(root)
+    subprocess.run(["systemctl", "--user", "start", "wildl-id-service-status.service"], check=True)
+    problems = report_status(root)
+    for key in retry_problems:
+        if key not in problems:
+            print(f"! {key}: retry could not complete successfully", file=sys.stderr)
+            problems.append(key)
+    return problems
 
 
 def main():
