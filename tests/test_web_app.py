@@ -1570,7 +1570,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 )
                 await user.should_see("Trained activity model")
                 await user.should_see("Peak 10.0% of recorded maximum")
-                await user.should_see("Model cutoff 30. Mar 26")
+                await user.should_see("Model cutoff 🕒 30. Mar 26 00:30 CEST")
                 await user.should_see("All times are German local time")
                 await user.should_not_see("Observation coverage is unverified")
                 await user.should_not_see("Forecast ready: continuous operation assumed")
@@ -1645,17 +1645,59 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("offline")
                 await user.should_see("Overall predicted camera activity: Grenzweg")
                 await user.should_see("Combined busiest hour")
-                self.assertEqual(len(user.find(marker="forecast-best-hare").elements), 1)
-                boar = next(iter(user.find(marker="forecast-best-wild-boar").elements))
-                fox = next(iter(user.find(marker="forecast-best-fox").elements))
-                hare = next(iter(user.find(marker="forecast-best-hare").elements))
-                self.assertIn("Grenzweg", boar.text)
-                self.assertIn("13. Dec 26 05:00 – 06:00 CET", boar.text)
-                self.assertIn("20.0%", boar.text)
-                self.assertIn("Eichelesgarten", fox.text)
-                self.assertIn("13. Dec 26 03:00 – 04:00 CET", fox.text)
-                self.assertIn("90.0%", fox.text)
-                self.assertIn("unavailable", hare.text.lower())
+                table = next(iter(user.find(marker="forecast-best-locations").elements))
+                self.assertIsInstance(table, ui.table)
+                rows = {row["species"]: row for row in table.rows}
+                self.assertEqual(len(rows), len(gallery.RECENT_SPECIES))
+                self.assertEqual(rows["Wild boar"]["location"], "Grenzweg")
+                self.assertEqual(rows["Wild boar"]["activity"], "20.0%")
+                self.assertEqual(rows["Wild boar"]["window"],
+                                 "🕒 13. Dec 26 05:00 CET – 🕒 13. Dec 26 06:00 CET")
+                self.assertEqual(rows["Fox"]["location"], "Eichelesgarten")
+                self.assertEqual(rows["Fox"]["activity"], "90.0%")
+                self.assertEqual(rows["Hare"]["location"], "Unavailable")
+                self.assertEqual(rows["Hare"]["activity"], "Not available")
+
+    async def test_predictions_encounter_table_and_window_dates(self):
+        import pandas as pd
+        from web import predictions
+
+        origin = pd.Timestamp("2026-12-18T23:00Z")
+        frame = pd.DataFrame([
+            {"species": species, "valid_time": stamp, "expected_count": float("nan"),
+             "encounter_probability": .2, "activity_index": .2, "above_peak": False,
+             "method": "environment", "environment": "sun, moon, season, weather",
+             "evaluation_status": "Held-out Brier skill -3.6% versus constant baseline"}
+            for species in gallery.RECENT_SPECIES
+            for stamp in pd.date_range(origin, periods=24, freq="h")
+        ])
+        result = predictions.ForecastResult(
+            frame, origin, None, pd.Timestamp("2026-10-19T00:00Z"),
+            "Europe/Berlin", True, window_hours=3)
+        best = {species: None for species in gallery.RECENT_SPECIES}
+        best["fox"] = predictions.SpeciesLocation("Grenzweg", origin, .2)
+        summary = predictions.BestLocationResult(best, (), False)
+        with (
+            patch.object(predictions, "read_model", return_value={
+                "schema": 3, "config": {"sites": [{"location_id": "camera1"}]}}),
+            patch.object(predictions, "forecast_next24", return_value=result),
+            patch.object(predictions, "best_location_forecast", return_value=summary),
+            patch("nicegui.ui.timer") as timer,
+        ):
+            async with self.app_user("/predictions") as user:
+                callback = next(call.args[1] for call in timer.call_args_list
+                                if call.args[1].__name__ == "refresh_summary")
+                await callback()
+                table = next(iter(user.find(marker="forecast-best-locations").elements))
+                self.assertEqual(table.columns[2]["label"], "Encounter chance")
+                fox = next(row for row in table.rows if row["species"] == "Fox")
+                self.assertEqual(fox["window"],
+                                 "🕒 19. Dec 26 00:00 CET – 🕒 19. Dec 26 03:00 CET")
+                await user.should_see("24 hourly starts:")
+                await user.should_see("Last window ends: 🕒 20. Dec 26 02:00 CET")
+                await user.should_see("Model cutoff 🕒 19. Oct 26 02:00 CEST")
+                await user.should_see("No camera captures")
+                await user.should_see("Held-out Brier skill -3.6%")
 
     async def test_predictions_page_explains_recent_history_forecast(self):
         import pandas as pd

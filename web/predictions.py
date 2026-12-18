@@ -646,13 +646,10 @@ def best_location_forecast(csv_path: Path, model_path: Path, locations, now=None
 def forecast_hour_label(stamp: pd.Timestamp, window_hours: int = 1) -> str:
     start = stamp.tz_convert(camera_map.LOCAL_TIMEZONE)
     end = (stamp + pd.Timedelta(hours=window_hours)).tz_convert(camera_map.LOCAL_TIMEZONE)
-    start_date = label_data.format_date(start)
-    end_date = label_data.format_date(end)
-    if start.date() == end.date() and start.utcoffset() == end.utcoffset():
-        return f"{start_date} {start:%H:%M} – {end:%H:%M %Z}"
-    if start.date() == end.date():
-        return f"{start_date} {start:%H:%M %Z} – {end:%H:%M %Z}"
-    return f"{start_date} {start:%H:%M %Z} – {end_date} {end:%H:%M %Z}"
+    return (
+        f"{label_data.format_datetime(start)} {start:%Z} – "
+        f"{label_data.format_datetime(end)} {end:%Z}"
+    )
 
 
 def chart_options(species, result=None):
@@ -671,7 +668,7 @@ def chart_options(species, result=None):
             "valid_time"
         )
         labels = [
-            f"{label_data.format_date(local)} {local:%H:%M %Z}"
+            f"{label_data.format_datetime(local)} {local:%Z}"
             for stamp in frame.valid_time
             for local in [stamp.tz_convert(camera_map.LOCAL_TIMEZONE)]
         ]
@@ -683,13 +680,13 @@ def chart_options(species, result=None):
     return {
         "animation": False,
         "color": [colours[species]],
-        "grid": {"left": 58, "right": 12, "top": 32, "bottom": 34},
+        "grid": {"left": 58, "right": 12, "top": 32, "bottom": 70},
         "tooltip": {"trigger": "axis", "confine": True},
         "xAxis": {
             "type": "category",
             "data": labels,
             "boundaryGap": False,
-            "axisLabel": {"interval": 6, "fontSize": 10},
+            "axisLabel": {"interval": 6, "fontSize": 11, "rotate": 20},
         },
         "yAxis": {
             "type": "value",
@@ -717,43 +714,53 @@ async def build_predictions_page(csv_path: Path) -> None:
     from nicegui import run, ui
 
     state = {"result": None, "loading": False, "summary_loading": False}
-    with ui.column().classes("w-full max-w-6xl mx-auto p-4 sm:p-6 gap-4"):
-        ui.label("Next 24 hours").classes("text-2xl font-semibold")
-        method_label = ui.label().classes("text-sm text-gray-600")
+    with ui.column().classes("w-full max-w-6xl mx-auto p-4 sm:p-6 gap-5"):
+        ui.label("Next 24 hours").props("role=heading aria-level=1").classes(
+            "text-3xl font-semibold tracking-tight")
+        method_label = ui.label().classes("text-base font-medium text-gray-600")
         description_label = ui.label(
             "Activity is relative to the busiest recorded hour for this camera and "
             "species. It is not a probability. Values may exceed 100%."
-        ).classes("text-sm palette-warning")
+        ).classes("text-base leading-relaxed palette-warning")
         inputs_label = ui.label(
             "Models consider recent sightings, time, sun, moon and weather where "
             "supported. Camera operation and complete uploads are assumed."
-        ).classes("text-sm text-gray-600")
+        ).classes("text-sm leading-relaxed text-gray-600")
         ui.label("All times are German local time (CET/CEST).").classes(
             "text-sm text-gray-600"
         )
-        with ui.column().classes("w-full gap-1 border rounded p-3"):
-            ui.label("Best location by species in the next 24 hours").classes(
-                "text-lg font-medium"
+        with ui.column().classes("w-full min-w-0 gap-3 border rounded-lg p-4 sm:p-5"):
+            ui.label("Best location by species in the next 24 hours").props(
+                "role=heading aria-level=2").classes(
+                "text-xl font-semibold"
             )
-            summary_overall = ui.label().classes("text-sm font-medium")
-            summary_title = ui.label("Comparing locations...").mark("forecast-best-location")
-            summary_species = {
-                species: ui.label().classes("text-sm").mark(
-                    f"forecast-best-{species.replace(' ', '-')}"
-                )
-                for species in sorted(RECENT_SPECIES)
-            }
+            summary_overall = ui.label().classes("text-base font-medium whitespace-pre-line")
+            summary_title = ui.label("Comparing locations...").classes(
+                "text-sm text-gray-600").mark("forecast-best-location")
+            summary_table = ui.table(
+                columns=[
+                    {"name": field, "label": title, "field": field,
+                     "align": "right" if field == "activity" else "left"}
+                    for field, title in (
+                        ("species", "Species"), ("location", "Best location"),
+                        ("activity", "Relative peak"), ("window", "Busiest hour"))
+                ],
+                rows=[], row_key="species", pagination={"rowsPerPage": 0},
+            ).props("flat hide-bottom wrap-cells").classes(
+                "w-full max-w-full").mark("forecast-best-locations")
             summary_warning = ui.label().classes("text-sm palette-warning")
             summary_ranking = ui.label(
                 "Ranked by each location's predicted peak relative to its own "
                 "recorded peak, matching the charts. Different baselines mean the "
                 "ranking does not compare absolute animal activity."
-            ).classes("text-xs text-gray-600")
+            ).classes("text-sm leading-relaxed text-gray-600")
             summary_overall_note = ui.label(
                 "The overall location uses total predicted camera activity across "
                 "species, not the relative percentages or a count of animals. "
                 "Camera placement, settings and multiple images per visit affect it."
-            ).classes("text-xs text-gray-600")
+            ).classes("text-sm leading-relaxed text-gray-600")
+        ui.label("Selected camera forecast").props("role=heading aria-level=2").classes(
+            "text-xl font-semibold")
         with ui.row().classes("w-full items-center gap-3"):
             camera = (
                 ui.select({}, label="Camera")
@@ -767,18 +774,29 @@ async def build_predictions_page(csv_path: Path) -> None:
             )
             refresh_button.tooltip("Refresh forecasts")
         status = ui.label().classes("text-sm font-medium").mark("forecast-status")
-        dates = ui.label().classes("text-sm text-gray-600")
+        dates = ui.label().classes("text-sm leading-relaxed whitespace-pre-line")
         provenance = ui.label().classes("text-sm text-gray-600")
-        plots, captions = {}, {}
+        training = ui.label().classes("text-sm text-gray-600")
+        training.tooltip(
+            "The model's training boundary, not the forecast refresh time."
+        )
+        history = ui.label().classes("text-sm leading-relaxed text-gray-600")
+        ui.label("Activity by species").props("role=heading aria-level=2").classes(
+            "text-xl font-semibold")
+        plots, peaks, windows, captions = {}, {}, {}, {}
         with ui.element("div").classes(
             "w-full grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5"
         ):
             for species in sorted(RECENT_SPECIES):
                 with ui.column().classes(
-                    "w-full min-w-0 gap-1 border-t border-gray-200 pt-4"
+                    "w-full min-w-0 gap-2 border rounded-lg p-4"
                 ):
-                    ui.label(species.capitalize()).classes("text-lg font-medium")
-                    captions[species] = ui.label().classes("text-xs text-gray-600")
+                    ui.label(species.capitalize()).props("role=heading aria-level=3").classes(
+                        "text-xl font-semibold")
+                    peaks[species] = ui.label().classes("text-base font-medium tabular-nums")
+                    windows[species] = ui.label().classes("text-sm leading-relaxed")
+                    captions[species] = ui.label().classes(
+                        "text-sm leading-relaxed whitespace-pre-line text-gray-600")
                     plots[species] = (
                         ui.echart(chart_options(species))
                         .classes("w-full h-64")
@@ -791,27 +809,29 @@ async def build_predictions_page(csv_path: Path) -> None:
             chart.options.clear()
             chart.options.update(chart_options(species, result))
             chart.update()
-            caption = ""
+            peak_text, window_text, caption = "", "", ""
             if result is not None:
                 frame = result.frame.loc[result.frame.species == species]
                 if result.window_hours == 3:
                     peak = frame.loc[frame.encounter_probability.idxmax()]
-                    caption = (
-                        f"Peak encounter chance {peak.encounter_probability * 100:.1f}%"
-                        f" | Best window: {forecast_hour_label(peak.valid_time, 3)}"
-                        f" | {peak.method}"
-                    )
+                    peak_text = f"Peak encounter chance {peak.encounter_probability * 100:.1f}%"
+                    window_text = f"Best window: {forecast_hour_label(peak.valid_time, 3)}"
+                    caption = {
+                        "calendar": "Inputs: calendar, sun and moon",
+                        "environment": "Inputs: calendar, sun, moon and weather",
+                        "history": "Inputs: calendar, sun, moon, weather and recent activity",
+                    }[peak.method]
                     if "evaluation_status" in frame:
-                        caption += " | " + frame.evaluation_status.iloc[0]
+                        caption += "\n" + frame.evaluation_status.iloc[0]
                 elif frame.activity_index.notna().any():
                     highest = frame.activity_index.max()
-                    caption = f"Peak {highest * 100:.1f}% of recorded maximum"
+                    peak_text = f"Peak {highest * 100:.1f}% of recorded maximum"
                 else:
-                    caption = "Activity unavailable: no recorded peak"
+                    peak_text = "Activity unavailable: no recorded peak"
                 if (result.window_hours != 3 and frame.activity_index.notna().any()
                         and frame.activity_index.max() > 0):
                     peak = frame.loc[frame.activity_index.idxmax(), "valid_time"]
-                    caption += f" | Busiest hour: {forecast_hour_label(peak)}"
+                    window_text = f"Busiest hour: {forecast_hour_label(peak)}"
                 if (frame.method == "recent-history").any():
                     caption += " | Seven-day same-hour average"
                     if frame.expected_count.sum() == 0:
@@ -824,7 +844,9 @@ async def build_predictions_page(csv_path: Path) -> None:
                         caption += f" | Inputs: {frame.environment.iloc[0]}"
                 if frame.above_peak.any():
                     caption += " | Above the recorded peak"
-            captions[species].set_text(caption)
+            peaks[species].set_text(peak_text)
+            windows[species].set_text(window_text)
+            captions[species].set_text(caption.removeprefix(" | "))
 
     async def refresh():
         if state["loading"]:
@@ -845,6 +867,7 @@ async def build_predictions_page(csv_path: Path) -> None:
                 else "Exploratory forecast (trained model where supported)"
             )
             if probability_mode:
+                description_label.classes(remove="palette-warning")
                 description_label.set_text(
                     "Chance of at least one grouped wildlife visit in each three-hour "
                     "window. Windows start hourly and overlap; do not add their probabilities."
@@ -877,25 +900,23 @@ async def build_predictions_page(csv_path: Path) -> None:
             if camera.value != submitted_inputs:
                 return
             state["result"] = result
-            first = result.origin.tz_convert(camera_map.LOCAL_TIMEZONE)
             last = (result.origin + pd.Timedelta(hours=23 + result.window_hours)).tz_convert(
                 camera_map.LOCAL_TIMEZONE
             )
             dates.set_text(
-                f"{label_data.format_datetime(first)} {first:%Z} – "
-                f"{label_data.format_datetime(last)} {last:%Z}"
+                f"24 hourly starts: {forecast_hour_label(result.origin, 23)}\n"
+                f"Last window ends: {label_data.format_datetime(last)} {last:%Z}"
             )
             provenance_text = "No camera captures; environmental forecast remains available"
             if result.latest_record is not None:
                 latest = result.latest_record.tz_convert(camera_map.LOCAL_TIMEZONE)
                 provenance_text = f"Last record {label_data.format_datetime(latest)} {latest:%Z}"
             if result.training_cutoff is not None:
-                provenance_text += (
-                    " | Model cutoff "
-                    f"{label_data.format_date(result.training_cutoff.tz_convert(camera_map.LOCAL_TIMEZONE))}"
-                )
-            if result.history_status:
-                provenance_text += " | " + result.history_status
+                cutoff = result.training_cutoff.tz_convert(camera_map.LOCAL_TIMEZONE)
+                training.set_text(f"Model cutoff {label_data.format_datetime(cutoff)} {cutoff:%Z}")
+            else:
+                training.set_text("")
+            history.set_text(result.history_status or "")
             provenance.set_text(provenance_text)
             status.set_text("Forecast ready")
             if (
@@ -913,6 +934,8 @@ async def build_predictions_page(csv_path: Path) -> None:
             status.set_text(str(error))
             dates.set_text("")
             provenance.set_text("")
+            training.set_text("")
+            history.set_text("")
         finally:
             render()
             refresh_button.enable()
@@ -954,24 +977,29 @@ async def build_predictions_page(csv_path: Path) -> None:
                            else "Overall predicted camera activity")
                 window_label = "Best combined window" if probability_mode else "Combined busiest hour"
                 summary_overall.set_text(
-                    f"{overall}: {summary.combined.location} | "
+                    f"{overall}: {summary.combined.location}\n"
                     f"{window_label}: {forecast_hour_label(summary.combined.peak_time, window_hours)}"
                 )
             summary_title.set_text(
                 "Highest encounter chance among locations" if probability_mode
                 else "Highest relative peak among available locations")
-            for species, label in summary_species.items():
+            summary_table.columns[2]["label"] = (
+                "Encounter chance" if probability_mode else "Relative peak")
+            summary_table.columns[3]["label"] = (
+                "Best three-hour window" if probability_mode else "Busiest hour")
+            rows = []
+            for species in sorted(RECENT_SPECIES):
                 best = summary.best_by_species[species]
-                window_label = "Best window" if probability_mode else "Busiest hour"
-                text = (
-                    f"{species.capitalize()}: {best.location} | "
-                    f"{best.activity_index * 100:.1f}%"
-                    f"{' chance' if probability_mode else ''} | "
-                    f"{window_label}: {forecast_hour_label(best.peak_time, window_hours)}"
-                    if best is not None
-                    else f"{species.capitalize()}: unavailable (no positive relative forecast)"
-                )
-                label.set_text(text)
+                rows.append({
+                    "species": species.capitalize(),
+                    "location": best.location if best is not None else "Unavailable",
+                    "activity": f"{best.activity_index * 100:.1f}%"
+                    if best is not None else "Not available",
+                    "window": forecast_hour_label(best.peak_time, window_hours)
+                    if best is not None else "No positive forecast",
+                })
+            summary_table.rows = rows
+            summary_table.update()
             warnings = []
             if summary.unavailable:
                 warnings.append("Unavailable locations: " + ", ".join(summary.unavailable))
@@ -985,8 +1013,8 @@ async def build_predictions_page(csv_path: Path) -> None:
             logging.warning("Location summary unavailable: %s", error)
             summary_overall.set_text("")
             summary_title.set_text(f"Location summary unavailable: {error}")
-            for label in summary_species.values():
-                label.set_text("")
+            summary_table.rows = []
+            summary_table.update()
             summary_warning.set_text("")
         finally:
             state["summary_loading"] = False

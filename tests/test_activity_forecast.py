@@ -183,6 +183,24 @@ class EncounterWebTests(unittest.TestCase):
                   "coverage": {"status": "assumed", "max_gap_hours": 48}}
         self.path.write_text(json.dumps(bundle))
 
+    def test_window_timestamps_use_shared_format_across_midnight_and_dst(self):
+        cases = [
+            ("2026-12-18T17:00Z", 3,
+             "🕒 18. Dec 26 18:00 CET – 🕒 18. Dec 26 21:00 CET"),
+            ("2026-12-18T22:00Z", 3,
+             "🕒 18. Dec 26 23:00 CET – 🕒 19. Dec 26 02:00 CET"),
+            ("2026-03-29T00:00Z", 3,
+             "🕒 29. Mar 26 01:00 CET – 🕒 29. Mar 26 05:00 CEST"),
+            ("2026-10-25T00:00Z", 3,
+             "🕒 25. Oct 26 02:00 CEST – 🕒 25. Oct 26 04:00 CET"),
+        ]
+        for stamp, hours, expected in cases:
+            with self.subTest(stamp=stamp):
+                self.assertEqual(
+                    self.predictions.forecast_hour_label(pd.Timestamp(stamp), hours),
+                    expected,
+                )
+
     def test_quiet_camera_can_forecast_without_any_recent_records(self):
         from src.forecasting import weather
 
@@ -201,6 +219,7 @@ class EncounterWebTests(unittest.TestCase):
         options = self.predictions.chart_options("fox", result)
         self.assertEqual(options["yAxis"]["max"], 100)
         self.assertEqual(options["yAxis"]["name"], "Encounter chance")
+        self.assertEqual(options["xAxis"]["data"][0], "🕒 18. Dec 26 14:00 CET")
 
     def test_weather_failure_uses_calendar_not_recent_zero(self):
         from src.forecasting import weather

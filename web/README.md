@@ -549,6 +549,12 @@ The charts use a shared 0-100% encounter-probability scale, not the largest
 historical photo burst. Species rankings compare each camera's highest
 three-hour chance. The overall ranking averages chances across species and
 windows; it is not a joint probability of seeing any wildlife.
+The best-location summary is a seven-species table. Peak chances, time windows,
+model inputs and evaluation results appear separately in each chart section.
+All prediction timestamps use the same `format_datetime` helper as the gallery
+and status pages, with German local time and explicit CET/CEST zone labels.
+The page distinguishes the 24 hourly window starts from the end of the final
+window. The model cutoff is the actual training boundary, not the refresh time.
 
 The predictor works even when a camera has no recent images. Recent silence
 does not veto promising environmental conditions. Models learn calendar,
