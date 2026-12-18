@@ -1726,6 +1726,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(web_app, "DEFAULT_CSV", csv_path),
             patch.object(predictions, "DEFAULT_MODEL", self.root / "missing-model.json"),
+            patch.object(predictions, "ENCOUNTER_MODEL", self.root / "missing-encounter.json"),
             patch.dict(os.environ, {}, clear=True),
             patch.object(
                 predictions.camera_map,

@@ -5,14 +5,16 @@ import logging
 import os
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from datetime import timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-from src.forecasting import astronomy, weather
+from src.forecasting import activity, astronomy, weather
 from src.labelling import label_data
+from src.visits import group_visits
 from web import camera_map
 from web.gallery import RECENT_SPECIES, row_label
 
@@ -34,6 +36,7 @@ DEFAULT_MODEL = (
     / "poisson"
     / "metadata.json"
 )
+ENCOUNTER_MODEL = DEFAULT_MODEL.parent.parent / "encounter" / "metadata.json"
 
 
 class ForecastUnavailable(ValueError):
@@ -44,11 +47,13 @@ class ForecastUnavailable(ValueError):
 class ForecastResult:
     frame: pd.DataFrame
     origin: pd.Timestamp
-    latest_record: pd.Timestamp
+    latest_record: pd.Timestamp | None
     training_cutoff: pd.Timestamp | None
     local_timezone: str
     assumed_gap: bool
     weather_status: str | None = None
+    window_hours: int = 1
+    history_status: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,7 +78,8 @@ class BestLocationResult:
 
 
 def configured_model_path() -> Path:
-    return Path(os.environ.get("WILDL_ID_FORECAST_MODEL", str(DEFAULT_MODEL)))
+    default = ENCOUNTER_MODEL if ENCOUNTER_MODEL.exists() else DEFAULT_MODEL
+    return Path(os.environ.get("WILDL_ID_FORECAST_MODEL", str(default)))
 
 
 def most_recent_camera(csv_path: Path, locations, now=None):
@@ -132,6 +138,9 @@ def recent_history_config() -> dict:
 def read_model(path: Path) -> dict:
     try:
         bundle = json.loads(Path(path).read_text(encoding="utf-8"))
+        if bundle.get("schema") == 3:
+            validate_encounter_bundle(bundle)
+            return bundle
         if (
             bundle["schema"] not in (1, 2)
             or bundle["kind"] != "poisson"
@@ -213,8 +222,63 @@ def read_model(path: Path) -> dict:
         ) from error
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise ForecastUnavailable(
-            "Trained Poisson model unavailable or incompatible"
+            "Trained activity model unavailable or incompatible"
         ) from error
+
+
+def validate_encounter_bundle(bundle: dict) -> None:
+    species, sites = bundle["species"], bundle["sites"]
+    if (bundle["kind"] != "encounter" or bundle["window_hours"] != 3
+            or not RECENT_SPECIES.issubset(species) or len(set(species)) != len(species)
+            or not sites or len(set(sites)) != len(sites)
+            or bundle["columns"] != activity.feature_columns(sites)
+            or len(bundle["models"]) != len(species)):
+        raise ValueError("Invalid encounter bundle")
+    for models in bundle["models"]:
+        if models["calendar"] is None:
+            raise ValueError("Calendar fallback is required")
+        for role, dimensions in (
+            ("calendar", len(activity.calendar_columns(sites))),
+            ("environment", len(bundle["columns"])),
+            ("history", len(bundle["columns"]) + len(activity.HISTORY_COLUMNS)),
+        ):
+            if models[role] is not None:
+                activity.validate_model(models[role], dimensions)
+    config = bundle["config"]["sites"]
+    if [site["location_id"] for site in config] != sites:
+        raise ValueError("Invalid encounter sites")
+    for site in config:
+        ZoneInfo(site["local_timezone"])
+        if (not -90 <= site["latitude"] <= 90 or not -180 <= site["longitude"] <= 180
+                or site["ingestion_delay_hours"] != 1):
+            raise ValueError("Invalid encounter site configuration")
+    cutoff = pd.Timestamp(bundle["training_cutoff"])
+    if pd.isna(cutoff) or cutoff.tzinfo is None:
+        raise ValueError("Invalid encounter cutoff")
+    if (bundle["coverage"]["status"] not in {"assumed", "explicit"}
+            or bundle["coverage"]["max_gap_hours"] != activity.MAX_GAP_HOURS):
+        raise ValueError("Invalid coverage policy")
+
+
+@lru_cache(maxsize=4)
+def _forecast_input_rows(csv_path: Path, signatures: tuple) -> tuple[dict, ...]:
+    return tuple(label_data.load_rows(csv_path))
+
+
+def forecast_input_rows(csv_path: Path) -> tuple[dict, ...]:
+    paths = [Path(csv_path)]
+    if Path(csv_path).name == "human_labels.csv":
+        repo = Path(csv_path).parent.parent
+        paths.extend([repo / "labels/image_metadata.csv",
+                      label_data.predictions_path(repo), repo / "labels/deleted_images.csv"])
+    signatures = []
+    for path in paths:
+        try:
+            stat = path.stat()
+            signatures.append((str(path), stat.st_mtime_ns, stat.st_size))
+        except FileNotFoundError:
+            signatures.append((str(path), None, None))
+    return _forecast_input_rows(Path(csv_path), tuple(signatures))
 
 
 def forecast_next24(
@@ -231,6 +295,8 @@ def forecast_next24(
         else pd.Timestamp(now).tz_convert("UTC")
     )
     origin = now.floor("h") + pd.Timedelta(hours=1)
+    if bundle.get("kind") == "encounter":
+        return encounter_forecast(csv_path, bundle, location_id, now)
     baseline_only = bundle.get("baseline_only", False)
     cutoff = (
         None
@@ -438,6 +504,99 @@ def forecast_next24(
     )
 
 
+def encounter_forecast(csv_path: Path, bundle: dict, location_id: str,
+                       now: pd.Timestamp) -> ForecastResult:
+    origin = now.floor("h") + pd.Timedelta(hours=1)
+    cutoff = pd.Timestamp(bundle["training_cutoff"]).tz_convert("UTC")
+    if cutoff > origin:
+        raise ForecastUnavailable("Model uses observations after the forecast origin")
+    site = next((site for site in bundle["config"]["sites"]
+                 if site["location_id"] == location_id), None)
+    if site is None:
+        raise ForecastUnavailable("Camera is not configured in the trained model")
+    try:
+        rows = []
+        captures = []
+        for row in forecast_input_rows(csv_path):
+            if unicodedata.normalize("NFC", row.get("location_id", "").strip()) != location_id:
+                continue
+            stamp = label_data.exif_datetime(row)
+            if stamp is None or not row.get("image_file"):
+                raise ValueError("Missing capture time or image identity")
+            stamp = pd.Timestamp(stamp).tz_convert("UTC")
+            if stamp <= now:
+                rows.append(dict(row))
+                captures.append(stamp)
+        history_hours = pd.date_range(origin - pd.Timedelta(hours=170), periods=171, freq="h")
+        intervals = activity.read_coverage(Path(csv_path).parent / "observation_coverage.csv")
+        covered = activity.coverage_mask(history_hours, captures,
+                                         intervals.get(location_id, []))
+        visits = group_visits(rows).visits
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ForecastUnavailable("Camera observations are missing or invalid") from error
+    future = pd.date_range(origin, periods=26, freq="h")
+    calendar = activity.calendar_features(future, site, bundle["sites"])
+    environment = None
+    weather_status = None
+    needs_weather = any(models["environment"] is not None or models["history"] is not None
+                        for models in bundle["models"])
+    if needs_weather:
+        try:
+            snapshot = weather.fetch_activity_weather(
+                (origin - pd.Timedelta(days=1)).date(), (future[-1] + pd.Timedelta(hours=1)).date(),
+                int(now.timestamp()) // 900)
+            values = weather.select_activity_weather(snapshot, origin - pd.Timedelta(hours=3), 29)
+            environment = activity.environmental_features(calendar, values[3:], values[:26])[:24]
+        except weather.WeatherUnavailable as error:
+            logging.warning("Weather forecast unavailable: %s", error)
+            weather_status = "Weather unavailable; calendar, sun and moon fallback used"
+    output = []
+    history_used = False
+    for species in sorted(RECENT_SPECIES):
+        models = bundle["models"][bundle["species"].index(species)]
+        starts = [pd.Timestamp(visit.started_at).floor("h") for visit in visits
+                  if visit.species == species]
+        counts = pd.Series(starts, dtype="datetime64[ns, UTC]").value_counts().reindex(
+            history_hours, fill_value=0).to_numpy(dtype=float)
+        recent = activity.history_features(counts, covered)[-1]
+        method, design = "calendar", calendar[:24]
+        if environment is not None and models["environment"] is not None:
+            method, design = "environment", environment
+        if (environment is not None and models["history"] is not None
+                and np.isfinite(recent).all()):
+            method = "history"
+            design = np.column_stack([environment, np.tile(recent, (24, 1))])
+            history_used = True
+        probabilities = activity.predict(models[method], design)
+        test_report = bundle.get("evaluation", {}).get("metrics", {}).get(
+            species, {}).get("test", {})
+        deployed = test_report.get("deployed", {})
+        baseline_brier = test_report.get("constant_baseline", {}).get("brier")
+        evaluation_status = "No held-out evaluation available"
+        if baseline_brier is not None and baseline_brier > 0 and "brier" in deployed:
+            skill = 100 * (1 - deployed["brier"] / baseline_brier)
+            evaluation_status = (
+                f"Held-out Brier skill {skill:+.1f}% versus constant baseline; "
+                f"{deployed['positive_windows']} positive windows")
+        for stamp, probability in zip(future[:24], probabilities):
+            output.append({"species": species, "valid_time": stamp,
+                           "encounter_probability": float(probability),
+                           "activity_index": float(probability), "expected_count": np.nan,
+                           "above_peak": False, "method": method,
+                           "evaluation_status": evaluation_status,
+                           "environment": "sun, moon, season" if method == "calendar"
+                           else "sun, moon, season, weather"})
+    latest = max(captures) if captures else None
+    history_status = (
+        "Recent activity used where development tests supported it"
+        if history_used else "Environmental/calendar model; no recent activity adjustment")
+    if bundle["coverage"]["status"] == "assumed":
+        history_status += "; historical camera uptime is unverified"
+    return ForecastResult(pd.DataFrame(output), origin, latest, cutoff,
+                          site["local_timezone"], not bool(covered[-25:-1].all()),
+                          weather_status, 3, history_status)
+
+
 def best_location_forecast(csv_path: Path, model_path: Path, locations, now=None):
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     best: dict[str, SpeciesLocation | None] = {
@@ -458,10 +617,14 @@ def best_location_forecast(csv_path: Path, model_path: Path, locations, now=None
             continue
         weather_unavailable |= result.weather_status is not None
         relevant = result.frame[result.frame.species.isin(RECENT_SPECIES)]
-        total = relevant.expected_count.sum()
+        probability_mode = result.window_hours == 3
+        total = (relevant.encounter_probability.mean() if probability_mode
+                 else relevant.expected_count.sum())
         if total > combined_total:
             combined_total = total
-            peak_time = relevant.groupby("valid_time").expected_count.sum().idxmax()
+            peak_time = (
+                relevant.groupby("valid_time").encounter_probability.mean().idxmax()
+                if probability_mode else relevant.groupby("valid_time").expected_count.sum().idxmax())
             combined = CombinedLocation(location, peak_time)
         for species in best:
             frame = result.frame.loc[
@@ -480,9 +643,9 @@ def best_location_forecast(csv_path: Path, model_path: Path, locations, now=None
     return BestLocationResult(best, tuple(unavailable), weather_unavailable, combined)
 
 
-def forecast_hour_label(stamp: pd.Timestamp) -> str:
+def forecast_hour_label(stamp: pd.Timestamp, window_hours: int = 1) -> str:
     start = stamp.tz_convert(camera_map.LOCAL_TIMEZONE)
-    end = (stamp + pd.Timedelta(hours=1)).tz_convert(camera_map.LOCAL_TIMEZONE)
+    end = (stamp + pd.Timedelta(hours=window_hours)).tz_convert(camera_map.LOCAL_TIMEZONE)
     start_date = label_data.format_date(start)
     end_date = label_data.format_date(end)
     if start.date() == end.date() and start.utcoffset() == end.utcoffset():
@@ -516,6 +679,7 @@ def chart_options(species, result=None):
             round(float(value) * 100, 2) if pd.notna(value) else None
             for value in frame.activity_index
         ]
+    probability_mode = result is not None and result.window_hours == 3
     return {
         "animation": False,
         "color": [colours[species]],
@@ -529,9 +693,9 @@ def chart_options(species, result=None):
         },
         "yAxis": {
             "type": "value",
-            "name": "Relative activity",
+            "name": "Encounter chance" if probability_mode else "Relative activity",
             "min": 0,
-            "max": None,
+            "max": 100 if probability_mode else None,
             "axisLabel": {"formatter": "{value}%"},
             "nameTextStyle": {"fontSize": 11},
         },
@@ -556,11 +720,11 @@ async def build_predictions_page(csv_path: Path) -> None:
     with ui.column().classes("w-full max-w-6xl mx-auto p-4 sm:p-6 gap-4"):
         ui.label("Next 24 hours").classes("text-2xl font-semibold")
         method_label = ui.label().classes("text-sm text-gray-600")
-        ui.label(
+        description_label = ui.label(
             "Activity is relative to the busiest recorded hour for this camera and "
             "species. It is not a probability. Values may exceed 100%."
         ).classes("text-sm palette-warning")
-        ui.label(
+        inputs_label = ui.label(
             "Models consider recent sightings, time, sun, moon and weather where "
             "supported. Camera operation and complete uploads are assumed."
         ).classes("text-sm text-gray-600")
@@ -580,12 +744,12 @@ async def build_predictions_page(csv_path: Path) -> None:
                 for species in sorted(RECENT_SPECIES)
             }
             summary_warning = ui.label().classes("text-sm palette-warning")
-            ui.label(
+            summary_ranking = ui.label(
                 "Ranked by each location's predicted peak relative to its own "
                 "recorded peak, matching the charts. Different baselines mean the "
                 "ranking does not compare absolute animal activity."
             ).classes("text-xs text-gray-600")
-            ui.label(
+            summary_overall_note = ui.label(
                 "The overall location uses total predicted camera activity across "
                 "species, not the relative percentages or a count of animals. "
                 "Camera placement, settings and multiple images per visit affect it."
@@ -630,12 +794,22 @@ async def build_predictions_page(csv_path: Path) -> None:
             caption = ""
             if result is not None:
                 frame = result.frame.loc[result.frame.species == species]
-                if frame.activity_index.notna().any():
+                if result.window_hours == 3:
+                    peak = frame.loc[frame.encounter_probability.idxmax()]
+                    caption = (
+                        f"Peak encounter chance {peak.encounter_probability * 100:.1f}%"
+                        f" | Best window: {forecast_hour_label(peak.valid_time, 3)}"
+                        f" | {peak.method}"
+                    )
+                    if "evaluation_status" in frame:
+                        caption += " | " + frame.evaluation_status.iloc[0]
+                elif frame.activity_index.notna().any():
                     highest = frame.activity_index.max()
                     caption = f"Peak {highest * 100:.1f}% of recorded maximum"
                 else:
                     caption = "Activity unavailable: no recorded peak"
-                if frame.activity_index.notna().any() and frame.activity_index.max() > 0:
+                if (result.window_hours != 3 and frame.activity_index.notna().any()
+                        and frame.activity_index.max() > 0):
                     peak = frame.loc[frame.activity_index.idxmax(), "valid_time"]
                     caption += f" | Busiest hour: {forecast_hour_label(peak)}"
                 if (frame.method == "recent-history").any():
@@ -663,11 +837,23 @@ async def build_predictions_page(csv_path: Path) -> None:
             model_path = configured_model_path()
             bundle = read_model(model_path)
             baseline_only = bundle.get("baseline_only", False)
+            probability_mode = bundle.get("schema") == 3
             method_label.set_text(
-                "Recent-history forecast (no trained model installed)"
+                "Exploratory encounter forecast (local CPU model)"
+                if probability_mode else "Recent-history forecast (no trained model installed)"
                 if baseline_only
                 else "Exploratory forecast (trained model where supported)"
             )
+            if probability_mode:
+                description_label.set_text(
+                    "Chance of at least one grouped wildlife visit in each three-hour "
+                    "window. Windows start hourly and overlap; do not add their probabilities."
+                )
+                inputs_label.set_text(
+                    "Models learn time, season, sun, moon and weather; recent activity "
+                    "adjusts predictions only where development tests support it. "
+                    "Quiet cameras can still receive forecasts."
+                )
             options = {
                 site["location_id"]: site["location_id"]
                 for site in bundle["config"]["sites"]
@@ -692,26 +878,29 @@ async def build_predictions_page(csv_path: Path) -> None:
                 return
             state["result"] = result
             first = result.origin.tz_convert(camera_map.LOCAL_TIMEZONE)
-            last = (result.origin + pd.Timedelta(hours=24)).tz_convert(
+            last = (result.origin + pd.Timedelta(hours=23 + result.window_hours)).tz_convert(
                 camera_map.LOCAL_TIMEZONE
             )
             dates.set_text(
                 f"{label_data.format_datetime(first)} {first:%Z} – "
                 f"{label_data.format_datetime(last)} {last:%Z}"
             )
-            latest = result.latest_record.tz_convert(camera_map.LOCAL_TIMEZONE)
-            provenance_text = (
-                f"Last record {label_data.format_datetime(latest)} {latest:%Z}"
-            )
+            provenance_text = "No camera captures; environmental forecast remains available"
+            if result.latest_record is not None:
+                latest = result.latest_record.tz_convert(camera_map.LOCAL_TIMEZONE)
+                provenance_text = f"Last record {label_data.format_datetime(latest)} {latest:%Z}"
             if result.training_cutoff is not None:
                 provenance_text += (
                     " | Model cutoff "
                     f"{label_data.format_date(result.training_cutoff.tz_convert(camera_map.LOCAL_TIMEZONE))}"
                 )
+            if result.history_status:
+                provenance_text += " | " + result.history_status
             provenance.set_text(provenance_text)
             status.set_text("Forecast ready")
             if (
-                pd.Timestamp.now(tz="UTC") - result.latest_record
+                result.latest_record is not None
+                and pd.Timestamp.now(tz="UTC") - result.latest_record
                 > pd.Timedelta(days=1)
             ):
                 status.set_text(
@@ -742,24 +931,43 @@ async def build_predictions_page(csv_path: Path) -> None:
         try:
             model_path = configured_model_path()
             bundle = read_model(model_path)
+            probability_mode = bundle.get("schema") == 3
+            window_hours = 3 if probability_mode else 1
             locations = [site["location_id"] for site in bundle["config"]["sites"]]
             summary = await run.io_bound(
                 best_location_forecast, csv_path, model_path, locations
             )
+            if probability_mode:
+                summary_ranking.set_text(
+                    "Ranked by the highest three-hour encounter chance for each species, "
+                    "using the same probability scale across cameras."
+                )
+                summary_overall_note.set_text(
+                    "Overall ranking uses mean predicted encounter chance across species "
+                    "and hourly windows. It is not a joint probability or a visit count. "
+                    "Historical camera coverage may be assumed; predictions remain exploratory."
+                )
             if summary.combined is None:
                 summary_overall.set_text("Overall predicted camera activity: unavailable")
             else:
+                overall = ("Highest mean encounter chance" if probability_mode
+                           else "Overall predicted camera activity")
+                window_label = "Best combined window" if probability_mode else "Combined busiest hour"
                 summary_overall.set_text(
-                    f"Overall predicted camera activity: {summary.combined.location} | "
-                    f"Combined busiest hour: {forecast_hour_label(summary.combined.peak_time)}"
+                    f"{overall}: {summary.combined.location} | "
+                    f"{window_label}: {forecast_hour_label(summary.combined.peak_time, window_hours)}"
                 )
-            summary_title.set_text("Highest relative peak among available locations")
+            summary_title.set_text(
+                "Highest encounter chance among locations" if probability_mode
+                else "Highest relative peak among available locations")
             for species, label in summary_species.items():
                 best = summary.best_by_species[species]
+                window_label = "Best window" if probability_mode else "Busiest hour"
                 text = (
                     f"{species.capitalize()}: {best.location} | "
-                    f"{best.activity_index * 100:.1f}% | "
-                    f"Busiest hour: {forecast_hour_label(best.peak_time)}"
+                    f"{best.activity_index * 100:.1f}%"
+                    f"{' chance' if probability_mode else ''} | "
+                    f"{window_label}: {forecast_hour_label(best.peak_time, window_hours)}"
                     if best is not None
                     else f"{species.capitalize()}: unavailable (no positive relative forecast)"
                 )
@@ -768,7 +976,10 @@ async def build_predictions_page(csv_path: Path) -> None:
             if summary.unavailable:
                 warnings.append("Unavailable locations: " + ", ".join(summary.unavailable))
             if summary.weather_unavailable:
-                warnings.append("Weather unavailable for some forecasts; recent-history fallback used")
+                warnings.append(
+                    "Weather unavailable for some forecasts; calendar fallback used"
+                    if probability_mode else
+                    "Weather unavailable for some forecasts; recent-history fallback used")
             summary_warning.set_text(" | ".join(warnings))
         except (ForecastUnavailable, OSError, ValueError, KeyError) as error:
             logging.warning("Location summary unavailable: %s", error)

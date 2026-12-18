@@ -50,25 +50,25 @@ tests; hand Spec Kit tasks to Superpowers. All gates pass.
 ## Tasks
 
 ### 1. Shared data and inference
-- [ ] Write failing tests for coverage overrides, visit targets, quiet history,
+- [x] Write failing tests for coverage overrides, visit targets, quiet history,
   tree round-trip, corrupt trees and live weather window alignment.
-- [ ] Run `python -m unittest tests.test_activity_forecast`.
-- [ ] Implement coverage masks, common features and validated JSON inference.
-- [ ] Re-run focused tests.
+- [x] Run `python -m unittest tests.test_activity_forecast`.
+- [x] Implement coverage masks, common features and validated JSON inference.
+- [x] Re-run focused tests.
 
 ### 2. Training and honest evaluation
-- [ ] Test chronological splits, selection independence, baseline metrics and
+- [x] Test chronological splits, selection independence, baseline metrics and
   environmental fallback after absent history.
-- [ ] Implement CLI, disk weather cache, boosted trees and smooth logistic
+- [x] Implement CLI, disk weather cache, boosted trees and smooth logistic
   challenger; select on rolling development folds, report a reserved test.
-- [ ] Train locally with one CPU thread and inspect measured results.
+- [x] Train locally with one CPU thread and inspect measured results.
 
 ### 3. Web integration and activation
-- [ ] Test probability charts, quiet cameras, weather failure, location ranking
+- [x] Test probability charts, quiet cameras, weather failure, location ranking
   and preserved legacy checkpoint behavior.
-- [ ] Update schema dispatch, default checkpoint preference, shared model cache
+- [x] Update schema dispatch, default checkpoint preference, shared observation cache
   and chart/summary copy. Update Docker packaging and documentation.
-- [ ] Run focused tests and complete suite if integration warrants escalation.
-- [ ] Run `python3 linux/start.py </dev/null`; verify both applications and
+- [x] Run focused tests and complete suite if integration warrants escalation.
+- [x] Run `python3 linux/start.py </dev/null`; verify both applications and
   actual probability forecasting, then measure cached eight-site inference.
-- [ ] Inspect and commit only feature changes. Do not push.
+- [x] Inspect and commit only feature changes. Do not push.

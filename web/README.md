@@ -539,8 +539,96 @@ The list ranks cameras for the selected window by that gap, smallest first.
 
 ## Predictions
 
-Open `/predictions` for the next 24 elapsed hours of hourly activity for the same
-seven species as the home gallery. Select a camera to see the peak hour and
+The default predictor now prefers
+`models/activity_forecast/encounter/metadata.json` when installed. Open
+`/predictions` for the seven home-gallery species at all configured cameras.
+Each of the 24 hourly starting times forecasts the chance of at least one
+grouped visit in the following **three hours**. Windows overlap; do not add
+their probabilities or interpret them as counts of individual animals.
+The charts use a shared 0-100% encounter-probability scale, not the largest
+historical photo burst. Species rankings compare each camera's highest
+three-hour chance. The overall ranking averages chances across species and
+windows; it is not a joint probability of seeing any wildlife.
+
+The predictor works even when a camera has no recent images. Recent silence
+does not veto promising environmental conditions. Models learn calendar,
+solar and lunar features, temperature, humidity, dew point, rain, cloud cover,
+wind speed/direction/gusts, pressure, snowfall and shortwave radiation, plus
+nonlinear features, pressure/temperature changes and three-hour rainfall.
+Moonlight includes altitude, darkness and cloud interactions. Snow depth is
+excluded because ICON Global's previous-run archive returned no values.
+Weather uses one approximate Holzgerlingen grid location for these nearby
+cameras, not a forest-floor microclimate measurement.
+
+Train locally on Raspberry Pi with the existing environment:
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m src.forecasting.train_activity
+python3 linux/start.py </dev/null
+```
+
+Training groups photos with `src.visits.group_visits` and counts visit starts,
+using the existing 30-minute gap rule. It compares boosted trees and smooth
+logistic models with a seasonal baseline in rolling chronological development
+folds. Recent coverage-aware 24/72/168-hour visit rates are used only when
+development predictions improve. With insufficient recent coverage, inference
+uses the environmental or calendar model rather than substituting zero.
+Weather outages visibly use the calendar, sun and moon model.
+
+The final 60 days are reserved for reporting, never model selection. Models
+are trained only before this test period; the page shows that cutoff.
+`--test-days` changes its length. The checkpoint records Brier score, log loss,
+calibration bins, average precision and top-decile lift for the deployed policy
+and baselines. These are retrospective, exploratory results, not independent
+proof of reliability. Sparse species and changing camera operation limit them.
+
+Historical weather uses causally available fixed 48-hour-lead ICON Global
+forecasts from the Open-Meteo Previous Runs API. Live inference uses latest
+ICON Global forecasts, cached for 15 minutes. This weather-source difference
+is recorded in the checkpoint and remains a validation limitation. The trainer
+caches archived weather beside the model in `weather.csv.gz`, excludes incomplete
+weather windows and reports how many were removed. Training sends only a fixed
+weather grid coordinate, dates and variable names to Open-Meteo, never labels
+or images. Model inference is local and uses portable JSON, not pickle.
+
+### Camera coverage
+
+Without uptime logs, training **assumes** coverage within inter-capture gaps of
+at most 48 hours, including the bounding capture hours. Longer gaps are excluded.
+This is provisional and can bias probabilities; it is not verified absence.
+Future operation is never inferred from historical captures. A quiet camera's
+forecast means "if the camera is operating", not a statement that it is online.
+
+Where known, create `labels/observation_coverage.csv`:
+
+```csv
+location_id,start,end,status
+Eichelesgarten,2026-03-23T00:00:00Z,2026-04-01T00:00:00Z,active
+Eichelesgarten,2026-04-01T00:00:00Z,2026-04-03T00:00:00Z,offline
+```
+
+Use offset-aware, half-open intervals with status `active` or `offline`.
+Intervals for a location must not overlap. For locations listed in this file,
+only explicitly active intervals count as covered; all other times are unknown.
+The trainer and both web modes read this file. `--coverage PATH` can select an
+alternative training file; use the standard path for live history consistency.
+
+### Raspberry Pi and AI HAT+ 2
+
+Training and inference run on the Pi CPU with existing dependencies. Small
+tabular tree models are not supported Hailo neural-network workloads; no
+accelerator changes or compiler are required. The HAT remains available to
+other applications. Cached inference for all eight cameras measured about
+1.6-1.9 seconds on this Pi. Model artifacts and weather caches are ignored by
+Git and served through the existing read-only model mount.
+
+### Legacy models
+
+If the encounter checkpoint is absent, the old Poisson checkpoint and
+recent-history behavior remain available. `WILDL_ID_FORECAST_MODEL` explicitly
+selects a checkpoint; invalid or missing explicit paths show an error.
+Legacy checkpoints retain image-count forecasts, peak-relative percentages
+and their seven-day recent-record requirement. Select a camera to see the peak hour and
 activity as a percentage of the busiest complete hour ever recorded for that
 camera and species. The index is not a probability or a measure of absolute
 activity comparable between species or cameras. Values may exceed 100% when the
@@ -574,7 +662,7 @@ too low; the last capture time is shown. Cameras with no records in the context
 window cannot be forecast. A zero estimate means no recent sightings, not proof
 that a species is absent. Multiple images from one visit count separately.
 
-Train and evaluate the models with:
+Train and evaluate legacy Poisson models with:
 
 ```sh
 OPENBLAS_NUM_THREADS=1 .venv/bin/python -m src.forecasting.train \

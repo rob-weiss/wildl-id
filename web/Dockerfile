@@ -17,7 +17,7 @@ COPY src/labelling/vendor/panzoom.es.js src/labelling/vendor/PANZOOM-LICENSE.txt
 COPY src/visualisation/evaluate_labels.py ./src/visualisation/
 COPY src/alerting/notification_log.py src/alerting/push_alerts.py ./src/alerting/
 COPY src/background/job_control.py src/background/state_storage.py ./src/background/
-COPY src/forecasting/astronomy.py src/forecasting/weather.py ./src/forecasting/
+COPY src/forecasting/astronomy.py src/forecasting/weather.py src/forecasting/activity.py ./src/forecasting/
 COPY src/visits.py ./src/
 
 FROM python:3.14-slim AS runtime

@@ -31,6 +31,7 @@ config/*
 !src/forecasting/
 !src/forecasting/astronomy.py
 !src/forecasting/weather.py
+!src/forecasting/activity.py
 !src/labelling/
 !src/labelling/review_app.py
 !src/labelling/review_labels.py
