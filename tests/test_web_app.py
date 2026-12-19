@@ -933,6 +933,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(drawer.props.get("behavior"), "desktop")
                     self.assertIn("@media (max-width: 640px)", user.client.head_html)
                     self.assertIn(
+                        ".q-drawer { display: none !important; }",
+                        user.client.head_html,
+                    )
+                    self.assertIn(
                         ".q-page-container { padding-left: 0 !important; }",
                         user.client.head_html,
                     )
@@ -963,6 +967,27 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     self.assertFalse(drawer.props.get("mini"))
                     user.find(marker="navigation-toggle").click()
                     self.assertTrue(drawer.props.get("mini"))
+
+    async def test_mobile_navigation_offers_same_links_as_desktop(self):
+        for visitor in (False, True):
+            with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                async with self.app_user("/") as user:
+                    button = next(iter(user.find(marker="mobile-navigation-button").elements))
+                    menu = next(iter(user.find(marker="mobile-navigation-menu").elements))
+                    drawer = next(iter(user.find(kind=ui.left_drawer).elements))
+                    self.assertEqual(button.props.get("aria-label"), "Open navigation")
+                    self.assertFalse(menu.value)
+                    desktop_links = {
+                        item.props["href"]
+                        for item in drawer.descendants()
+                        if isinstance(item, ui.item) and "href" in item.props
+                    }
+                    mobile_links = {
+                        item.props["href"]
+                        for item in menu.descendants()
+                        if isinstance(item, ui.item) and "href" in item.props
+                    }
+                    self.assertEqual(mobile_links, desktop_links)
 
     async def test_ballistics_waits_for_initial_calculations(self):
         def slow_wind(hours):
@@ -1546,10 +1571,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_side_navigation_uses_review_label_and_descriptive_tooltips(self):
         async with self.app_user("/review") as user:
+            drawer = next(iter(user.find(kind=ui.left_drawer).elements))
             review_items = [
                 item
-                for item in user.find(kind=ui.item).elements
-                if item.props.get("href") == "/review"
+                for item in drawer.descendants()
+                if isinstance(item, ui.item) and item.props.get("href") == "/review"
             ]
             self.assertEqual(len(review_items), 1)
             self.assertEqual(review_items[0].props.get("aria-label"), "Review")

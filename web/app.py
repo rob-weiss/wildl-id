@@ -100,11 +100,22 @@ def add_navigation(current_path: str) -> None:
         }
         .brand-image .q-img__content > div { background: transparent; padding: 0; }
         .nicegui-content { padding-left: 1.5rem; padding-right: 1.5rem; }
+        .mobile-navigation { display: none !important; }
         @media (min-width: 640px) {
             .nicegui-content { padding-left: 3rem; padding-right: 3rem; }
         }
         @media (max-width: 640px) {
+            .q-drawer { display: none !important; }
             .q-page-container { padding-left: 0 !important; }
+            .nicegui-content { padding-top: 4rem; }
+            .mobile-navigation {
+                display: inline-flex !important;
+                position: fixed;
+                top: 0.5rem;
+                left: 0.5rem;
+                z-index: 100;
+                background: #f4f6f4;
+            }
         }
         a:not(.q-item):not(.q-btn) { color: #53675d; }
         a:not(.q-item):not(.q-btn):hover { color: #214a3a; }
@@ -170,7 +181,7 @@ def add_navigation(current_path: str) -> None:
                 .mark("navigation-toggle")
             )
             toggle.tooltip("Toggle navigation")
-        with ui.list().classes("w-full"):
+        def add_navigation_items() -> None:
             for title, target, icon, description in (
                 ("Home", "/", "home", "Recent wildlife sightings and camera activity."),
                 (
@@ -236,6 +247,19 @@ def add_navigation(current_path: str) -> None:
                     with ui.item_section():
                         ui.item_label(title)
                     ui.tooltip(f"{title}: {description}")
+
+        with ui.list().classes("w-full"):
+            add_navigation_items()
+
+    with (
+        ui.button(icon="menu")
+        .props('flat round aria-label="Open navigation"')
+        .classes("mobile-navigation")
+        .mark("mobile-navigation-button")
+    ):
+        with ui.menu().props("auto-close").mark("mobile-navigation-menu"):
+            with ui.list().classes("w-full"):
+                add_navigation_items()
 
     with ui.footer(fixed=False, bordered=True).classes("bg-transparent px-6 py-3"):
         with ui.row().classes("w-full justify-center gap-6 text-sm"):
