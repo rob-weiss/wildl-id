@@ -2137,8 +2137,16 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 heading = next(
                     iter(user.find(kind=ui.label, content="Best seats now").elements)
                 )
+                map_links = user.find(
+                    kind=ui.link, content="View details on map"
+                )
+                self.assertEqual(len(map_links.elements), 1)
+                map_link = next(iter(map_links.elements))
                 leaflet = next(iter(user.find(marker="home-camera-map").elements))
                 self.assertLess(heading.id, leaflet.id)
+                self.assertEqual(map_link.props["href"], "/map")
+                self.assertLess(heading.id, map_link.id)
+                self.assertLess(map_link.id, leaflet.id)
                 await user.should_not_see(marker="sighting-days")
                 await user.should_not_see(marker="wind-hours")
                 await user.should_not_see(marker="wind-hour")

@@ -805,7 +805,9 @@ async def build_camera_map_page(csv_path: Path = DEFAULT_CSV) -> None:
 async def build_best_seats(csv_path: Path = DEFAULT_CSV) -> None:
     from nicegui import ui
 
-    ui.label("Best seats now").classes("text-xl font-semibold")
+    with ui.row().classes("w-full items-center justify-between"):
+        ui.label("Best seats now").classes("text-xl font-semibold")
+        ui.link("View details on map", "/map").classes("text-sm")
     ranking_container = None
 
     def render_ranking(cameras, wind, sightings, sighting_counts):
