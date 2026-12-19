@@ -481,6 +481,75 @@ def build_hunting_seasons() -> None:
                 )
         return " ".join(active)
 
+    def summary_forecast(today: date) -> str:
+        if not start <= today < end:
+            return ""
+        entries = {}
+        for species, _, _, season_start, season_end in seasons:
+            if species in HUNTABLE_SPECIES:
+                entries.setdefault(species, []).append(
+                    (season_start, season_end - timedelta(days=1))
+                )
+
+        active = {
+            species: [
+                last_day
+                for season_start, last_day in species_entries
+                if season_start <= today <= last_day
+            ]
+            for species, species_entries in entries.items()
+        }
+        active = {species: dates for species, dates in active.items() if dates}
+        openings = {}
+        for species, species_entries in entries.items():
+            if species in active:
+                continue
+            upcoming = [
+                season_start
+                for season_start, _ in species_entries
+                if 1 <= (season_start - today).days <= 28
+            ]
+            if upcoming:
+                openings[species] = min(upcoming)
+
+        opening_items = []
+        for species, season_start in sorted(
+            openings.items(), key=lambda item: (item[1], item[0])
+        ):
+            days = (season_start - today).days
+            opening_items.append(
+                f"{html.escape(species_emoji(species))} "
+                f"{html.escape(species.capitalize())} opens in {days} "
+                f"{'day' if days == 1 else 'days'}"
+            )
+        ending_items = []
+        for species, last_days in active.items():
+            last_day = max(last_days)
+            days_left = (last_day - today).days + 1
+            if days_left <= 28:
+                ending_items.append(
+                    (
+                        last_day,
+                        species,
+                        f"{html.escape(species_emoji(species))} "
+                        f"{html.escape(species.capitalize())} has {days_left} "
+                        f"{'day' if days_left == 1 else 'days'} left"
+                        f"{' (last day today)' if days_left == 1 else ''}",
+                    )
+                )
+
+        lines = []
+        if opening_items:
+            lines.append(f"Opening soon: {', '.join(opening_items)}.")
+        if ending_items:
+            ending_items.sort(key=lambda item: (item[0], item[1]))
+            lines.append(
+                f"Ending soon: {', '.join(item[2] for item in ending_items)}."
+            )
+        if not lines:
+            lines.append("No species opening or ending within 28 days.")
+        return "".join(f"<div>{line}</div>" for line in lines)
+
     current_day = datetime.now(LOCAL_TIMEZONE).date()
     marker = today_marker(current_day)
     ui.add_head_html(
@@ -507,6 +576,11 @@ def build_hunting_seasons() -> None:
                 ui.html(summary_icons(current_day))
                 .classes("hunting-summary-icons mt-2")
                 .mark("hunting-summary-icons")
+            )
+            forecast = (
+                ui.html(summary_forecast(current_day))
+                .classes("hunting-summary-forecast mt-1 text-sm text-gray-600")
+                .mark("hunting-summary-forecast")
             )
         chart = ui.html(
             '<p style="color:#53675d;margin:12px 0">Baden-Württemberg · '
@@ -550,6 +624,7 @@ def build_hunting_seasons() -> None:
                 )
             chart.set_content(content)
             icons.set_content(summary_icons(today))
+            forecast.set_content(summary_forecast(today))
             marker = new_marker
             current_day = today
 

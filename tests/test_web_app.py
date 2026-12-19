@@ -3653,6 +3653,100 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     any("&lt;F&gt; Fox" in chart.content for chart in charts)
                 )
 
+    async def test_hunting_summary_lists_openings(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        for today, days in (
+            (datetime(2026, 9, 30, 12), 1),
+            (datetime(2026, 9, 3, 12), 28),
+        ):
+            with self.subTest(today=today), patch.object(
+                web_app, "datetime", wraps=datetime
+            ) as clock:
+                clock.now.return_value = today
+                async with self.app_user("/") as user:
+                    forecast = next(
+                        iter(user.find(marker="hunting-summary-forecast").elements)
+                    )
+                    unit = "day" if days == 1 else "days"
+                    self.assertIn(
+                        "Opening soon: "
+                        f"🐇 Hare opens in {days} {unit}, "
+                        f"🦦 Marten opens in {days} {unit}, "
+                        f"🕊️ Pigeon opens in {days} {unit}.",
+                        forecast.content,
+                    )
+
+    async def test_hunting_summary_counts_endings_inclusively(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        for today, days, last_day_note in (
+            (datetime(2026, 12, 30, 12), 2, ""),
+            (datetime(2026, 12, 31, 12), 1, " (last day today)"),
+        ):
+            with self.subTest(today=today), patch.object(
+                web_app, "datetime", wraps=datetime
+            ) as clock:
+                clock.now.return_value = today
+                async with self.app_user("/") as user:
+                    forecast = next(
+                        iter(user.find(marker="hunting-summary-forecast").elements)
+                    )
+                    days_left = (
+                        f"{days} day{'s' if days != 1 else ''} left{last_day_note}"
+                    )
+                    crow_days = 17 if days == 2 else 16
+                    self.assertIn(
+                        "Ending soon: "
+                        f"🦡 Badger has {days_left}, "
+                        f"🐇 Hare has {days_left}, "
+                        f"🐦‍⬛ Crow has {crow_days} days left.",
+                        forecast.content,
+                    )
+                    self.assertEqual(forecast.content.count("🦡 Badger"), 1)
+
+    async def test_hunting_summary_filters_species_and_chart_range(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        with (
+            patch.object(web_app, "HUNTABLE_SPECIES", {"fox"}, create=True),
+            patch.object(web_app, "datetime", wraps=datetime) as clock,
+            patch.object(ui, "timer") as timer,
+        ):
+            clock.now.return_value = datetime(2026, 9, 30, 12)
+            async with self.app_user("/") as user:
+                forecast = next(
+                    iter(user.find(marker="hunting-summary-forecast").elements)
+                )
+                self.assertIn(
+                    "No species opening or ending within 28 days.", forecast.content
+                )
+                self.assertNotIn("Marten", forecast.content)
+                clock.now.return_value = datetime(2027, 4, 1, 12)
+                refresh = next(
+                    call.args[1] for call in timer.call_args_list
+                    if call.args[1].__name__ == "refresh_today"
+                )
+                refresh()
+                self.assertEqual(forecast.content, "")
+
+    async def test_hunting_summary_refreshes_at_midnight(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        with (
+            patch.object(web_app, "datetime", wraps=datetime) as clock,
+            patch.object(ui, "timer") as timer,
+        ):
+            clock.now.return_value = datetime(2026, 9, 29, 23, 59)
+            async with self.app_user("/") as user:
+                forecast = next(
+                    iter(user.find(marker="hunting-summary-forecast").elements)
+                )
+                self.assertIn("opens in 2 days", forecast.content)
+                clock.now.return_value = datetime(2026, 9, 30, 0, 0)
+                refresh = next(
+                    call.args[1] for call in timer.call_args_list
+                    if call.args[1].__name__ == "refresh_today"
+                )
+                refresh()
+                self.assertIn("opens in 1 day", forecast.content)
+
     async def test_collapsed_hunting_seasons_show_only_current_species(self):
         self.write_csv(["location_id", "image_file", "class"], [])
         for today, expected, absent in (
@@ -3856,9 +3950,12 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         ):
             async with self.app_user("/") as user:
                 await user.should_see("badger (1)")
-                await user.should_see("🦡 badger")
                 await user.should_not_see("Manual:")
-                await user.should_not_see("🦊 fox")
+                captions = [
+                    element.text for element in user.find(marker="thumbnail-info").elements
+                ]
+                self.assertTrue(any("🦡 badger" in caption for caption in captions))
+                self.assertTrue(all("🦊 fox" not in caption for caption in captions))
 
     async def test_home_thumbnail_box_has_no_label_text(self):
         self.write_csv(
