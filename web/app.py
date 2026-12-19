@@ -64,6 +64,11 @@ def apple_touch_icon() -> Response:
     return Response(brand_icon_png(), media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/assets/camera-map-labels.js")
+def camera_map_labels_asset() -> FileResponse:
+    return FileResponse(Path(__file__).with_name("camera_map_labels.js"), media_type="text/javascript")
+
+
 app.mount("/assets", StaticFiles(directory=ASSETS_DIRECTORY), name="brand-assets")
 app.mount(
     LOCAL_IMAGE_ROUTE,

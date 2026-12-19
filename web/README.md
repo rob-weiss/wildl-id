@@ -502,11 +502,14 @@ the top-three seat ranking use the same wind result. Sightings refresh every
 minute and wind refreshes every 15 minutes. Click a camera marker or its label
 on either map to open the gallery filtered to that exact location and rolling
 sighting window. When sightings are off, the gallery filters only by location.
+Seat labels are hidden by default. Use the label button beside the reset button
+to show or hide them. Labels are arranged to reduce overlap, which can still
+occur when space is limited.
 
 Open `/map` for camera locations on Esri World Imagery satellite tiles.
-Permanent site labels include one emoji per relevant species seen within the
+Site labels include one emoji per relevant species seen within the
 selected window. The **Sightings** slider selects 0–90 rolling days, starting at
-7 days. At 0, all species emojis are hidden; site names and camera markers remain.
+7 days. At 0, all species emojis are hidden; camera markers remain.
 Sightings use `timestamp_exif` only and prefer manual species labels;
 empty, unknown and non-relevant species do not appear. Future times are excluded.
 Changing days updates the icons without requesting wind again. Sightings refresh

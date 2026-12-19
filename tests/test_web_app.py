@@ -1909,6 +1909,24 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 chart = next(iter(user.find(marker="forecast-fox").elements))
                 self.assertEqual(len(chart.options["series"][0]["data"]), 24)
 
+    async def test_map_label_toggle_starts_hidden_and_toggles_on_both_pages(self):
+        from web import camera_map
+
+        with (
+            patch.object(camera_map, "fetch_wind", return_value={}),
+            patch("nicegui.ui.timer"),
+        ):
+            for path in ("/", "/map"):
+                with self.subTest(path=path):
+                    async with self.app_user(path) as user:
+                        button = next(iter(user.find(marker="toggle-map-labels").elements))
+                        user.find(marker="home-camera-map" if path == "/" else "camera-map").trigger("init", {})
+                        self.assertEqual(button.props.get("aria-pressed"), "false")
+                        user.find(marker="toggle-map-labels").click()
+                        self.assertEqual(button.props.get("aria-pressed"), "true")
+                        user.find(marker="toggle-map-labels").click()
+                        self.assertEqual(button.props.get("aria-pressed"), "false")
+
     async def test_map_reset_restores_initial_view_on_both_pages(self):
         from web import camera_map
 

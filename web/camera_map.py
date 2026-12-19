@@ -409,6 +409,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
         "sightings": {},
         "sighting_counts": {},
         "map_ready": False,
+        "labels_visible": False,
     }
     with ui.column().classes(
         "w-full gap-3" if compact else "w-full max-w-6xl mx-auto p-4 sm:p-6 gap-4"
@@ -447,8 +448,11 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
         sighting_status.set_visibility(not compact)
         ui.add_head_html(
             "<style>.leaflet-container img.camera-map-tile "
-            "{ outline: 1px solid transparent; }</style>"
+            "{ outline: 1px solid transparent; }"
+            ".leaflet-container:not(.map-labels-visible) .seat-map-label "
+            "{ visibility: hidden; pointer-events: none; }</style>"
         )
+        ui.add_head_html('<script src="/assets/camera-map-labels.js"></script>')
         with ui.element("div").classes("w-full").style(
             "position: relative; isolation: isolate"
         ):
@@ -475,6 +479,23 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                 .mark("reset-map-view")
                 .tooltip("Reset map view")
             )
+
+            def toggle_map_labels() -> None:
+                state["labels_visible"] = not state["labels_visible"]
+                visible = str(state["labels_visible"]).lower()
+                labels_button.props(f'aria-pressed="{visible}"')
+                ui.run_javascript(
+                    f"getElement({leaflet.id}).map.seatLabels.setVisible({visible})"
+                )
+
+            labels_button = (
+                ui.button(icon="label", on_click=toggle_map_labels)
+                .props('round dense color=white text-color=grey-9 aria-label="Show seat labels" aria-pressed="false"')
+                .style("position: absolute; top: 10px; right: 52px; z-index: 1000")
+                .mark("toggle-map-labels")
+            )
+            labels_button.tooltip("Show or hide seat labels")
+            labels_button.disable()
         leaflet.clear_layers()
         leaflet.tile_layer(
             url_template=SATELLITE_TILES,
@@ -493,6 +514,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                             "weight": 2,
                             "fillColor": "#157f72",
                             "fillOpacity": 1,
+                            "seatLabel": True,
                         },
                     ],
                 ),
@@ -559,7 +581,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                     state["sightings"].get(normalize("NFC", camera.location_id), ()),
                 )
                 + "</a>",
-                {"permanent": True, "direction": "top", "offset": [0, -8],
+                {"permanent": True, "direction": "center", "className": "seat-map-label",
                  "interactive": True},
             )
 
@@ -572,6 +594,8 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                 "event.target.getTooltip().getElement().querySelector('a').href)",
             )
         label_markers()
+        ui.run_javascript(f"window.installSeatLabels(getElement({leaflet.id}).map)")
+        labels_button.enable()
 
     def render_sightings() -> None:
         days = 1 if compact else int(sighting_days.value)

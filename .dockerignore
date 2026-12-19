@@ -8,6 +8,7 @@
 !web/visualisations.py
 !web/predictions.py
 !web/camera_map.py
+!web/camera_map_labels.js
 !web/background.py
 !web/ballistics.py
 !web/branding.py
