@@ -194,6 +194,11 @@ class CameraMapTests(unittest.TestCase):
         self.assertLess(last[0], 48.6)
         self.assertGreater(first[1], 9.0)
 
+    def test_view_polygon_reaches_150_metres(self):
+        camera = camera_map.Camera("A", 48.6, 9.0, 0, 60)
+        edge = camera_map.view_polygon(camera)[4]
+        self.assertAlmostEqual((edge[0] - camera.latitude) * 111_320, 150, delta=0.1)
+
     def test_initial_view_centres_bounding_box(self):
         cameras = [
             camera_map.Camera("A", 48.65, 8.98),
