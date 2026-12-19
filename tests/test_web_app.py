@@ -1003,6 +1003,31 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics."
                 )
 
+    async def test_recent_gallery_links_match_header_style_and_wrap_together(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        async with self.app_user("/") as user:
+            heading_row = next(
+                iter(user.find(marker="recent-heading-row").elements)
+            )
+            links_group = next(
+                iter(user.find(marker="recent-heading-links").elements)
+            )
+            self.assertIn("flex-wrap", heading_row.classes)
+            self.assertIn("shrink-0", links_group.classes)
+            for marker, href in (
+                ("recent-full-gallery", "/gallery"),
+                ("recent-review-labels", "/review"),
+            ):
+                link = next(iter(user.find(marker=marker).elements))
+                self.assertEqual(link.props["href"], href)
+                self.assertIn("text-sm", link.classes)
+                self.assertTrue(
+                    any(
+                        descendant is link
+                        for descendant in links_group.descendants()
+                    )
+                )
+
     async def test_home_notification_setup_displays_configured_topic(self):
         topic_file = self.root / "ntfy-topic"
         topic_file.write_text("test-topic-123\n", encoding="utf-8")

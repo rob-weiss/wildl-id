@@ -1476,12 +1476,21 @@ async def build_recent_gallery(
     boxes = ImageToggle(True)
     focus = ImageToggle(False, "Focus", "center_focus_strong", "Focus subject")
     with ui.column().classes("w-full gap-3"):
-        ui.label("Last 24 hours").classes("text-xl font-semibold")
+        with ui.row().classes(
+            "w-full items-center justify-between flex-wrap"
+        ).mark("recent-heading-row"):
+            ui.label("Last 24 hours").classes("text-xl font-semibold")
+            with ui.row().classes("items-center gap-4 shrink-0").mark(
+                "recent-heading-links"
+            ):
+                ui.link("View full gallery", "/gallery").classes("text-sm").mark(
+                    "recent-full-gallery"
+                )
+                if show_review:
+                    ui.link("Review labels", "/review").classes("text-sm").mark(
+                        "recent-review-labels"
+                    )
         refresh_after_heading = after_heading() if after_heading else None
-        with ui.row().classes("items-center gap-4"):
-            ui.link("View full gallery", "/gallery").mark("recent-full-gallery")
-            if show_review:
-                ui.link("Review labels", "/review").mark("recent-review-labels")
         with ui.row().classes("w-full items-center gap-2"):
             for species, title in {"all": "All", **species_names}.items():
                 species_buttons[species] = (
