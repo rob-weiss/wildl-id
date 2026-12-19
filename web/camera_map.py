@@ -459,7 +459,14 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             )
 
             def reset_map_view() -> None:
-                leaflet.run_map_method("setView", center, zoom)
+                if located:
+                    leaflet.run_map_method(
+                        "fitBounds",
+                        [[camera.latitude, camera.longitude] for camera in located],
+                        {"padding": [48, 48], "maxZoom": 17},
+                    )
+                else:
+                    leaflet.run_map_method("setView", center, zoom)
 
             (
                 ui.button(icon="restart_alt", on_click=reset_map_view)
@@ -557,6 +564,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             )
 
     def initialize_markers() -> None:
+        reset_map_view()
         for _, marker in markers:
             marker.run_method(
                 ":on", json.dumps("click"),

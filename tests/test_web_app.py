@@ -16,7 +16,7 @@ from importlib import import_module
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import httpx
 from nicegui import core, run, ui
@@ -1918,10 +1918,14 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             patch.object(camera_map, "fetch_wind", return_value={}),
             patch("nicegui.ui.timer"),
         ):
-            for cameras, center, zoom in (
+            for cameras, expected_method, expected_args in (
                 ([{"location_id": "North", "latitude": 48.64, "longitude": 9.01}],
-                 (48.64, 9.01), 17),
-                ([], (48.637, 9.011), 13),
+                 "fitBounds", ([[48.64, 9.01]], {"padding": [48, 48], "maxZoom": 17})),
+                ([{"location_id": "North", "latitude": 48.64, "longitude": 9.01},
+                  {"location_id": "South", "latitude": 48.60, "longitude": 8.98}],
+                 "fitBounds", ([[48.64, 9.01], [48.60, 8.98]],
+                               {"padding": [48, 48], "maxZoom": 17})),
+                ([], "setView", ((48.637, 9.011), 13)),
             ):
                 locations.write_text(json.dumps({"cameras": cameras}), encoding="utf-8")
                 for path, map_marker in (("/", "home-camera-map"), ("/map", "camera-map")):
@@ -1931,8 +1935,12 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                             reset = next(iter(user.find(marker="reset-map-view").elements))
                             leaflet.set_center((1.0, 2.0)).set_zoom(5)
                             with patch.object(leaflet, "run_map_method") as run_method:
+                                user.find(marker=map_marker).trigger("init", {})
                                 user.find(marker="reset-map-view").click()
-                            run_method.assert_called_once_with("setView", center, zoom)
+                            self.assertEqual(
+                                run_method.call_args_list,
+                                [call(expected_method, *expected_args)] * 2,
+                            )
                             self.assertIs(
                                 reset.parent_slot.parent, leaflet.parent_slot.parent
                             )
