@@ -675,6 +675,10 @@ def build_recent_notifications() -> None:
                     )
                     ui.label(topic_text).classes("select-all break-all font-medium")
                     ui.label(
+                        "Only species listed in the notification configuration "
+                        "are considered for alerts."
+                    )
+                    ui.label(
                         "Anyone with the topic can read or send notifications."
                     ).classes("text-xs text-gray-600")
 

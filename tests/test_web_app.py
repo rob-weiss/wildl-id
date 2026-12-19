@@ -1015,6 +1015,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     if isinstance(element, ui.label)
                 ]
                 self.assertIn("test-topic-123", labels)
+                self.assertIn(
+                    "Only species listed in the notification configuration are considered for alerts.",
+                    labels,
+                )
                 links = [
                     element
                     for element in menu.descendants()
