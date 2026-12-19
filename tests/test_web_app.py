@@ -1016,8 +1016,14 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 ]
                 self.assertIn("test-topic-123", labels)
                 self.assertIn(
-                    "Daily summaries include all relevant species. "
-                    "Live notifications are sent for wild boar, raccoon, and badger.",
+                    "Daily summaries cover all relevant species: "
+                    "🦡 badger, 🦊 fox, 🐇 hare, 🦦 marten, 🦝 raccoon, "
+                    "🦌 roe deer, 🐗 wild boar.",
+                    labels,
+                )
+                self.assertIn(
+                    "Live notifications are sent for: "
+                    "🦡 badger, 🦝 raccoon, 🐗 wild boar.",
                     labels,
                 )
                 links = [
@@ -1053,8 +1059,14 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     if isinstance(element, ui.label)
                 ]
                 self.assertIn(
-                    "Daily summaries include all relevant species. "
-                    "Live notifications are sent for wild boar, raccoon, and badger.",
+                    "Daily summaries cover all relevant species: "
+                    "🦡 badger, 🦊 fox, 🐇 hare, 🦦 marten, 🦝 raccoon, "
+                    "🦌 roe deer, 🐗 wild boar.",
+                    labels,
+                )
+                self.assertIn(
+                    "Live notifications are sent for: "
+                    "🦡 badger, 🦝 raccoon, 🐗 wild boar.",
                     labels,
                 )
 

@@ -7,7 +7,7 @@ Clarify on the landing page that alerts consider only species listed in the noti
 ## Design
 
 Explain the difference between the two notification types in the existing notification info menu:
-daily summaries include all relevant species, while live notifications are sent for wild boar, raccoon, and badger. Do not change notification behavior or configuration.
+daily summaries list every relevant species and live notifications list wild boar, raccoon, and badger. Show each species with its configured emoji. Do not change notification behavior or configuration.
 
 ## Approaches
 

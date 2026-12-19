@@ -649,6 +649,13 @@ def notification_config_status() -> str:
 
 def build_recent_notifications() -> None:
     topic, _ = notification_topic()
+    summary_species = ", ".join(
+        f"{species_emoji(name)} {name}" for name in sorted(species_config.RECENT_SPECIES)
+    )
+    live_species = ", ".join(
+        f"{species_emoji(name)} {name}"
+        for name in ("badger", "raccoon", "wild boar")
+    )
 
     topic_text = topic or "Notification topic is not configured."
     instructions = (
@@ -675,8 +682,11 @@ def build_recent_notifications() -> None:
                     )
                     ui.label(topic_text).classes("select-all break-all font-medium")
                     ui.label(
-                        "Daily summaries include all relevant species. "
-                        "Live notifications are sent for wild boar, raccoon, and badger."
+                        "Daily summaries cover all relevant species: "
+                        f"{summary_species}."
+                    )
+                    ui.label(
+                        f"Live notifications are sent for: {live_species}."
                     )
                     ui.label(
                         "Anyone with the topic can read or send notifications."

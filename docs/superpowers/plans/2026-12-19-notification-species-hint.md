@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Tell landing-page visitors that daily summaries cover all relevant species and live alerts cover wild boar, raccoon, and badger.
+**Goal:** Tell landing-page visitors which relevant species appear in daily summaries and which species get live alerts, with configured emojis.
 
 **Architecture:** Add one label to the existing notification setup menu in `web/app.py`. Extend the home-page test to verify that the label appears inside that menu.
 
@@ -32,11 +32,11 @@
 
 **Interfaces:**
 - Consumes: the existing `notification-setup-menu` UI and home-page test setup.
-- Produces: the exact menu label `Daily summaries include all relevant species. Live notifications are sent for wild boar, raccoon, and badger.`
+- Produces: a summary list generated from `species_config.RECENT_SPECIES` and a live list of badger, raccoon, and wild boar, each rendered with `species_emoji`.
 
 - [x] **Step 1: Add a failing assertion**
 
-Assert that the exact notification explanation appears among the labels under `notification-setup-menu` in `test_home_notification_setup_displays_configured_topic`.
+Assert that the exact relevant-species and live-notification lists appear among the labels under `notification-setup-menu` in the admin and visitor home tests.
 
 - [x] **Step 2: Run the focused test**
 
@@ -45,7 +45,7 @@ Expected: FAIL because the hint is absent.
 
 - [x] **Step 3: Add the menu label**
 
-Add the exact approved explanation to the existing menu in `web/app.py`. Do not change alert logic.
+Generate the summary list from `species_config.RECENT_SPECIES`; render both lists with `species_emoji`. Keep live species fixed to badger, raccoon, and wild boar. Do not change alert logic.
 
 - [x] **Step 4: Verify tests**
 
