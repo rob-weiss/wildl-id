@@ -675,8 +675,8 @@ def build_recent_notifications() -> None:
                     )
                     ui.label(topic_text).classes("select-all break-all font-medium")
                     ui.label(
-                        "Only species listed in the notification configuration "
-                        "are considered for alerts."
+                        "Daily summaries include all relevant species. "
+                        "Live notifications are sent for wild boar, raccoon, and badger."
                     )
                     ui.label(
                         "Anyone with the topic can read or send notifications."

@@ -6,7 +6,8 @@ Clarify on the landing page that alerts consider only species listed in the noti
 
 ## Design
 
-Add a short sentence to the existing notification info menu. Do not change notification behavior or configuration.
+Explain the difference between the two notification types in the existing notification info menu:
+daily summaries include all relevant species, while live notifications are sent for wild boar, raccoon, and badger. Do not change notification behavior or configuration.
 
 ## Approaches
 

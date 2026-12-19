@@ -1016,7 +1016,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 ]
                 self.assertIn("test-topic-123", labels)
                 self.assertIn(
-                    "Only species listed in the notification configuration are considered for alerts.",
+                    "Daily summaries include all relevant species. "
+                    "Live notifications are sent for wild boar, raccoon, and badger.",
                     labels,
                 )
                 links = [
@@ -1045,6 +1046,17 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             async with self.app_user("/") as user:
                 await user.should_see("private-topic-456")
                 await user.should_see(marker="notification-setup-menu")
+                menu = next(iter(user.find(marker="notification-setup-menu").elements))
+                labels = [
+                    element.text
+                    for element in menu.descendants()
+                    if isinstance(element, ui.label)
+                ]
+                self.assertIn(
+                    "Daily summaries include all relevant species. "
+                    "Live notifications are sent for wild boar, raccoon, and badger.",
+                    labels,
+                )
 
     async def test_home_notification_setup_reports_missing_topic(self):
         with patch.object(
