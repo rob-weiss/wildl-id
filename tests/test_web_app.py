@@ -931,6 +931,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(drawer.value)
                     self.assertTrue(drawer.props.get("mini"))
                     self.assertEqual(drawer.props.get("behavior"), "desktop")
+                    self.assertIn("@media (max-width: 640px)", user.client.head_html)
+                    self.assertIn(
+                        ".q-page-container { padding-left: 0 !important; }",
+                        user.client.head_html,
+                    )
                     theme = next(iter(user.find(kind=ui.colors).elements))
                     self.assertEqual(theme.props.get("primary"), "#214a3a")
                     self.assertIn("color: #53675d", user.client.head_html)

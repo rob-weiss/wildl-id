@@ -103,6 +103,9 @@ def add_navigation(current_path: str) -> None:
         @media (min-width: 640px) {
             .nicegui-content { padding-left: 3rem; padding-right: 3rem; }
         }
+        @media (max-width: 640px) {
+            .q-page-container { padding-left: 0 !important; }
+        }
         a:not(.q-item):not(.q-btn) { color: #53675d; }
         a:not(.q-item):not(.q-btn):hover { color: #214a3a; }
         .palette-warning, .status-warning {
