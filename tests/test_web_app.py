@@ -1909,6 +1909,49 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 chart = next(iter(user.find(marker="forecast-fox").elements))
                 self.assertEqual(len(chart.options["series"][0]["data"]), 24)
 
+    async def test_map_reset_restores_initial_view_on_both_pages(self):
+        from web import camera_map
+
+        locations = self.root / "camera_locations.json"
+        with (
+            patch.dict(os.environ, {"WILDL_ID_CAMERA_LOCATIONS": str(locations)}),
+            patch.object(camera_map, "fetch_wind", return_value={}),
+            patch("nicegui.ui.timer"),
+        ):
+            for cameras, center, zoom in (
+                ([{"location_id": "North", "latitude": 48.64, "longitude": 9.01}],
+                 (48.64, 9.01), 17),
+                ([], (48.637, 9.011), 13),
+            ):
+                locations.write_text(json.dumps({"cameras": cameras}), encoding="utf-8")
+                for path, map_marker in (("/", "home-camera-map"), ("/map", "camera-map")):
+                    with self.subTest(path=path, cameras=cameras):
+                        async with self.app_user(path) as user:
+                            leaflet = next(iter(user.find(marker=map_marker).elements))
+                            reset = next(iter(user.find(marker="reset-map-view").elements))
+                            leaflet.set_center((1.0, 2.0)).set_zoom(5)
+                            with patch.object(leaflet, "run_map_method") as run_method:
+                                user.find(marker="reset-map-view").click()
+                            run_method.assert_called_once_with("setView", center, zoom)
+                            self.assertIs(
+                                reset.parent_slot.parent, leaflet.parent_slot.parent
+                            )
+
+    async def test_map_isolated_from_navigation_stacking(self):
+        from web import camera_map
+
+        with (
+            patch.object(camera_map, "fetch_wind", return_value={}),
+            patch("nicegui.ui.timer"),
+        ):
+            for path, marker in (("/", "home-camera-map"), ("/map", "camera-map")):
+                with self.subTest(path=path):
+                    async with self.app_user(path) as user:
+                        leaflet = next(iter(user.find(marker=marker).elements))
+                        self.assertEqual(
+                            leaflet.parent_slot.parent.style.get("isolation"), "isolate"
+                        )
+
     async def test_camera_map_shows_satellite_cameras_and_wind_slider(self):
         import pandas as pd
         from nicegui import ui as nicegui_ui

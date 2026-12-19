@@ -449,11 +449,25 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             "<style>.leaflet-container img.camera-map-tile "
             "{ outline: 1px solid transparent; }</style>"
         )
-        leaflet = (
-            ui.leaflet(center=center, zoom=zoom, options={"attributionControl": False})
-            .classes("w-full h-80 sm:h-96" if compact else "w-full h-[60vh] min-h-80")
-            .mark("home-camera-map" if compact else "camera-map")
-        )
+        with ui.element("div").classes("w-full").style(
+            "position: relative; isolation: isolate"
+        ):
+            leaflet = (
+                ui.leaflet(center=center, zoom=zoom, options={"attributionControl": False})
+                .classes("w-full h-80 sm:h-96" if compact else "w-full h-[60vh] min-h-80")
+                .mark("home-camera-map" if compact else "camera-map")
+            )
+
+            def reset_map_view() -> None:
+                leaflet.run_map_method("setView", center, zoom)
+
+            (
+                ui.button(icon="restart_alt", on_click=reset_map_view)
+                .props('round dense color=white text-color=grey-9 aria-label="Reset map view"')
+                .style("position: absolute; top: 10px; right: 10px; z-index: 1000")
+                .mark("reset-map-view")
+                .tooltip("Reset map view")
+            )
         leaflet.clear_layers()
         leaflet.tile_layer(
             url_template=SATELLITE_TILES,
