@@ -30,9 +30,17 @@ test('returns every label when the map cannot fit them', () => {
   assert.ok(placed.every(label => Number.isFinite(label.x) && Number.isFinite(label.y)));
 });
 
-test('positions visible tooltips using the Leaflet tooltip API', () => {
+test('connects each visible tooltip to its marker and follows map movement', () => {
   const vm = require('node:vm');
   const fs = require('node:fs');
+  const makeElement = () => ({
+    style: {},
+    attributes: {},
+    children: [],
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    appendChild(child) { this.children.push(child); },
+    replaceChildren(...children) { this.children = children; },
+  });
   const tooltip = {
     options: {offset: [0, 0]},
     getElement: () => ({getBoundingClientRect: () => ({width: 80, height: 30})}),
@@ -44,20 +52,39 @@ test('positions visible tooltips using the Leaflet tooltip API', () => {
     getLatLng: () => ({}),
   };
   let visible = false;
+  let markerX = 100;
+  const pane = makeElement();
+  const handlers = {};
   const map = {
     getContainer: () => ({classList: {
       contains: () => visible,
       toggle: (_, value) => { visible = value; },
     }}),
     eachLayer: callback => callback(marker),
-    latLngToContainerPoint: () => ({x: 100, y: 100}),
+    latLngToContainerPoint: () => ({x: markerX, y: 100}),
+    containerPointToLayerPoint: () => ({x: 0, y: 0}),
     getSize: () => ({x: 300, y: 300}),
-    on: () => {},
+    createPane: () => pane,
+    on: (names, callback) => names.split(' ').forEach(name => { handlers[name] = callback; }),
   };
-  const context = {window: {}, document: {}, requestAnimationFrame: callback => callback()};
+  const context = {
+    window: {},
+    document: {createElementNS: () => makeElement()},
+    requestAnimationFrame: callback => callback(),
+  };
   vm.runInNewContext(fs.readFileSync(require.resolve('../web/camera_map_labels.js'), 'utf8'), context);
   context.window.installSeatLabels(map);
   map.seatLabels.setVisible(true);
   assert.equal(tooltip.updated, true);
   assert.notDeepEqual(Array.from(tooltip.options.offset), [0, 0]);
+  const svg = pane.children[0];
+  assert.equal(svg.children.length, 1);
+  const line = svg.children[0].children[0].attributes;
+  assert.deepEqual([line.x1, line.y1, line.x2, line.y2], ['100', '100', '100', '90']);
+
+  markerX = 150;
+  handlers.move();
+  assert.equal(svg.children[0].children[0].attributes.x1, '150');
+  map.seatLabels.setVisible(false);
+  assert.equal(svg.style.display, 'none');
 });

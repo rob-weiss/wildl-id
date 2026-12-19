@@ -41,6 +41,15 @@ if (typeof module !== 'undefined') module.exports = {layoutSeatLabels};
 if (typeof window !== 'undefined') {
   window.installSeatLabels = function (map) {
     if (map.seatLabels) return;
+    const pane = map.createPane('seatLabelConnectors');
+    pane.style.zIndex = '625';
+    pane.style.pointerEvents = 'none';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.position = 'absolute';
+    svg.style.pointerEvents = 'none';
+    svg.style.display = 'none';
+    pane.appendChild(svg);
     let scheduled = false;
     const arrange = () => {
       scheduled = false;
@@ -57,6 +66,12 @@ if (typeof window !== 'undefined') {
       });
       const size = map.getSize();
       const positions = layoutSeatLabels(entries, {width: size.x, height: size.y});
+      const origin = map.containerPointToLayerPoint([0, 0]);
+      svg.style.left = `${origin.x}px`;
+      svg.style.top = `${origin.y}px`;
+      svg.setAttribute('width', size.x);
+      svg.setAttribute('height', size.y);
+      const connectors = [];
       entries.forEach((entry, index) => {
         const position = positions[index];
         entry.tooltip.options.offset = [
@@ -64,7 +79,19 @@ if (typeof window !== 'undefined') {
           position.y + position.height / 2 - entry.y,
         ];
         entry.tooltip.update();
+        const x = Math.max(position.x, Math.min(entry.x, position.x + position.width));
+        const y = Math.max(position.y, Math.min(entry.y, position.y + position.height));
+        const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        for (const [stroke, width] of [['#222', 4], ['#fff', 2]]) {
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          for (const [name, value] of Object.entries({
+            x1: entry.x, y1: entry.y, x2: x, y2: y, stroke, 'stroke-width': width,
+          })) line.setAttribute(name, value);
+          group.appendChild(line);
+        }
+        connectors.push(group);
       });
+      svg.replaceChildren(...connectors);
     };
     const schedule = () => {
       if (!scheduled) {
@@ -72,10 +99,11 @@ if (typeof window !== 'undefined') {
         requestAnimationFrame(arrange);
       }
     };
-    map.on('moveend zoomend resize tooltipopen', schedule);
+    map.on('move zoom moveend zoomend resize tooltipopen', schedule);
     map.seatLabels = {
       setVisible(visible) {
         map.getContainer().classList.toggle('map-labels-visible', visible);
+        svg.style.display = visible ? '' : 'none';
         schedule();
       },
     };
