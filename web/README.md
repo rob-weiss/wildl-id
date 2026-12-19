@@ -503,8 +503,9 @@ minute and wind refreshes every 15 minutes. Click a camera marker or its label
 on either map to open the gallery filtered to that exact location and rolling
 sighting window. When sightings are off, the gallery filters only by location.
 Seat labels are hidden by default. Use the label button beside the reset button
-to show or hide them. Lines connect labels to their markers. Labels are arranged
-to reduce overlap, which can still occur when space is limited.
+to show or hide them. Speech-bubble labels attach directly to their markers and
+are arranged to reduce overlap, which can still occur when space is limited.
+View and wind indicators keep their on-screen size when zooming.
 
 Open `/map` for camera locations on Esri World Imagery satellite tiles.
 Site labels include one emoji per relevant species seen within the

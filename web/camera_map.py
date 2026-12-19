@@ -451,7 +451,35 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             "<style>.leaflet-container img.camera-map-tile "
             "{ outline: 1px solid transparent; }"
             ".leaflet-container:not(.map-labels-visible) .seat-map-label "
-            "{ visibility: hidden; pointer-events: none; }</style>"
+            "{ visibility: hidden; pointer-events: none; }"
+            ".leaflet-tooltip.seat-map-label::before "
+            "{ content: ''; position: absolute; background: #fff; border: 0; }"
+            '.seat-map-label[data-seat-direction="n"]::before '
+            "{ width: 14px; height: 7px; left: calc(50% - 7px); bottom: -7px; "
+            "clip-path: polygon(0 0, 100% 0, 50% 100%); }"
+            '.seat-map-label[data-seat-direction="s"]::before '
+            "{ width: 14px; height: 7px; left: calc(50% - 7px); top: -7px; "
+            "clip-path: polygon(50% 0, 100% 100%, 0 100%); }"
+            '.seat-map-label[data-seat-direction="e"]::before '
+            "{ width: 7px; height: 14px; left: -7px; top: calc(50% - 7px); "
+            "clip-path: polygon(0 50%, 100% 0, 100% 100%); }"
+            '.seat-map-label[data-seat-direction="w"]::before '
+            "{ width: 7px; height: 14px; right: -7px; top: calc(50% - 7px); "
+            "clip-path: polygon(0 0, 100% 50%, 0 100%); }"
+            '.seat-map-label[data-seat-direction="ne"]::before, '
+            '.seat-map-label[data-seat-direction="nw"]::before, '
+            '.seat-map-label[data-seat-direction="se"]::before, '
+            '.seat-map-label[data-seat-direction="sw"]::before '
+            "{ width: 14px; height: 14px; }"
+            '.seat-map-label[data-seat-direction="ne"]::before '
+            "{ left: -7px; bottom: -7px; clip-path: polygon(0 100%, 50% 0, 100% 50%); }"
+            '.seat-map-label[data-seat-direction="nw"]::before '
+            "{ right: -7px; bottom: -7px; clip-path: polygon(100% 100%, 50% 0, 0 50%); }"
+            '.seat-map-label[data-seat-direction="se"]::before '
+            "{ left: -7px; top: -7px; clip-path: polygon(0 0, 100% 50%, 50% 100%); }"
+            '.seat-map-label[data-seat-direction="sw"]::before '
+            "{ right: -7px; top: -7px; clip-path: polygon(100% 0, 0 50%, 50% 100%); }"
+            "</style>"
         )
         labels_version = hashlib.sha256(
             Path(__file__).with_name("camera_map_labels.js").read_bytes()
@@ -663,6 +691,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                                 "fillColor": colour,
                                 "fillOpacity": 0.3,
                                 "interactive": False,
+                                "seatIndicator": [camera.latitude, camera.longitude],
                             },
                         ],
                     )
@@ -691,6 +720,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                         name="polyline",
                         args=[shaft, {
                             "color": WIND_ARROW_COLOUR, "weight": 3, "interactive": False,
+                            "seatIndicator": [camera.latitude, camera.longitude],
                         }],
                     )
                 )
@@ -705,6 +735,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                                 "fillColor": WIND_ARROW_COLOUR,
                                 "fillOpacity": 1,
                                 "interactive": False,
+                                "seatIndicator": [camera.latitude, camera.longitude],
                             },
                         ],
                     )
@@ -727,6 +758,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                             "fillColor": WIND_ARC_COLOUR,
                             "fillOpacity": 0.35,
                             "interactive": False,
+                            "seatIndicator": [camera.latitude, camera.longitude],
                         },
                     ],
                 )

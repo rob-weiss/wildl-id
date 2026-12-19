@@ -1947,7 +1947,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         asset = await client.get(match.group(1))
                         self.assertEqual(asset.status_code, 200)
                         self.assertEqual(asset.headers["cache-control"], "no-store")
-                        self.assertIn(b"seatLabelConnectors", asset.content)
+                        self.assertIn(b"installSeatLabels", asset.content)
                         version = hashlib.sha256(asset.content).hexdigest()[:16]
                         self.assertTrue(match.group(1).endswith(f"?v={version}"))
 
@@ -2048,6 +2048,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 kinds = [layer.to_dict()["type"] for layer in leaflet.layers]
                 self.assertEqual(kinds.count("polyline"), 1)
                 self.assertEqual(kinds.count("polygon"), 2)
+                for layer in leaflet.layers:
+                    shape = layer.to_dict()
+                    if shape["type"] in ("polyline", "polygon"):
+                        self.assertEqual(shape["args"][1]["seatIndicator"], [48.64, 9.01])
                 self.assertEqual(kinds[:2], ["tileLayer", "circleMarker"])
                 self.assertIn("World_Imagery", leaflet.layers[0].url_template)
                 self.assertEqual(leaflet.layers[0].options["className"], "camera-map-tile")
@@ -2319,6 +2323,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     if layer.to_dict()["type"] == "polygon"
                 ]
                 self.assertEqual(len(polygons), 2)
+                for polygon in polygons:
+                    self.assertEqual(
+                        polygon.to_dict()["args"][1]["seatIndicator"],
+                        [camera.latitude, camera.longitude],
+                    )
                 arc = polygons[-1].to_dict()
                 self.assertEqual(
                     arc["args"][0],
