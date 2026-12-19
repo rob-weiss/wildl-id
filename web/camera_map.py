@@ -1,6 +1,7 @@
 """Satellite map of camera locations with the Open-Meteo wind forecast."""
 
 import csv
+import hashlib
 import html
 import json
 import math
@@ -452,7 +453,12 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             ".leaflet-container:not(.map-labels-visible) .seat-map-label "
             "{ visibility: hidden; pointer-events: none; }</style>"
         )
-        ui.add_head_html('<script src="/assets/camera-map-labels.js"></script>')
+        labels_version = hashlib.sha256(
+            Path(__file__).with_name("camera_map_labels.js").read_bytes()
+        ).hexdigest()[:16]
+        ui.add_head_html(
+            f'<script src="/assets/camera-map-labels.js?v={labels_version}"></script>'
+        )
         with ui.element("div").classes("w-full").style(
             "position: relative; isolation: isolate"
         ):

@@ -1,5 +1,6 @@
 import asyncio
 import csv
+import hashlib
 import json
 import os
 import re
@@ -1926,6 +1927,29 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(button.props.get("aria-pressed"), "true")
                         user.find(marker="toggle-map-labels").click()
                         self.assertEqual(button.props.get("aria-pressed"), "false")
+
+    async def test_map_pages_load_current_label_script_without_stale_caching(self):
+        from web import camera_map
+
+        with (
+            patch.object(camera_map, "fetch_wind", return_value={}),
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.http_client() as client:
+                for path in ("/", "/map"):
+                    with self.subTest(path=path):
+                        page = await client.get(path)
+                        match = re.search(
+                            r'<script src="(/assets/camera-map-labels\.js\?v=[0-9a-f]{16})"></script>',
+                            page.text,
+                        )
+                        self.assertIsNotNone(match)
+                        asset = await client.get(match.group(1))
+                        self.assertEqual(asset.status_code, 200)
+                        self.assertEqual(asset.headers["cache-control"], "no-store")
+                        self.assertIn(b"seatLabelConnectors", asset.content)
+                        version = hashlib.sha256(asset.content).hexdigest()[:16]
+                        self.assertTrue(match.group(1).endswith(f"?v={version}"))
 
     async def test_map_reset_restores_initial_view_on_both_pages(self):
         from web import camera_map
