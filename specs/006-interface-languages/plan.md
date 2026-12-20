@@ -24,6 +24,7 @@ structured data and track independent destination outcomes.
 - Preserve date order, punctuation, time format and Berlin time zone.
 - Keep visitor mode read-only and existing localhost bindings.
 - Never commit, log or print real topic names.
+- Keep `LANGUAGE_UI_ENABLED` false until interface translations are complete.
 - Migrate the current sender to its private file before disabling notifications.
 - Do not delete the old topic or secret until the replacement is verified.
 - Do not send test messages to real ntfy topics.
@@ -80,6 +81,7 @@ dependencies; no forecasting assumptions change. Recheck after implementation.
 - [ ] Add a validated browser language cookie and selector. Store only an
   allowlisted language value; preserve local paths safely on reload.
 - [ ] Test page navigation, persistence and concurrent language isolation.
+- [ ] Keep the selector gated; Task 3 enables it after translations are complete.
 
 ### Task 3: Translate interface and format dates
 
@@ -97,6 +99,7 @@ dependencies; no forecasting assumptions change. Recheck after implementation.
 - [ ] Translate month abbreviations while preserving each existing date layout.
 - [ ] Scope generated charts and cached output by language where needed;
   test simultaneous clients and refreshes.
+- [ ] Enable the selector only after the translated interface is verified.
 - [ ] Run the related gallery, review, chart, map, ballistics and web tests.
 
 ### Task 4: Localised notification delivery

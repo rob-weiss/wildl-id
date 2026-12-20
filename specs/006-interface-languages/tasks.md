@@ -13,9 +13,9 @@
 - [x] T003 Add failing tests for file-based single-topic reads and disabled alert delivery in `tests/test_push_alerts.py`.
 - [x] T004 Switch current topic lookup to the existing private file and add an explicit notification disable switch in `src/alerting/push_alerts.py`.
 - [x] T005 Disable notifications during migration in `config/push-alerts.json`, then verify startup with `linux/start.py`.
-- [ ] T006 Add catalogue validation and fallback tests in `tests/test_i18n.py` for Catalogue entry constraints in `data-model.md`.
-- [ ] T007 Implement shared catalogue lookup and placeholder validation in `src/i18n.py` and `config/translations.json`.
-- [ ] T008 Package the shared catalogue and module in `web/Dockerfile` and `compose.yaml`.
+- [x] T006 Add catalogue validation and fallback tests in `tests/test_i18n.py` for Catalogue entry constraints in `data-model.md`.
+- [x] T007 Implement shared catalogue lookup and placeholder validation in `src/i18n.py` and `config/translations.json`.
+- [x] T008 Package the shared catalogue and module in `web/Dockerfile` and `compose.yaml`.
 
 ## Phase 3: User Story 1 - Select an interface language
 
@@ -24,8 +24,8 @@
 **Independent test**: Two browsers select different languages in both app modes,
 reload and navigate; each retains the right interface language and date layout.
 
-- [ ] T009 [US1] Test language persistence, independent clients and invalid language handling in `tests/test_web_app.py`.
-- [ ] T010 [US1] Add per-browser allowlisted Language handling from `data-model.md` and the selector in `web/app.py`.
+- [x] T009 [US1] Test language persistence, independent clients and invalid language handling in `tests/test_web_app.py`.
+- [ ] T010 [US1] Complete per-browser allowlisted Language handling from `data-model.md` and enable the selector in `web/app.py` after translations are complete.
 - [ ] T011 [US1] Test translated month abbreviations with unchanged date layouts in `tests/test_label_data.py`.
 - [ ] T012 [US1] Add locale-aware month names without changing stored timestamps in `src/labelling/label_data.py`.
 - [ ] T013 [US1] Translate navigation, home, status and accessibility text in `web/app.py` and `config/translations.json`.

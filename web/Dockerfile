@@ -19,7 +19,7 @@ COPY src/visualisation/evaluate_labels.py ./src/visualisation/
 COPY src/alerting/notification_log.py src/alerting/push_alerts.py src/alerting/topic_settings.py ./src/alerting/
 COPY src/background/job_control.py src/background/state_storage.py ./src/background/
 COPY src/forecasting/astronomy.py src/forecasting/weather.py src/forecasting/activity.py ./src/forecasting/
-COPY src/visits.py ./src/
+COPY src/visits.py src/i18n.py ./src/
 
 FROM python:3.14-slim AS runtime
 
@@ -40,8 +40,8 @@ COPY --from=builder --chown=app:app /app/src/visualisation /app/src/visualisatio
 COPY --from=builder --chown=app:app /app/src/alerting /app/src/alerting
 COPY --from=builder --chown=app:app /app/src/background /app/src/background
 COPY --from=builder --chown=app:app /app/src/forecasting /app/src/forecasting
-COPY --from=builder --chown=app:app /app/src/visits.py /app/src/visits.py
-COPY --chown=app:app config/ballistics.json config/camera_locations.json config/game_species.json config/huntable_species.json config/relevant_species.json config/species_emojis.json /app/config/
+COPY --from=builder --chown=app:app /app/src/visits.py /app/src/i18n.py /app/src/
+COPY --chown=app:app config/ballistics.json config/camera_locations.json config/game_species.json config/huntable_species.json config/relevant_species.json config/species_emojis.json config/translations.json /app/config/
 COPY --chown=app:app docs/assets /app/docs/assets
 
 USER app:app

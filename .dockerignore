@@ -21,11 +21,14 @@ config/*
 !config/huntable_species.json
 !config/relevant_species.json
 !config/species_emojis.json
+!config/translations.json
 !src/
 !src/visits.py
+!src/i18n.py
 !src/alerting/
 !src/alerting/notification_log.py
 !src/alerting/push_alerts.py
+!src/alerting/topic_settings.py
 !src/background/
 !src/background/job_control.py
 !src/background/state_storage.py

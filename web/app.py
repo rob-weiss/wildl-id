@@ -1,5 +1,6 @@
 import csv
 import html
+import json
 import logging
 import os
 import re
@@ -7,10 +8,11 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from nicegui import ui
+from nicegui import context, ui
+from src import i18n
 from src.alerting import notification_log, push_alerts
 from src.alerting.push_alerts import CAMERA_TIME
 from src.background import job_control
@@ -45,6 +47,23 @@ logger = logging.getLogger(__name__)
 LOCAL_TIMEZONE = ZoneInfo("Europe/Berlin")
 ASSETS_DIRECTORY = Path(__file__).resolve().parent.parent / "docs" / "assets"
 NOTIFICATION_TOPIC_FILE = Path(__file__).resolve().parent.parent / "config" / "ntfy-topic"
+TRANSLATIONS = i18n.load_catalogue()
+LANGUAGE_COOKIE = "wildl_language"
+LANGUAGE_UI_ENABLED = False
+
+
+@app.post("/language/{language}")
+def set_language(language: str, request: Request) -> Response:
+    if not LANGUAGE_UI_ENABLED:
+        raise HTTPException(status_code=404)
+    if language not in i18n.LANGUAGES:
+        raise HTTPException(status_code=422, detail="Unsupported language")
+    response = Response(status_code=204)
+    response.set_cookie(
+        LANGUAGE_COOKIE, language, max_age=365 * 24 * 60 * 60,
+        httponly=True, samesite="lax", secure=request.url.scheme == "https",
+    )
+    return response
 
 
 @app.get("/assets/wildl-id-logo.svg")
@@ -96,6 +115,10 @@ def add_brand_logo() -> None:
 
 
 def add_navigation(current_path: str) -> None:
+    language = (
+        i18n.language_or_default(context.client.request.cookies.get(LANGUAGE_COOKIE))
+        if LANGUAGE_UI_ENABLED else i18n.DEFAULT_LANGUAGE
+    )
     ui.colors(primary="#214a3a", positive=GREEN, warning=GOLD, negative=RED)
     ui.add_head_html('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">')
     ui.add_head_html(
@@ -244,6 +267,9 @@ def add_navigation(current_path: str) -> None:
             ):
                 if VISITOR_MODE and target in {"/review", "/status"}:
                     continue
+                if target in {"/", "/gallery"}:
+                    key = "navigation.home" if target == "/" else "navigation.gallery"
+                    title = TRANSLATIONS.translate(language, key)
                 with (
                     ui.item()
                     .props(f'href="{target}" clickable aria-label="{title}"')
@@ -281,6 +307,26 @@ def add_navigation(current_path: str) -> None:
             ui.link(
                 "GitHub", "https://github.com/rob-weiss/wildl-id", new_tab=True
             ).props("rel='noopener noreferrer'")
+            if LANGUAGE_UI_ENABLED:
+                async def change_language(event) -> None:
+                    selected = event.value
+                    if selected not in i18n.LANGUAGES:
+                        raise ValueError("Unsupported language")
+                    await ui.run_javascript(
+                        "(async () => {"
+                        f"const response = await fetch('/language/' + {json.dumps(selected)}, "
+                        "{method: 'POST'});"
+                        "if (!response.ok) throw new Error('Language change failed');"
+                        "window.location.reload();"
+                        "})()"
+                    )
+
+                ui.select(
+                    {"en-GB": "British English", "de": "Deutsch", "swabian": "Schwäbisch"},
+                    value=language,
+                    label=TRANSLATIONS.translate(language, "language.label"),
+                    on_change=change_language,
+                ).mark("language-selector")
 
 
 @app.get("/health")

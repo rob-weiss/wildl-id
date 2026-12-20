@@ -78,6 +78,7 @@ services:
           create_host_path: false
       - ./config/relevant_species.json:/app/config/relevant_species.json:ro
       - ./config/species_emojis.json:/app/config/species_emojis.json:ro
+      - ./config/translations.json:/app/config/translations.json:ro
     networks:
       - visitor
 

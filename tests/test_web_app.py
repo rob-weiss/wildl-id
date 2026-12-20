@@ -41,6 +41,27 @@ class NotificationConfigurationTests(unittest.TestCase):
                 self.assertEqual(web_app.notification_config_status(), "disabled")
 
 
+class LanguagePreferenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_language_cookie_is_per_browser_and_rejects_unknown_values(self):
+        async with (
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=web_app.app), base_url="http://test"
+            ) as first,
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=web_app.app), base_url="http://test"
+            ) as second,
+        ):
+            self.assertEqual((await first.post("/language/de")).status_code, 404)
+            with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
+                response = await first.post("/language/de")
+                self.assertEqual(response.status_code, 204)
+                self.assertEqual(first.cookies.get("wildl_language"), "de")
+                self.assertIsNone(second.cookies.get("wildl_language"))
+                invalid = await second.post("/language/invalid")
+                self.assertEqual(invalid.status_code, 422)
+                self.assertIsNone(second.cookies.get("wildl_language"))
+
+
 class VisitorComposeTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose is required")
     def test_visitor_is_separate_and_has_no_writable_bind_mounts(self):
@@ -290,6 +311,25 @@ class FakeFilteredPlotRunStore:
 
 
 class WebAppTests(unittest.IsolatedAsyncioTestCase):
+    async def test_navigation_uses_the_browser_language(self):
+        with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
+            async with self.http_client() as english:
+                async with httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=web_app.app),
+                    base_url="http://test",
+                ) as german:
+                    self.assertEqual((await german.post("/language/de")).status_code, 204)
+                    english_user, german_user = User(english), User(german)
+                    await english_user.open("/status")
+                    await german_user.open("/status")
+                    await english_user.should_see("Language")
+                    await english_user.should_see("Gallery")
+                    await german_user.should_see("Sprache")
+                    await german_user.should_see("Galerie")
+                    await german_user.open("/chat")
+                    await german_user.should_see("Sprache")
+                    await english_user.should_see("Gallery")
+
     async def test_chat_gallery_link_opens_matching_filters_in_both_modes(self):
         self.write_csv(
             ["location_id", "image_file", "class", "timestamp_exif"],

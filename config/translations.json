@@ -1,0 +1,15 @@
+{
+  "language.label": {
+    "en-GB": "Language",
+    "de": "Sprache",
+    "swabian": "Schprach"
+  },
+  "navigation.home": {
+    "en-GB": "Home",
+    "de": "Startseite"
+  },
+  "navigation.gallery": {
+    "en-GB": "Gallery",
+    "de": "Galerie"
+  }
+}
