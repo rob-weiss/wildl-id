@@ -11,10 +11,14 @@ following redirects. An Access redirect triggers a reload to show the login;
 otherwise socket.io keeps retrying without an unnecessary page reload.
 """
 
+import json
+
+from src import i18n
+
 RECOVERY_DELAY_MS = 10_000
 CHECK_INTERVAL_MS = 2_000
 
-CONNECTION_RECOVERY_SCRIPT = f"""
+_CONNECTION_RECOVERY_SCRIPT = f"""
 (() => {{
   const RECOVERY_DELAY_MS = {RECOVERY_DELAY_MS};
   let disconnectedSince = null;
@@ -51,7 +55,7 @@ CONNECTION_RECOVERY_SCRIPT = f"""
     if (!popup) return;
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Reload page";
+    button.textContent = window.wildlReloadPageLabel;
     button.className = "connection-reload-button";
     button.addEventListener("click", () => window.location.reload());
     popup.appendChild(button);
@@ -69,7 +73,18 @@ CONNECTION_RECOVERY_SCRIPT = f"""
 }})();
 """
 
-CONNECTION_RECOVERY_HEAD_HTML = f"""<style>
+
+def connection_recovery_script(language: str = i18n.DEFAULT_LANGUAGE) -> str:
+    label = i18n.default_catalogue().translate(language, "connection.reload")
+    encoded = json.dumps(label).replace("<", "\\u003c")
+    return f"window.wildlReloadPageLabel = {encoded};\n{_CONNECTION_RECOVERY_SCRIPT}"
+
+
+CONNECTION_RECOVERY_SCRIPT = connection_recovery_script()
+
+
+def connection_recovery_head_html(language: str = i18n.DEFAULT_LANGUAGE) -> str:
+    return f"""<style>
 .connection-reload-button {{
     align-self: flex-start;
     border: 1px solid #214a3a;
@@ -82,4 +97,7 @@ CONNECTION_RECOVERY_HEAD_HTML = f"""<style>
     pointer-events: auto;
 }}
 </style>
-<script>{CONNECTION_RECOVERY_SCRIPT}</script>"""
+<script>{connection_recovery_script(language)}</script>"""
+
+
+CONNECTION_RECOVERY_HEAD_HTML = connection_recovery_head_html()

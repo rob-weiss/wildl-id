@@ -42,6 +42,15 @@ class NotificationConfigurationTests(unittest.TestCase):
 
 
 class LanguagePreferenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_recovery_button_uses_the_browsers_language(self):
+        with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=web_app.app), base_url="http://test"
+            ) as client:
+                await client.post("/language/de")
+                response = await client.get("/chat")
+                self.assertIn('window.wildlReloadPageLabel = "Seite neu laden";', response.text)
+
     async def test_language_cookie_is_per_browser_and_rejects_unknown_values(self):
         async with (
             httpx.AsyncClient(
@@ -203,6 +212,7 @@ global.fetch = async (url, options) => {
   }
   if (scenario.clickButton) popup.children[0].click();
   result.buttons = popup.children.length;
+  result.buttonText = popup.children[0].textContent;
   console.log(JSON.stringify(result));
 })();
 """
@@ -210,19 +220,35 @@ global.fetch = async (url, options) => {
 
 @unittest.skipIf(shutil.which("node") is None, "Node.js is required")
 class ConnectionRecoveryScriptTests(unittest.TestCase):
-    def run_script(self, **scenario):
-        from web.connection_recovery import CONNECTION_RECOVERY_SCRIPT
+    def run_script(self, language="en-GB", **scenario):
+        from web.connection_recovery import connection_recovery_script
 
         scenario = {"connected": False, "probe": "ok"} | scenario
         result = subprocess.run(
             ["node", "-e", CONNECTION_RECOVERY_HARNESS, json.dumps(scenario)],
-            input=CONNECTION_RECOVERY_SCRIPT,
+            input=connection_recovery_script(language),
             capture_output=True,
             text=True,
             timeout=10,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
+
+    def test_reload_button_uses_page_language(self):
+        self.assertEqual(self.run_script(language="de")["buttonText"], "Seite neu laden")
+        self.assertEqual(self.run_script(language="swabian")["buttonText"], "Seit neu lada")
+        self.assertEqual(self.run_script()["buttonText"], "Reload page")
+
+    def test_reload_label_is_safe_inside_a_script_element(self):
+        from web.connection_recovery import connection_recovery_script
+
+        text = 'Neu "</script><img src=x>"'
+        catalogue = web_app.i18n.Catalogue(
+            {"connection.reload": {"en-GB": "Reload page", "de": text}}
+        )
+        with patch.object(web_app.i18n, "default_catalogue", return_value=catalogue):
+            self.assertNotIn("</script>", connection_recovery_script("de"))
+            self.assertEqual(self.run_script(language="de")["buttonText"], text)
 
     def test_reloads_when_access_redirects_after_prolonged_disconnect(self):
         result = self.run_script(probe="redirect")

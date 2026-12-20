@@ -4,6 +4,11 @@
     "de": "Sprache",
     "swabian": "Schprach"
   },
+  "connection.reload": {
+    "en-GB": "Reload page",
+    "de": "Seite neu laden",
+    "swabian": "Seit neu lada"
+  },
   "navigation.expand": {
     "en-GB": "Expand navigation",
     "de": "Navigation ausklappen",
