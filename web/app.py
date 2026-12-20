@@ -421,7 +421,7 @@ async def home_page() -> None:
             language=language,
         )
         ui.timer(5, progress_refresh, immediate=False)
-        await build_best_seats(DEFAULT_CSV)
+        await build_best_seats(DEFAULT_CSV, language)
         build_hunting_seasons(language)
         build_recent_notifications()
 
@@ -950,7 +950,7 @@ def sightings_chat_page() -> None:
 async def camera_map_page() -> None:
     add_navigation("/map")
     add_brand_logo()
-    await build_camera_map_page(DEFAULT_CSV)
+    await build_camera_map_page(DEFAULT_CSV, current_language())
 
 
 @ui.page("/ballistics", response_timeout=60)

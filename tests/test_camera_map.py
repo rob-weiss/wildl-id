@@ -57,6 +57,15 @@ class CameraMapTests(unittest.TestCase):
         self.assertIn('aria-label="badger"', label)
         self.assertEqual(label.count('data-species="fox"'), 1)
 
+    def test_map_labels_translate_without_changing_species_identifiers(self):
+        camera = camera_map.Camera("A", 48.6, 9.0)
+        label = camera_map.sighting_marker_label(camera, ("fox",), language="de")
+        self.assertIn('data-species="fox"', label)
+        self.assertIn('aria-label="Fuchs"', label)
+        self.assertEqual(camera_map.compass(90, "de"), "O")
+        self.assertEqual(camera_map.compass(45, "swabian"), "NO")
+        self.assertEqual(camera_map.compass(90), "E")
+
     def write_locations(self, cameras):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

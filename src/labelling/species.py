@@ -115,3 +115,24 @@ def pluralize_species(label, count):
     ):
         return f"{label[:-1]}ies"
     return f"{label}s"
+
+
+def species_name(label, language="en-GB"):
+    from src import i18n
+
+    label = str(label).strip()
+    catalogue = i18n.default_catalogue()
+    key = f"species.{label.casefold()}"
+    if i18n.language_or_default(language) != "en-GB" and key in catalogue:
+        return catalogue.translate(language, key)
+    return label
+
+
+def species_count(label, count, language="en-GB"):
+    from src import i18n
+
+    catalogue = i18n.default_catalogue()
+    key = f"species_count.{str(label).strip().casefold()}"
+    if key in catalogue:
+        return catalogue.plural(language, key, count)
+    return f"{count} {pluralize_species(label, count)}"

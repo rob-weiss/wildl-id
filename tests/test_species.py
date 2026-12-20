@@ -1,6 +1,8 @@
 import io
 import json
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from importlib import import_module
@@ -14,6 +16,20 @@ species = import_module("src.labelling.species")
 
 
 class RelevantSpeciesTests(unittest.TestCase):
+    def test_standalone_species_import_does_not_require_repo_on_pythonpath(self):
+        subprocess.run(
+            [
+                sys.executable, "-I", "-c",
+                "import sys; sys.path.insert(0, sys.argv[1]); "
+                "from species import normalize_species; "
+                "assert normalize_species('FOX') == 'fox'",
+                str(Path(species.__file__).parent),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
     def test_emoji_config_supports_custom_species_and_fallback(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "species_emojis.json"

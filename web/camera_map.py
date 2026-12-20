@@ -16,13 +16,15 @@ from pathlib import Path
 from unicodedata import normalize
 
 import pandas as pd
+from src import i18n
 from src.labelling.colours import GOLD, GREEN, RED
 from src.labelling.label_data import format_datetime, load_rows
 from src.labelling.review_labels import DEFAULT_CSV
 from src.labelling.species import (
     RECENT_SPECIES,
-    pluralize_species,
+    species_count,
     species_emoji,
+    species_name,
 )
 from src.visits import CAMERA_TIMEZONE, exif_datetime
 
@@ -158,16 +160,17 @@ def recent_sighting_counts_by_location(rows, days, now=None):
     }
 
 
-def sighting_icons(species):
+def sighting_icons(species, language="en-GB"):
     return "".join(
-        f'<span role="img" aria-label="{html.escape(name, quote=True)}" '
-        f'title="{html.escape(name, quote=True)}" data-species="{html.escape(name, quote=True)}">{html.escape(species_emoji(name))}</span>'
+        f'<span role="img" aria-label="{html.escape(species_name(name, language), quote=True)}" '
+        f'title="{html.escape(species_name(name, language), quote=True)}" '
+        f'data-species="{html.escape(name, quote=True)}">{html.escape(species_emoji(name))}</span>'
         for name in species
     )
 
 
-def sighting_marker_label(camera, species):
-    icons = sighting_icons(species)
+def sighting_marker_label(camera, species, language="en-GB"):
+    icons = sighting_icons(species, language)
     return (
         '<div style="max-width:180px;white-space:normal;text-align:center">'
         f"{html.escape(camera.location_id)}"
@@ -295,8 +298,9 @@ def downwind_sector(hours: list[WindHour]) -> tuple[float, float]:
     return (start + width / 2) % 360, min(360.0, width + 2 * WIND_ARC_PADDING)
 
 
-def compass(direction: float) -> str:
-    return COMPASS[round(direction / 22.5) % 16]
+def compass(direction: float, language="en-GB") -> str:
+    key = COMPASS[round(direction / 22.5) % 16]
+    return i18n.default_catalogue().translate(language, f"compass.{key}")
 
 
 def initial_view(
@@ -400,9 +404,12 @@ def view_polygon(camera: Camera) -> list[list[float]]:
     )
 
 
-async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=None):
+async def _build_camera_map(
+    csv_path: Path, *, compact: bool = False, on_update=None, language="en-GB"
+):
     from nicegui import run, ui
 
+    translate = i18n.default_catalogue().translate
     state: dict = {
         "wind": {},
         "arrows": [],
@@ -416,14 +423,14 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
         "w-full gap-3" if compact else "w-full max-w-6xl mx-auto p-4 sm:p-6 gap-4"
     ):
         if not compact:
-            ui.label("Camera map").classes("text-2xl font-semibold")
+            ui.label(translate(language, "navigation.map")).classes("text-2xl font-semibold")
         status = ui.label().classes("text-sm text-gray-600").mark("map-status")
         status.set_visibility(not compact)
         try:
             cameras = read_camera_locations(configured_locations_path())
         except (OSError, ValueError, KeyError, TypeError) as error:
             cameras = []
-            status.set_text(f"Camera locations unavailable: {error}")
+            status.set_text(translate(language, "map.locations_unavailable", error=str(error)))
         located = [camera for camera in cameras if camera.located]
         center, zoom = initial_view(located)
         sighting_label = sighting_days = None
@@ -506,13 +513,14 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                 else:
                     leaflet.run_map_method("setView", center, zoom)
 
-            (
+            reset_button = (
                 ui.button(icon="restart_alt", on_click=reset_map_view)
-                .props('round dense color=white text-color=grey-9 aria-label="Reset map view"')
+                .props("round dense color=white text-color=grey-9")
                 .style("position: absolute; top: 10px; right: 10px; z-index: 1000")
                 .mark("reset-map-view")
-                .tooltip("Reset map view")
             )
+            reset_button.props["aria-label"] = translate(language, "map.reset")
+            reset_button.tooltip(translate(language, "map.reset"))
 
             def toggle_map_labels() -> None:
                 state["labels_visible"] = not state["labels_visible"]
@@ -524,11 +532,12 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
 
             labels_button = (
                 ui.button(icon="label", on_click=toggle_map_labels)
-                .props('round dense color=white text-color=grey-9 aria-label="Show seat labels" aria-pressed="false"')
+                .props('round dense color=white text-color=grey-9 aria-pressed="false"')
                 .style("position: absolute; top: 10px; right: 52px; z-index: 1000")
                 .mark("toggle-map-labels")
             )
-            labels_button.tooltip("Show or hide seat labels")
+            labels_button.props["aria-label"] = translate(language, "map.show_labels")
+            labels_button.tooltip(translate(language, "map.toggle_labels"))
             labels_button.disable()
         leaflet.clear_layers()
         leaflet.tile_layer(
@@ -558,7 +567,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
         slider = hour_label = hours_select = wind_list = None
         if not compact:
             with ui.row().classes("w-full items-center gap-4 flex-nowrap"):
-                ui.label("Wind").classes("text-sm font-medium")
+                ui.label(translate(language, "map.wind")).classes("text-sm font-medium")
                 slider = (
                     ui.slider(
                         min=0,
@@ -577,16 +586,12 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                     ui.select(
                         {hours: f"{hours} h" for hours in RANKING_HOUR_OPTIONS},
                         value=RANKING_HOURS,
-                        label="Hours",
+                        label=translate(language, "map.hours"),
                     )
                     .classes("w-24")
                     .mark("wind-hours")
                 )
-            ui.label(
-                "The grey arc shows where the wind blows over the selected hours. "
-                "The view sector is red when the arc overlaps it, yellow when "
-                "within 30°, green when further away."
-            ).classes("text-sm text-gray-600")
+            ui.label(translate(language, "map.wind_explanation")).classes("text-sm text-gray-600")
             wind_list = (
                 ui.column()
                 .classes("w-full min-w-0 gap-1 text-sm overflow-x-auto")
@@ -594,10 +599,10 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             )
         missing = [camera.location_id for camera in cameras if not camera.located]
         if missing:
-            ui.label(
-                f"Missing coordinates in {configured_locations_path().name}: "
-                + ", ".join(missing)
-            ).classes("text-sm palette-warning").mark("map-missing")
+            ui.label(translate(
+                language, "map.missing",
+                file=configured_locations_path().name, sites=", ".join(missing),
+            )).classes("text-sm palette-warning").mark("map-missing")
 
     def label_markers() -> None:
         state["map_ready"] = True
@@ -613,6 +618,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                 + sighting_marker_label(
                     camera,
                     state["sightings"].get(normalize("NFC", camera.location_id), ()),
+                    language,
                 )
                 + "</a>",
                 {"permanent": True, "direction": "center", "className": "seat-map-label",
@@ -661,7 +667,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             sighting_status.set_text("")
         except OSError, ValueError, csv.Error:
             state["sighting_rows"] = []
-            sighting_status.set_text("Sighting data unavailable")
+            sighting_status.set_text(translate(language, "map.sighting_unavailable"))
         sighting_status.set_visibility(bool(sighting_status.text) if compact else True)
         render_sightings()
 
@@ -703,7 +709,7 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
             forecast = hours[:window]
             if forecast and hour_label is not None:
                 local_time = forecast[index].time.tz_convert(LOCAL_TIMEZONE)
-                hour_label.set_text(f"{format_datetime(local_time)} {local_time:%Z}")
+                hour_label.set_text(f"{format_datetime(local_time, language)} {local_time:%Z}")
             if not forecast:
                 continue
             center, width = downwind_sector(forecast)
@@ -776,9 +782,10 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                         window_hours[-1].time + pd.Timedelta(hours=1),
                     )
                 )
-                ui.label(
-                    f"Seats {first:%H:%M}-{last:%H:%M}: gap between view and wind arc"
-                ).classes("font-medium")
+                ui.label(translate(
+                    language, "map.seats_gap",
+                    first=f"{first:%H:%M}", last=f"{last:%H:%M}",
+                )).classes("font-medium")
             rows = [(camera, gap) for camera, gap in ranking]
             rows += [
                 (camera, None)
@@ -792,25 +799,33 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                     .mark("seat-table")
                 ):
                     with ui.element("thead"), ui.element("tr"):
-                        for title in ("#", "Seat", "Sightings", "Gap", "Wind", "View"):
-                            ui.html(title, tag="th").classes("text-left px-2 py-1")
+                        headings = (
+                            "#", *(translate(language, f"map.column.{key}") for key in
+                                   ("seat", "sightings", "gap", "wind", "view"))
+                        )
+                        for title in headings:
+                            ui.html(html.escape(title), tag="th").classes("text-left px-2 py-1")
                     with ui.element("tbody"):
                         for rank, (camera, gap) in enumerate(rows, 1):
                             hour = state["wind"][camera.location_id][index]
                             colour = arc_colour(gap)
                             view = (
-                                f"{compass(camera.view_direction)} "
+                                f"{compass(camera.view_direction, language)} "
                                 f"{camera.view_angle:.0f}°"
                                 if camera.has_view
-                                else "no view angle"
+                                else translate(language, "map.no_view")
                             )
                             cells = (
                                 str(rank) if gap is not None else "",
                                 camera.location_id,
                                 f"{gap:.0f}°" if gap is not None else "",
-                                f"{hour.speed:.0f} km/h from {compass(hour.direction)}"
-                                f" ({hour.direction:.0f}°), gusts {hour.gusts:.0f}"
-                                " km/h",
+                                translate(
+                                    language, "map.wind_row",
+                                    speed=f"{hour.speed:.0f}",
+                                    direction=compass(hour.direction, language),
+                                    degrees=f"{hour.direction:.0f}",
+                                    gusts=f"{hour.gusts:.0f}",
+                                ),
                                 view,
                             )
                             with (
@@ -830,7 +845,8 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
                                                         "NFC", camera.location_id
                                                     ),
                                                     (),
-                                                )
+                                                ),
+                                                language,
                                             ),
                                             tag="td",
                                         ).classes(
@@ -840,18 +856,15 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
     async def refresh() -> None:
         if not located:
             if cameras:
-                status.set_text("Add GPS coordinates to show cameras and wind")
+                status.set_text(translate(language, "map.add_coordinates"))
             return
-        status.set_text("Loading wind forecast...")
+        status.set_text(translate(language, "map.loading"))
         try:
             state["wind"] = await run.io_bound(fetch_wind, located)
-            status.set_text(
-                "Wind at 10 m from Open-Meteo; arcs show where the wind blows "
-                "over the selected hours"
-            )
+            status.set_text(translate(language, "map.wind_source"))
         except OSError, ValueError, KeyError, TypeError:
             state["wind"] = {}
-            status.set_text("Wind forecast unavailable")
+            status.set_text(translate(language, "map.wind_unavailable"))
         render()
         if on_update is not None:
             on_update(
@@ -882,16 +895,17 @@ async def _build_camera_map(csv_path: Path, *, compact: bool = False, on_update=
     return located, state["wind"], state["sightings"], state["sighting_counts"]
 
 
-async def build_camera_map_page(csv_path: Path = DEFAULT_CSV) -> None:
-    await _build_camera_map(csv_path)
+async def build_camera_map_page(csv_path: Path = DEFAULT_CSV, language="en-GB") -> None:
+    await _build_camera_map(csv_path, language=language)
 
 
-async def build_best_seats(csv_path: Path = DEFAULT_CSV) -> None:
+async def build_best_seats(csv_path: Path = DEFAULT_CSV, language="en-GB") -> None:
     from nicegui import ui
 
+    translate = i18n.default_catalogue().translate
     with ui.row().classes("w-full items-center justify-between"):
-        ui.label("Best seats now").classes("text-xl font-semibold")
-        ui.link("View details on map", "/map").classes("text-sm")
+        ui.label(translate(language, "map.best")).classes("text-xl font-semibold")
+        ui.link(translate(language, "map.details"), "/map").classes("text-sm")
     ranking_container = None
 
     def render_ranking(cameras, wind, sightings, sighting_counts):
@@ -901,23 +915,25 @@ async def build_best_seats(csv_path: Path = DEFAULT_CSV) -> None:
         ranking = rank_seats(cameras, wind, 0)[:3]
         with ranking_container:
             if not ranking:
-                ui.label("Seat ranking unavailable").classes("text-sm text-gray-600")
+                ui.label(translate(language, "map.ranking_unavailable")).classes(
+                    "text-sm text-gray-600"
+                )
                 return
-            ui.label(
-                f"Largest gap between view and wind over the next {RANKING_HOURS} h"
-            ).classes("text-sm text-gray-600")
+            ui.label(translate(
+                language, "map.ranking_hint", hours=RANKING_HOURS
+            )).classes("text-sm text-gray-600")
             rows = []
             for rank, (camera, gap) in enumerate(ranking, 1):
                 counts = sighting_counts.get(normalize("NFC", camera.location_id), {})
                 breakdown = (
                     ", ".join(
-                        f"{count} {pluralize_species(species, count)} "
+                        f"{species_count(species, count, language)} "
                         f"{species_emoji(species)}"
                         for species, count in sorted(
                             counts.items(), key=lambda item: (-item[1], item[0])
                         )
                     )
-                    or "No sightings"
+                    or translate(language, "map.no_sightings")
                 )
                 rows.append(
                     {
@@ -933,25 +949,25 @@ async def build_best_seats(csv_path: Path = DEFAULT_CSV) -> None:
                     columns=[
                         {
                             "name": "rank",
-                            "label": "Rank",
+                            "label": translate(language, "map.rank"),
                             "field": "rank",
                             "align": "right",
                         },
                         {
                             "name": "location",
-                            "label": "Camera",
+                            "label": translate(language, "map.camera"),
                             "field": "location",
                             "align": "left",
                         },
                         {
                             "name": "gap",
-                            "label": "Wind gap",
+                            "label": translate(language, "map.wind_gap"),
                             "field": "gap",
                             "align": "right",
                         },
                         {
                             "name": "sightings",
-                            "label": "Sightings in the last 24h",
+                            "label": translate(language, "map.sightings_24h"),
                             "field": "sightings",
                             "align": "left",
                         },
@@ -975,7 +991,7 @@ async def build_best_seats(csv_path: Path = DEFAULT_CSV) -> None:
             )
 
     cameras, wind, sightings, sighting_counts = await _build_camera_map(
-        csv_path, compact=True, on_update=render_ranking
+        csv_path, compact=True, on_update=render_ranking, language=language
     )
     ranking_container = ui.column().classes("w-full gap-2")
     render_ranking(cameras, wind, sightings, sighting_counts)

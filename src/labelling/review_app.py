@@ -26,7 +26,7 @@ from .review_labels import (
     bounding_box_color,
     box_from_drag,
 )
-from .species import GAME_SPECIES, LABEL_EMOJIS, emoji_font_css, species_emoji
+from .species import GAME_SPECIES, LABEL_EMOJIS, emoji_font_css, species_emoji, species_name
 
 IMAGES_DIR = Path(__file__).resolve().parents[2] / "images"
 IRRELEVANT_KEEP_SPECIES = GAME_SPECIES | {"squirrel"}
@@ -34,12 +34,7 @@ IRRELEVANT_KEEP_SPECIES = GAME_SPECIES | {"squirrel"}
 
 def display_label(label, language="en-GB"):
     label = str(label).strip()
-    name = label
-    catalogue = i18n.default_catalogue()
-    key = f"species.{label.casefold()}"
-    if i18n.language_or_default(language) != "en-GB" and key in catalogue:
-        name = catalogue.translate(language, key)
-    return f"{species_emoji(label)} {name}"
+    return f"{species_emoji(label)} {species_name(label, language)}"
 
 
 def format_annotation(true_label, predicted_label, language="en-GB"):

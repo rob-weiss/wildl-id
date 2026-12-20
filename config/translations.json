@@ -104,6 +104,272 @@
     "de": "Bild schließen",
     "swabian": "Bild zumacha"
   },
+  "map.locations_unavailable": {
+    "en-GB": "Camera locations unavailable: {error}",
+    "de": "Kamerastandorte nicht verfügbar: {error}"
+  },
+  "map.reset": {
+    "en-GB": "Reset map view",
+    "de": "Kartenansicht zurücksetzen",
+    "swabian": "Kartenansicht zurücksetza"
+  },
+  "map.show_labels": {
+    "en-GB": "Show seat labels",
+    "de": "Sitzbeschriftungen anzeigen"
+  },
+  "map.toggle_labels": {
+    "en-GB": "Show or hide seat labels",
+    "de": "Sitzbeschriftungen ein- oder ausblenden"
+  },
+  "map.wind": {
+    "en-GB": "Wind",
+    "de": "Wind"
+  },
+  "map.hours": {
+    "en-GB": "Hours",
+    "de": "Stunden",
+    "swabian": "Schtonda"
+  },
+  "map.wind_explanation": {
+    "en-GB": "The grey arc shows where the wind blows over the selected hours. The view sector is red when the arc overlaps it, yellow when within 30°, green when further away.",
+    "de": "Der graue Bogen zeigt, wohin der Wind während der gewählten Stunden weht. Der Sichtsektor ist rot bei Überlappung, gelb bei einem Abstand bis 30° und grün bei größerem Abstand."
+  },
+  "map.missing": {
+    "en-GB": "Missing coordinates in {file}: {sites}",
+    "de": "Fehlende Koordinaten in {file}: {sites}"
+  },
+  "map.sighting_unavailable": {
+    "en-GB": "Sighting data unavailable",
+    "de": "Sichtungsdaten nicht verfügbar"
+  },
+  "map.seats_gap": {
+    "en-GB": "Seats {first}-{last}: gap between view and wind arc",
+    "de": "Sitze {first}-{last}: Abstand zwischen Sichtsektor und Windbogen"
+  },
+  "map.column.seat": {
+    "en-GB": "Seat",
+    "de": "Sitz"
+  },
+  "map.column.sightings": {
+    "en-GB": "Sightings",
+    "de": "Sichtungen"
+  },
+  "map.column.gap": {
+    "en-GB": "Gap",
+    "de": "Abstand"
+  },
+  "map.column.wind": {
+    "en-GB": "Wind",
+    "de": "Wind"
+  },
+  "map.column.view": {
+    "en-GB": "View",
+    "de": "Sicht"
+  },
+  "map.no_view": {
+    "en-GB": "no view angle",
+    "de": "kein Sichtwinkel"
+  },
+  "map.wind_row": {
+    "en-GB": "{speed} km/h from {direction} ({degrees}°), gusts {gusts} km/h",
+    "de": "{speed} km/h aus {direction} ({degrees}°), Böen {gusts} km/h"
+  },
+  "map.add_coordinates": {
+    "en-GB": "Add GPS coordinates to show cameras and wind",
+    "de": "GPS-Koordinaten hinzufügen, um Kameras und Wind anzuzeigen"
+  },
+  "map.loading": {
+    "en-GB": "Loading wind forecast...",
+    "de": "Windvorhersage wird geladen..."
+  },
+  "map.wind_source": {
+    "en-GB": "Wind at 10 m from Open-Meteo; arcs show where the wind blows over the selected hours",
+    "de": "Wind in 10 m Höhe von Open-Meteo; Bögen zeigen die Windrichtung über die gewählten Stunden"
+  },
+  "map.wind_unavailable": {
+    "en-GB": "Wind forecast unavailable",
+    "de": "Windvorhersage nicht verfügbar"
+  },
+  "map.best": {
+    "en-GB": "Best seats now",
+    "de": "Beste Sitze jetzt",
+    "swabian": "Beschte Sitz jetz"
+  },
+  "map.details": {
+    "en-GB": "View details on map",
+    "de": "Details auf der Karte ansehen"
+  },
+  "map.ranking_unavailable": {
+    "en-GB": "Seat ranking unavailable",
+    "de": "Sitzrangliste nicht verfügbar"
+  },
+  "map.ranking_hint": {
+    "en-GB": "Largest gap between view and wind over the next {hours} h",
+    "de": "Größter Abstand zwischen Sicht und Wind in den nächsten {hours} h"
+  },
+  "map.no_sightings": {
+    "en-GB": "No sightings",
+    "de": "Keine Sichtungen",
+    "swabian": "Koine Sichtunga"
+  },
+  "map.rank": {
+    "en-GB": "Rank",
+    "de": "Rang"
+  },
+  "map.camera": {
+    "en-GB": "Camera",
+    "de": "Kamera"
+  },
+  "map.wind_gap": {
+    "en-GB": "Wind gap",
+    "de": "Windabstand"
+  },
+  "map.sightings_24h": {
+    "en-GB": "Sightings in the last 24h",
+    "de": "Sichtungen in den letzten 24h"
+  },
+  "compass.N": {
+    "en-GB": "N",
+    "de": "N"
+  },
+  "compass.NNE": {
+    "en-GB": "NNE",
+    "de": "NNO"
+  },
+  "compass.NE": {
+    "en-GB": "NE",
+    "de": "NO"
+  },
+  "compass.ENE": {
+    "en-GB": "ENE",
+    "de": "ONO"
+  },
+  "compass.E": {
+    "en-GB": "E",
+    "de": "O"
+  },
+  "compass.ESE": {
+    "en-GB": "ESE",
+    "de": "OSO"
+  },
+  "compass.SE": {
+    "en-GB": "SE",
+    "de": "SO"
+  },
+  "compass.SSE": {
+    "en-GB": "SSE",
+    "de": "SSO"
+  },
+  "compass.S": {
+    "en-GB": "S",
+    "de": "S"
+  },
+  "compass.SSW": {
+    "en-GB": "SSW",
+    "de": "SSW"
+  },
+  "compass.SW": {
+    "en-GB": "SW",
+    "de": "SW"
+  },
+  "compass.WSW": {
+    "en-GB": "WSW",
+    "de": "WSW"
+  },
+  "compass.W": {
+    "en-GB": "W",
+    "de": "W"
+  },
+  "compass.WNW": {
+    "en-GB": "WNW",
+    "de": "WNW"
+  },
+  "compass.NW": {
+    "en-GB": "NW",
+    "de": "NW"
+  },
+  "compass.NNW": {
+    "en-GB": "NNW",
+    "de": "NNW"
+  },
+  "species_count.roe deer": {
+    "en-GB": {
+      "one": "{count} roe deer",
+      "other": "{count} roe deer"
+    },
+    "de": {
+      "one": "{count} Reh",
+      "other": "{count} Rehe"
+    },
+    "swabian": {
+      "one": "{count} Rehle",
+      "other": "{count} Rehle"
+    }
+  },
+  "species_count.wild boar": {
+    "en-GB": {
+      "one": "{count} wild boar",
+      "other": "{count} wild boars"
+    },
+    "de": {
+      "one": "{count} Wildschwein",
+      "other": "{count} Wildschweine"
+    },
+    "swabian": {
+      "one": "{count} Wildsau",
+      "other": "{count} Wildsäu"
+    }
+  },
+  "species_count.badger": {
+    "en-GB": {
+      "one": "{count} badger",
+      "other": "{count} badgers"
+    },
+    "de": {
+      "one": "{count} Dachs",
+      "other": "{count} Dachse"
+    }
+  },
+  "species_count.marten": {
+    "en-GB": {
+      "one": "{count} marten",
+      "other": "{count} martens"
+    },
+    "de": {
+      "one": "{count} Marder",
+      "other": "{count} Marder"
+    }
+  },
+  "species_count.fox": {
+    "en-GB": {
+      "one": "{count} fox",
+      "other": "{count} foxes"
+    },
+    "de": {
+      "one": "{count} Fuchs",
+      "other": "{count} Füchse"
+    }
+  },
+  "species_count.hare": {
+    "en-GB": {
+      "one": "{count} hare",
+      "other": "{count} hares"
+    },
+    "de": {
+      "one": "{count} Hase",
+      "other": "{count} Hasen"
+    }
+  },
+  "species_count.raccoon": {
+    "en-GB": {
+      "one": "{count} raccoon",
+      "other": "{count} raccoons"
+    },
+    "de": {
+      "one": "{count} Waschbär",
+      "other": "{count} Waschbären"
+    }
+  },
   "ballistics.title": {
     "en-GB": "Ballistics & Wind Drift",
     "de": "Ballistik & Windabweichung",

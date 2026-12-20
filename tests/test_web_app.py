@@ -337,6 +337,61 @@ class FakeFilteredPlotRunStore:
 
 
 class WebAppTests(unittest.IsolatedAsyncioTestCase):
+    async def test_map_and_home_rankings_use_browser_language(self):
+        import pandas as pd
+        from web import camera_map
+
+        locations = self.root / "camera_locations.json"
+        locations.write_text(json.dumps({"cameras": [
+            {"location_id": "A", "latitude": 48.64, "longitude": 9.01,
+             "view_direction": 90, "view_angle": 60}
+        ]}), encoding="utf-8")
+        now = datetime.now(UTC)
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class"],
+            [{"location_id": "A", "image_file": f"fox-{i}.jpg",
+              "timestamp_exif": now.isoformat(), "class": "fox"} for i in range(2)],
+        )
+        wind = {"A": [camera_map.WindHour(
+            pd.Timestamp("2026-03-20T14:00:00Z"), 10, 90, 15
+        )]}
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(web_app, "NOTIFICATION_TOPIC_FILE", self.root / "no-topic"),
+            patch.object(notification_log, "recent_notifications", return_value=[]),
+            patch.dict(os.environ, {"WILDL_ID_CAMERA_LOCATIONS": str(locations)}),
+            patch.object(camera_map, "fetch_wind", return_value=wind),
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.http_client() as english:
+                async with (
+                    httpx.AsyncClient(
+                        transport=httpx.ASGITransport(app=web_app.app), base_url="http://test"
+                    ) as german,
+                    httpx.AsyncClient(
+                        transport=httpx.ASGITransport(app=web_app.app), base_url="http://test"
+                    ) as swabian,
+                ):
+                    await german.post("/language/de")
+                    await swabian.post("/language/swabian")
+                    users = [User(client) for client in (english, german, swabian)]
+                    for visitor in (False, True):
+                        with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                            for user, month, reset_label, heading, sightings in (
+                                (users[0], "Mar", "Reset map view", "Best seats now", "2 foxes"),
+                                (users[1], "Mär", "Kartenansicht zurücksetzen", "Beste Sitze jetzt", "2 Füchse"),
+                                (users[2], "Mär", "Kartenansicht zurücksetza", "Beschte Sitz jetz", "2 Füchse"),
+                            ):
+                                await user.open("/map")
+                                await user.should_see(f"🕒 20. {month} 26 15:00 CET")
+                                await user.should_see("Sightings: last 7 days")
+                                reset = next(iter(user.find(marker="reset-map-view").elements))
+                                self.assertEqual(reset.props["aria-label"], reset_label)
+                                await user.open("/")
+                                await user.should_see(heading)
+                                table = next(iter(user.find(marker="home-seat-rankings").elements))
+                                self.assertIn(sightings, table.rows[0]["sightings"])
+
     async def test_hunting_seasons_translate_dates_and_safety_information(self):
         self.write_csv(["location_id", "image_file", "class"], [])
         with (
@@ -5647,7 +5702,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.json(), {"status": "ok"})
 
     async def test_home_page_loads_when_camera_data_takes_over_three_seconds(self):
-        async def slow_camera_data(_csv_path):
+        async def slow_camera_data(_csv_path, _language):
             await asyncio.sleep(3.2)
 
         with patch.object(web_app, "build_best_seats", slow_camera_data):
