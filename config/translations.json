@@ -1,4 +1,38 @@
 {
+  "gallery.data_unavailable": {
+    "en-GB": "Gallery data unavailable",
+    "de": "Galeriedaten nicht verfügbar",
+    "swabian": "Galeriedate net verfügbar"
+  },
+  "gallery.animal_count": {
+    "en-GB": {
+      "one": "{count} animal",
+      "other": "{count} animals"
+    },
+    "de": {
+      "one": "{count} Tier",
+      "other": "{count} Tiere"
+    },
+    "swabian": {
+      "one": "{count} Tier",
+      "other": "{count} Tier"
+    }
+  },
+  "navigation.homepage": {
+    "en-GB": "Homepage",
+    "de": "Homepage",
+    "swabian": "Homepage"
+  },
+  "navigation.docs": {
+    "en-GB": "Docs",
+    "de": "Dokumentation",
+    "swabian": "Dokumentation"
+  },
+  "map.sighting_window_days": {
+    "en-GB": "Sighting window in days",
+    "de": "Sichtungszeitraum in Tagen",
+    "swabian": "Sichtungszeitraum in Däg"
+  },
   "status.heading": {
     "en-GB": "Background jobs",
     "de": "Hintergrundaufgaben",

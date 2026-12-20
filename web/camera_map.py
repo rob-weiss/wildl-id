@@ -446,10 +446,11 @@ async def _build_camera_map(
                         step=1,
                         value=DEFAULT_SIGHTING_DAYS,
                     )
-                    .props('label snap aria-label="Sighting window in days"')
+                    .props("label snap")
                     .classes("w-full")
                     .mark("sighting-days")
                 )
+                sighting_days.props["aria-label"] = translate(language, "map.sighting_window_days")
         sighting_status = (
             ui.label().classes("text-sm text-gray-600").mark("sighting-status")
         )

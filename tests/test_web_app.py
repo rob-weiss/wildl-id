@@ -5781,6 +5781,47 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         async with self.app_user("/gallery") as user:
             await user.should_see("Gallery data unavailable")
 
+    async def test_german_gallery_error_and_map_accessibility(self):
+        from web import camera_map
+
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(camera_map, "read_camera_locations", return_value=[]),
+            patch.object(camera_map, "fetch_wind", return_value={}),
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/gallery")
+                await user.should_see("Galeriedaten nicht verfügbar")
+                await user.open("/map")
+                slider = next(iter(user.find(marker="sighting-days").elements))
+                self.assertEqual(slider.props["aria-label"], "Sichtungszeitraum in Tagen")
+
+    async def test_german_gallery_animal_count_accessibility_and_footer(self):
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class", "box", "additional_boxes"],
+            [{
+                "location_id": "camera1", "image_file": "deer.jpg", "class": "roe deer",
+                "timestamp_exif": "2026-03-20T14:30:00",
+                "box": "[0.5, 0.5, 0.4, 0.2]",
+                "additional_boxes": "[[0.2, 0.2, 0.1, 0.1], [0.8, 0.8, 0.1, 0.1]]",
+            }],
+        )
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}),
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/gallery")
+                count = next(iter(user.find(marker="animal-count").elements))
+                self.assertEqual(count.props["aria-label"], "3 Tiere")
+                await user.should_see("Dokumentation")
+
     async def test_homepage_shows_brand_logo(self):
         async with self.app_user("/") as user:
             await user.should_see(kind=ui.image)

@@ -1207,13 +1207,14 @@ def gallery_card(
             focus_image(image, row, focus)
             image.on("click", on_click)
             if count := animal_count(row):
-                ui.label(str(count)).classes(
+                count_label = ui.label(str(count)).classes(
                     "absolute top-1 right-1 min-w-6 !py-0 px-1.5 rounded-full text-center "
                     "text-xs font-bold text-gray-900 bg-white/70 shadow "
                     "pointer-events-none"
-                ).props(
-                    f'aria-label="{count} {"animal" if count == 1 else "animals"}"'
                 ).mark("animal-count")
+                count_label.props["aria-label"] = i18n.default_catalogue().plural(
+                    language, "gallery.animal_count", count
+                )
         with ui.card_section().classes("p-2"):
             ui.label(image_caption(row, label, language)).classes(
                 "text-xs text-gray-600 whitespace-pre-line"
@@ -1817,7 +1818,9 @@ async def build_gallery_page(
         rows, local_images = await run.io_bound(load_gallery_data)
     except (OSError, ValueError, csv.Error) as error:
         logger.exception("Could not load gallery data")
-        ui.label("Gallery data unavailable").classes("text-lg font-semibold")
+        ui.label(translate(language, "gallery.data_unavailable")).classes(
+            "text-lg font-semibold"
+        )
         ui.label(str(error))
         return
 

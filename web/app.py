@@ -272,10 +272,16 @@ def add_navigation(current_path: str) -> None:
 
     with ui.footer(fixed=False, bordered=True).classes("bg-transparent px-6 py-3"):
         with ui.row().classes("w-full justify-center gap-6 text-sm"):
-            ui.link("Homepage", "https://robinweiss.de", new_tab=True).props(
+            ui.link(
+                TRANSLATIONS.translate(language, "navigation.homepage"),
+                "https://robinweiss.de", new_tab=True,
+            ).props(
                 "rel='noopener noreferrer'"
             )
-            ui.link("Docs", "https://robinweiss.de/wildlife/", new_tab=True).props(
+            ui.link(
+                TRANSLATIONS.translate(language, "navigation.docs"),
+                "https://robinweiss.de/wildlife/", new_tab=True,
+            ).props(
                 "rel='noopener noreferrer'"
             )
             ui.link(
