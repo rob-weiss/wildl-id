@@ -22,6 +22,7 @@ import pandas as pd
 import py_ballisticcalc as pbc
 from nicegui import run, ui
 from py_ballisticcalc.unit import Angular, Distance, Energy, Velocity, Weight
+from src import i18n
 from web.camera_map import configured_locations_path, fetch_wind, read_camera_locations
 
 logger = logging.getLogger(__name__)
@@ -340,8 +341,10 @@ def compute_seat_drift_table(
     hours_ahead: int,
     locations_path: Path | None = None,
     now: datetime | None = None,
+    language: str = i18n.DEFAULT_LANGUAGE,
 ) -> list[dict[str, str]]:
     """Compute maximum wind drift for each seat at 50m and 100m for next n hours."""
+    fov = i18n.default_catalogue().translate(language, "ballistics.fov")
     try:
         path = locations_path or configured_locations_path()
         if not path.is_file():
@@ -379,7 +382,7 @@ def compute_seat_drift_table(
             rows.append(
                 {
                     "seat": cam.location_id,
-                    "view": f"{cam.view_direction:.0f}° (FOV {cam.view_angle:.0f}°)",
+                    "view": f"{cam.view_direction:.0f}° ({fov} {cam.view_angle:.0f}°)",
                     "max_crosswind": f"{max_cw:.1f} km/h",
                     "drift_50m": f"{drift_50:.1f} cm",
                     "drift_100m": f"{drift_100:.1f} cm",
@@ -488,8 +491,10 @@ def generate_ballistics_plot_svg(
     cartridge: Cartridge,
     result: BallisticResult,
     wind_speed_kmh: float = 0.0,
+    language: str = i18n.DEFAULT_LANGUAGE,
 ) -> str:
     """Generate multi-panel ballistic curves matching the reference design."""
+    translate = i18n.default_catalogue().translate
     with plt.rc_context({"svg.fonttype": "none"}):
         fig, (ax1, ax2, ax3, ax4) = plt.subplots(4, 1, figsize=(10, 13), sharex=True)
 
@@ -504,10 +509,15 @@ def generate_ballistics_plot_svg(
             result.heights_cm,
             color="darkgreen",
             lw=2,
-            label=f"Trajectory (+{cartridge.zero_height_cm:.1f}cm @ {cartridge.zero_distance_m:.0f}m)",
+            label=translate(
+                language, "ballistics.plot.trajectory",
+                height=f"{cartridge.zero_height_cm:.1f}",
+                distance=f"{cartridge.zero_distance_m:.0f}",
+            ),
         )
         ax1.axhline(
-            0, color="black", linestyle="--", linewidth=0.8, label="Line of sight"
+            0, color="black", linestyle="--", linewidth=0.8,
+            label=translate(language, "ballistics.plot.line_of_sight"),
         )
         ax1.axhline(
             4,
@@ -515,23 +525,28 @@ def generate_ballistics_plot_svg(
             linestyle="--",
             linewidth=0.9,
             alpha=0.8,
-            label="+4 cm limit",
+            label=translate(language, "ballistics.plot.limit"),
         )
         ax1.plot(
             100,
             cartridge.zero_height_cm,
             "ro",
-            label=f"Target point (+{cartridge.zero_height_cm:.1f} cm)",
+            label=translate(
+                language, "ballistics.plot.target",
+                height=f"{cartridge.zero_height_cm:.1f}",
+            ),
         )
         ax1.axvline(
             result.gee_distance_m,
             color="orange",
             linestyle="--",
-            label=f"GEE / MRD: ca. {result.gee_distance_m:.0f}m",
+            label=translate(
+                language, "ballistics.plot.gee", distance=f"{result.gee_distance_m:.0f}"
+            ),
         )
-        ax1.set_ylabel("Trajectory (cm)", fontsize=11)
+        ax1.set_ylabel(translate(language, "ballistics.plot.trajectory_axis"), fontsize=11)
         ax1.set_title(
-            f"Ballistic Curves: {cartridge.name}",
+            translate(language, "ballistics.plot.title", cartridge=cartridge.name),
             fontsize=13,
             fontweight="bold",
         )
@@ -540,9 +555,9 @@ def generate_ballistics_plot_svg(
 
         # Plot 2: Side wind drift (horizontal deflection)
         wind_label = (
-            f"Wind drift ({wind_speed_kmh:.1f} km/h side wind)"
+            translate(language, "ballistics.plot.wind", speed=f"{wind_speed_kmh:.1f}")
             if wind_speed_kmh > 0
-            else "Wind drift (no wind)"
+            else translate(language, "ballistics.plot.no_wind")
         )
         ax2.plot(
             result.distances,
@@ -551,7 +566,7 @@ def generate_ballistics_plot_svg(
             lw=2,
             label=wind_label,
         )
-        ax2.set_ylabel("Wind Drift (cm)", fontsize=11)
+        ax2.set_ylabel(translate(language, "ballistics.plot.wind_axis"), fontsize=11)
         ax2.grid(True, linestyle=":", alpha=0.6)
         ax2.legend(loc="upper left")
 
@@ -561,9 +576,9 @@ def generate_ballistics_plot_svg(
             result.velocities_mps,
             color="blue",
             lw=2,
-            label="Velocity",
+            label=translate(language, "ballistics.velocity"),
         )
-        ax3.set_ylabel("Velocity (m/s)", fontsize=11)
+        ax3.set_ylabel(translate(language, "ballistics.plot.velocity_axis"), fontsize=11)
         ax3.grid(True, linestyle=":", alpha=0.6)
         ax3.legend(loc="upper right")
 
@@ -573,17 +588,17 @@ def generate_ballistics_plot_svg(
             result.energies_j,
             color="crimson",
             lw=2,
-            label="Kinetic Energy",
+            label=translate(language, "ballistics.plot.kinetic"),
         )
         ax4.axhline(
             2000,
             color="purple",
             linestyle="--",
             linewidth=1.2,
-            label="2000 J (German hoofed game min. at 100m)",
+            label=translate(language, "ballistics.plot.minimum"),
         )
-        ax4.set_xlabel("Distance (m)", fontsize=12)
-        ax4.set_ylabel("Energy (J)", fontsize=11)
+        ax4.set_xlabel(translate(language, "ballistics.plot.distance_axis"), fontsize=12)
+        ax4.set_ylabel(translate(language, "ballistics.plot.energy_axis"), fontsize=11)
         ax4.grid(True, linestyle=":", alpha=0.6)
         ax4.legend(loc="upper right")
 
@@ -598,8 +613,9 @@ def generate_ballistics_plot_svg(
         return svg_text
 
 
-async def build_ballistics_page() -> None:
+async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
     """Build the ballistics web page in NiceGUI."""
+    translate = i18n.default_catalogue().translate
     cartridges = load_cartridges()
     cartridge_by_id = {c.id: c for c in cartridges}
     default_cartridge = cartridges[0]
@@ -620,10 +636,12 @@ async def build_ballistics_page() -> None:
 
     with ui.column().classes("w-full max-w-4xl mx-auto p-4 sm:p-6 gap-6"):
         with ui.column().classes("w-full gap-1"):
-            ui.label("Ballistics & Wind Drift").classes("text-2xl font-semibold")
-            ui.label(
-                "Trajectory, velocity, energy, and crosswind deflection based on seats on the map."
-            ).classes("text-sm text-gray-600")
+            ui.label(translate(language, "ballistics.title")).classes(
+                "text-2xl font-semibold"
+            )
+            ui.label(translate(language, "ballistics.description")).classes(
+                "text-sm text-gray-600"
+            )
 
         # Controls
         with ui.card().classes("w-full gap-4"):
@@ -633,7 +651,7 @@ async def build_ballistics_page() -> None:
                     ui.select(
                         options=cartridge_options,
                         value=state["selected_cartridge_id"],
-                        label="Hunting Caliber / Cartridge",
+                        label=translate(language, "ballistics.cartridge"),
                         with_input=True,
                     )
                     .classes("flex-grow min-w-72")
@@ -643,7 +661,7 @@ async def build_ballistics_page() -> None:
 
                 hours_input = (
                     ui.number(
-                        label="Wind Horizon (hours)",
+                        label=translate(language, "ballistics.wind_horizon"),
                         value=state["forecast_hours"],
                         min=1,
                         max=24,
@@ -666,7 +684,7 @@ async def build_ballistics_page() -> None:
             result = await run.cpu_bound(compute_trajectory, cartridge, wind_speed)
             state["result"] = result
             svg_content = await run.cpu_bound(
-                generate_ballistics_plot_svg, cartridge, result, wind_speed
+                generate_ballistics_plot_svg, cartridge, result, wind_speed, language
             )
             state["svg"] = svg_content
 
@@ -674,7 +692,7 @@ async def build_ballistics_page() -> None:
             metrics_container.clear()
             with metrics_container:
                 with ui.card().classes("flex-1 min-w-44 p-3"):
-                    ui.label("Muzzle Energy (E0)").classes(
+                    ui.label(translate(language, "ballistics.muzzle_energy")).classes(
                         "text-xs text-gray-500 uppercase"
                     )
                     ui.label(f"{result.e0_j:.0f} J").classes("text-xl font-bold")
@@ -683,7 +701,7 @@ async def build_ballistics_page() -> None:
                     ).classes("text-xs text-gray-600")
 
                 with ui.card().classes("flex-1 min-w-44 p-3"):
-                    ui.label("Energy @ 100m (E100)").classes(
+                    ui.label(translate(language, "ballistics.energy_100")).classes(
                         "text-xs text-gray-500 uppercase"
                     )
                     ui.label(f"{result.e100_j:.0f} J").classes("text-xl font-bold")
@@ -701,7 +719,7 @@ async def build_ballistics_page() -> None:
                     )
 
                 with ui.card().classes("flex-1 min-w-44 p-3"):
-                    ui.label("Max Trajectory Height").classes(
+                    ui.label(translate(language, "ballistics.max_height")).classes(
                         "text-xs text-gray-500 uppercase"
                     )
                     ui.label(f"+{result.max_height_cm:.1f} cm").classes(
@@ -712,18 +730,21 @@ async def build_ballistics_page() -> None:
                     )
 
                 with ui.card().classes("flex-1 min-w-44 p-3"):
-                    ui.label(f"Max Side Wind ({state['forecast_hours']}h)").classes(
-                        "text-xs text-gray-500 uppercase"
-                    )
+                    ui.label(
+                        translate(
+                            language, "ballistics.max_wind",
+                            hours=state["forecast_hours"],
+                        )
+                    ).classes("text-xs text-gray-500 uppercase")
                     ui.label(f"{wind_speed:.1f} km/h").classes(
                         "text-xl font-bold text-teal-700"
                     )
-                    ui.label(f"Seats: {state['seat_count']} · 90° crosswind").classes(
-                        "text-xs text-gray-600"
-                    )
+                    ui.label(
+                        translate(language, "ballistics.seats", count=state["seat_count"])
+                    ).classes("text-xs text-gray-600")
 
                 with ui.card().classes("flex-1 min-w-44 p-3"):
-                    ui.label("Wind Drift @ 100m / 200m").classes(
+                    ui.label(translate(language, "ballistics.wind_100_200")).classes(
                         "text-xs text-gray-500 uppercase"
                     )
                     ui.label(
@@ -741,7 +762,9 @@ async def build_ballistics_page() -> None:
             # Render Table
             table_container.clear()
             with table_container:
-                ui.label("Ballistic Drop Table").classes("text-lg font-semibold")
+                ui.label(translate(language, "ballistics.table")).classes(
+                    "text-lg font-semibold"
+                )
                 table_distances = [0, 50, 100, 150, 200, 250, 300]
                 rows = []
                 for dist in table_distances:
@@ -758,31 +781,31 @@ async def build_ballistics_page() -> None:
                 columns = [
                     {
                         "name": "distance",
-                        "label": "Distance",
+                        "label": translate(language, "ballistics.distance"),
                         "field": "distance",
                         "align": "center",
                     },
                     {
                         "name": "trajectory",
-                        "label": "Trajectory",
+                        "label": translate(language, "ballistics.trajectory"),
                         "field": "trajectory",
                         "align": "center",
                     },
                     {
                         "name": "velocity",
-                        "label": "Velocity",
+                        "label": translate(language, "ballistics.velocity"),
                         "field": "velocity",
                         "align": "center",
                     },
                     {
                         "name": "energy",
-                        "label": "Energy",
+                        "label": translate(language, "ballistics.energy"),
                         "field": "energy",
                         "align": "center",
                     },
                     {
                         "name": "wind_drift",
-                        "label": "Wind Drift (90°)",
+                        "label": translate(language, "ballistics.wind_drift"),
                         "field": "wind_drift",
                         "align": "center",
                     },
@@ -796,39 +819,43 @@ async def build_ballistics_page() -> None:
                     compute_seat_drift_table,
                     cartridge,
                     state["forecast_hours"],
+                    language=language,
                 )
                 if seat_rows:
                     ui.label(
-                        f"Seat Maximum Wind Drift ({state['forecast_hours']}h Forecast)"
+                        translate(
+                            language, "ballistics.seat_title",
+                            hours=state["forecast_hours"],
+                        )
                     ).classes("text-lg font-semibold mt-4")
                     seat_columns = [
                         {
                             "name": "seat",
-                            "label": "Seat / Stand",
+                            "label": translate(language, "ballistics.seat"),
                             "field": "seat",
                             "align": "left",
                         },
                         {
                             "name": "view",
-                            "label": "View Direction / FOV",
+                            "label": translate(language, "ballistics.view"),
                             "field": "view",
                             "align": "center",
                         },
                         {
                             "name": "max_crosswind",
-                            "label": "Max Crosswind",
+                            "label": translate(language, "ballistics.crosswind"),
                             "field": "max_crosswind",
                             "align": "center",
                         },
                         {
                             "name": "drift_50m",
-                            "label": "Max Drift @ 50m",
+                            "label": translate(language, "ballistics.drift_50"),
                             "field": "drift_50m",
                             "align": "center",
                         },
                         {
                             "name": "drift_100m",
-                            "label": "Max Drift @ 100m",
+                            "label": translate(language, "ballistics.drift_100"),
                             "field": "drift_100m",
                             "align": "center",
                         },

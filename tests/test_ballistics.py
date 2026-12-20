@@ -225,6 +225,17 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("2000 J", svg)
         self.assertIn("+4 cm limit", svg)
 
+    def test_plot_labels_use_requested_language(self):
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        result = ballistics.compute_trajectory(cartridge, wind_speed_kmh=15.0)
+        svg = ballistics.generate_ballistics_plot_svg(
+            cartridge, result, wind_speed_kmh=15.0, language="de"
+        )
+        self.assertIn("Flugbahn (cm)", svg)
+        self.assertIn("Winddrift (cm)", svg)
+        self.assertIn("Entfernung (m)", svg)
+        self.assertNotIn("Trajectory (cm)", svg)
+
     def test_max_effective_crosswind_for_camera(self):
         # Camera facing North (0 deg) with 60 deg FOV (-30 deg to +30 deg)
         cam = Camera("Seat_North", 48.0, 9.0, view_direction=0.0, view_angle=60.0)
@@ -264,6 +275,10 @@ class TestBallisticsTrajectory(unittest.TestCase):
             self.assertEqual(row["max_crosswind"], "20.0 km/h")
             self.assertIn("cm", row["drift_50m"])
             self.assertIn("cm", row["drift_100m"])
+            german = ballistics.compute_seat_drift_table(
+                cartridge, hours_ahead=1, language="de"
+            )
+            self.assertIn("Sichtfeld", german[0]["view"])
 
 
 class TestBallisticsWebPage(unittest.IsolatedAsyncioTestCase):
@@ -320,3 +335,43 @@ class TestBallisticsWebPage(unittest.IsolatedAsyncioTestCase):
 
                     seat_tables = user.find(marker="ballistics-seat-table").elements
                     self.assertEqual(len(seat_tables), 1)
+
+    async def test_ballistics_page_and_plot_use_browser_language(self):
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch("web.ballistics.get_max_seat_wind", return_value=(0.0, 0)),
+            patch("web.ballistics.compute_seat_drift_table", return_value=[]),
+        ):
+            for visitor in (False, True):
+                with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                    async with web_app.app.router.lifespan_context(web_app.app):
+                        async with (
+                            httpx.AsyncClient(
+                                transport=httpx.ASGITransport(app=web_app.app),
+                                base_url="http://test",
+                            ) as english,
+                            httpx.AsyncClient(
+                                transport=httpx.ASGITransport(app=web_app.app),
+                                base_url="http://test",
+                            ) as german,
+                            httpx.AsyncClient(
+                                transport=httpx.ASGITransport(app=web_app.app),
+                                base_url="http://test",
+                            ) as swabian,
+                        ):
+                            await german.post("/language/de")
+                            await swabian.post("/language/swabian")
+                            users = [User(client) for client in (english, german, swabian)]
+                            for user in users:
+                                await user.open("/ballistics")
+                            for user, heading, column, axis in (
+                                (users[0], "Ballistics & Wind Drift", "Distance", "Trajectory (cm)"),
+                                (users[1], "Ballistik & Windabweichung", "Entfernung", "Flugbahn (cm)"),
+                                (users[2], "Ballistik ond Windabweichung", "Entfernung", "Flugbahn (cm)"),
+                            ):
+                                await user.should_see(heading)
+                                table = next(iter(user.find(marker="ballistics-table").elements))
+                                self.assertIn(column, [item["label"] for item in table.columns])
+                                svg = next(iter(user.find(marker="ballistics-svg").elements))
+                                self.assertIn(axis, svg.content)
+                run.reset()

@@ -957,7 +957,7 @@ async def camera_map_page() -> None:
 async def ballistics_page() -> None:
     add_navigation("/ballistics")
     add_brand_logo()
-    await build_ballistics_page()
+    await build_ballistics_page(current_language())
 
 
 @ui.page("/status")

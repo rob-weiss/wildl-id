@@ -99,6 +99,159 @@
     "de": "Bild schließen",
     "swabian": "Bild zumacha"
   },
+  "ballistics.title": {
+    "en-GB": "Ballistics & Wind Drift",
+    "de": "Ballistik & Windabweichung",
+    "swabian": "Ballistik ond Windabweichung"
+  },
+  "ballistics.description": {
+    "en-GB": "Trajectory, velocity, energy, and crosswind deflection based on seats on the map.",
+    "de": "Flugbahn, Geschwindigkeit, Energie und Seitenwindabweichung anhand der Sitze auf der Karte."
+  },
+  "ballistics.cartridge": {
+    "en-GB": "Hunting Caliber / Cartridge",
+    "de": "Jagdkaliber / Patrone"
+  },
+  "ballistics.wind_horizon": {
+    "en-GB": "Wind Horizon (hours)",
+    "de": "Windvorhersage (Stunden)"
+  },
+  "ballistics.muzzle_energy": {
+    "en-GB": "Muzzle Energy (E0)",
+    "de": "Mündungsenergie (E0)"
+  },
+  "ballistics.energy_100": {
+    "en-GB": "Energy @ 100m (E100)",
+    "de": "Energie bei 100 m (E100)"
+  },
+  "ballistics.max_height": {
+    "en-GB": "Max Trajectory Height",
+    "de": "Maximale Flugbahnhöhe"
+  },
+  "ballistics.max_wind": {
+    "en-GB": "Max Side Wind ({hours}h)",
+    "de": "Maximaler Seitenwind ({hours}h)"
+  },
+  "ballistics.seats": {
+    "en-GB": "Seats: {count} · 90° crosswind",
+    "de": "Sitze: {count} · 90° Seitenwind"
+  },
+  "ballistics.wind_100_200": {
+    "en-GB": "Wind Drift @ 100m / 200m",
+    "de": "Winddrift bei 100 m / 200 m"
+  },
+  "ballistics.table": {
+    "en-GB": "Ballistic Drop Table",
+    "de": "Geschossabfalltabelle"
+  },
+  "ballistics.distance": {
+    "en-GB": "Distance",
+    "de": "Entfernung"
+  },
+  "ballistics.trajectory": {
+    "en-GB": "Trajectory",
+    "de": "Flugbahn"
+  },
+  "ballistics.velocity": {
+    "en-GB": "Velocity",
+    "de": "Geschwindigkeit"
+  },
+  "ballistics.energy": {
+    "en-GB": "Energy",
+    "de": "Energie"
+  },
+  "ballistics.wind_drift": {
+    "en-GB": "Wind Drift (90°)",
+    "de": "Winddrift (90°)"
+  },
+  "ballistics.seat_title": {
+    "en-GB": "Seat Maximum Wind Drift ({hours}h Forecast)",
+    "de": "Maximale Winddrift am Sitz ({hours}h-Vorhersage)"
+  },
+  "ballistics.seat": {
+    "en-GB": "Seat / Stand",
+    "de": "Sitz / Stand"
+  },
+  "ballistics.view": {
+    "en-GB": "View Direction / FOV",
+    "de": "Blickrichtung / Sichtfeld"
+  },
+  "ballistics.fov": {
+    "en-GB": "FOV",
+    "de": "Sichtfeld"
+  },
+  "ballistics.crosswind": {
+    "en-GB": "Max Crosswind",
+    "de": "Maximaler Seitenwind"
+  },
+  "ballistics.drift_50": {
+    "en-GB": "Max Drift @ 50m",
+    "de": "Maximale Drift bei 50 m"
+  },
+  "ballistics.drift_100": {
+    "en-GB": "Max Drift @ 100m",
+    "de": "Maximale Drift bei 100 m"
+  },
+  "ballistics.plot.trajectory": {
+    "en-GB": "Trajectory (+{height}cm @ {distance}m)",
+    "de": "Flugbahn (+{height}cm bei {distance}m)"
+  },
+  "ballistics.plot.line_of_sight": {
+    "en-GB": "Line of sight",
+    "de": "Visierlinie"
+  },
+  "ballistics.plot.limit": {
+    "en-GB": "+4 cm limit",
+    "de": "+4 cm Grenze"
+  },
+  "ballistics.plot.target": {
+    "en-GB": "Target point (+{height} cm)",
+    "de": "Zielpunkt (+{height} cm)"
+  },
+  "ballistics.plot.gee": {
+    "en-GB": "GEE / MRD: ca. {distance}m",
+    "de": "GEE / MRD: ca. {distance}m"
+  },
+  "ballistics.plot.trajectory_axis": {
+    "en-GB": "Trajectory (cm)",
+    "de": "Flugbahn (cm)"
+  },
+  "ballistics.plot.title": {
+    "en-GB": "Ballistic Curves: {cartridge}",
+    "de": "Ballistische Kurven: {cartridge}"
+  },
+  "ballistics.plot.wind": {
+    "en-GB": "Wind drift ({speed} km/h side wind)",
+    "de": "Winddrift ({speed} km/h Seitenwind)"
+  },
+  "ballistics.plot.no_wind": {
+    "en-GB": "Wind drift (no wind)",
+    "de": "Winddrift (windstill)"
+  },
+  "ballistics.plot.wind_axis": {
+    "en-GB": "Wind Drift (cm)",
+    "de": "Winddrift (cm)"
+  },
+  "ballistics.plot.velocity_axis": {
+    "en-GB": "Velocity (m/s)",
+    "de": "Geschwindigkeit (m/s)"
+  },
+  "ballistics.plot.kinetic": {
+    "en-GB": "Kinetic Energy",
+    "de": "Bewegungsenergie"
+  },
+  "ballistics.plot.minimum": {
+    "en-GB": "2000 J (German hoofed game min. at 100m)",
+    "de": "2000 J (deutsches Mindestmaß für Schalenwild bei 100m)"
+  },
+  "ballistics.plot.distance_axis": {
+    "en-GB": "Distance (m)",
+    "de": "Entfernung (m)"
+  },
+  "ballistics.plot.energy_axis": {
+    "en-GB": "Energy (J)",
+    "de": "Energie (J)"
+  },
   "hunting.title": {
     "en-GB": "Hunting seasons",
     "de": "Jagdzeiten",
