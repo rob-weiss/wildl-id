@@ -1600,7 +1600,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     ("en-GB", "Latest notifications", "Copy topic"),
                     ("de", "Neueste Benachrichtigungen", "Thema kopieren"),
                     ("swabian", "Neischte Benachrichtigunga", "Thema kopiera"),
-                    ("ravensberg", "Neueste Benachrichtigungen", "Thema kopieren"),
+                    ("ravensberg", "Nuiggeste Benachrichtigungen", "Thema kopieren"),
                 ):
                     await client.post(f"/language/{language}")
                     await user.open("/")

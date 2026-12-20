@@ -2,27 +2,32 @@
   "gallery.data_unavailable": {
     "en-GB": "Gallery data unavailable",
     "de": "Galeriedaten nicht verfügbar",
-    "swabian": "Galeriedate net verfügbar"
+    "swabian": "Galeriedate net verfügbar",
+    "ravensberg": "Galeriedaten nich do"
   },
   "gallery.recent.unavailable": {
     "en-GB": "Recent images unavailable",
     "de": "Aktuelle Bilder nicht verfügbar",
-    "swabian": "Aktuelle Bilder net verfügbar"
+    "swabian": "Aktuelle Bilder net verfügbar",
+    "ravensberg": "Nuigge Beller nich do"
   },
   "gallery.recent.no_sightings": {
     "en-GB": "No sightings in the last 24 hours",
     "de": "Keine Sichtungen in den letzten 24 Stunden",
-    "swabian": "Koine Sichtunga in de letschte 24 Stunda"
+    "swabian": "Koine Sichtunga in de letschte 24 Stunda",
+    "ravensberg": "Ninne Tire soen in den lesten 24 Stunnen"
   },
   "gallery.recent.no_species": {
     "en-GB": "No sightings for selected species",
     "de": "Keine Sichtungen für die ausgewählten Arten",
-    "swabian": "Koine Sichtunga für die ausgwählte Arta"
+    "swabian": "Koine Sichtunga für die ausgwählte Arta",
+    "ravensberg": "Ninne Tire soen for doe iutsochten Orten"
   },
   "gallery.recent.missing": {
     "en-GB": "{count} not available locally or in the cloud",
     "de": "{count} weder lokal noch in der Cloud verfügbar",
-    "swabian": "{count} weder lokal no in dr Cloud verfügbar"
+    "swabian": "{count} weder lokal no in dr Cloud verfügbar",
+    "ravensberg": "{count} nich huir un nich inne Cloud"
   },
   "gallery.animal_count": {
     "en-GB": {
@@ -36,6 +41,10 @@
     "swabian": {
       "one": "{count} Tier",
       "other": "{count} Tier"
+    },
+    "ravensberg": {
+      "one": "{count} Tir",
+      "other": "{count} Tire"
     }
   },
   "navigation.homepage": {
@@ -51,42 +60,50 @@
   "map.sighting_window_days": {
     "en-GB": "Sighting window in days",
     "de": "Sichtungszeitraum in Tagen",
-    "swabian": "Sichtungszeitraum in Däg"
+    "swabian": "Sichtungszeitraum in Däg",
+    "ravensberg": "Dage for doe Sichtungen"
   },
   "status.heading": {
     "en-GB": "Background jobs",
     "de": "Hintergrundaufgaben",
-    "swabian": "Hintergrundaufgaba"
+    "swabian": "Hintergrundaufgaba",
+    "ravensberg": "Arbeit innen Achtergrund"
   },
   "status.description": {
     "en-GB": "Monitor services, data checks and notifications.",
     "de": "Dienste, Datenprüfungen und Benachrichtigungen überwachen.",
-    "swabian": "Dienscht, Dateprüfunga und Benachrichtigunga überwacha."
+    "swabian": "Dienscht, Dateprüfunga und Benachrichtigunga überwacha.",
+    "ravensberg": "Densten, Datenpruüfungen un Benachrichtigungen bekuiken."
   },
   "status.mail_job": {
     "en-GB": "Mail download and labelling",
     "de": "E-Mail-Download und Beschriftung",
-    "swabian": "E-Mail-Download und Beschriftung"
+    "swabian": "E-Mail-Download und Beschriftung",
+    "ravensberg": "E-Mail-Download un Beschriftung"
   },
   "status.automatic_minute": {
     "en-GB": "Automatic runs every minute",
     "de": "Automatische Ausführung jede Minute",
-    "swabian": "Automatisch jede Minut ausführa"
+    "swabian": "Automatisch jede Minut ausführa",
+    "ravensberg": "Löpp jede Miniuden fan sümst"
   },
   "status.run_now": {
     "en-GB": "Run now",
     "de": "Jetzt ausführen",
-    "swabian": "Jetz ausführa"
+    "swabian": "Jetz ausführa",
+    "ravensberg": "Niu laupen loden"
   },
   "status.label_pending": {
     "en-GB": "Label all pending with latest model",
     "de": "Alle ausstehenden Bilder mit dem neuesten Modell beschriften",
-    "swabian": "Alle ausstehende Bilder mit em neischte Modell beschrifta"
+    "swabian": "Alle ausstehende Bilder mit em neischte Modell beschrifta",
+    "ravensberg": "Olle uapenen Beller met dat nuiggeste Modell beschriften"
   },
   "status.current_job": {
     "en-GB": "Current job",
     "de": "Aktuelle Aufgabe",
-    "swabian": "Aktuelle Aufgab"
+    "swabian": "Aktuelle Aufgab",
+    "ravensberg": "Wat niu löpp"
   },
   "status.manual_run": {
     "en-GB": "Manual run",
@@ -96,7 +113,8 @@
   "status.requested": {
     "en-GB": "Run requested",
     "de": "Lauf angefordert",
-    "swabian": "Lauf agfordert"
+    "swabian": "Lauf agfordert",
+    "ravensberg": "Bestellt"
   },
   "status.last_service_result": {
     "en-GB": "Last service result",
@@ -106,7 +124,8 @@
   "status.last_activity": {
     "en-GB": "Last activity",
     "de": "Letzte Aktivität",
-    "swabian": "Letscht Aktivität"
+    "swabian": "Letscht Aktivität",
+    "ravensberg": "Leste Aktivität"
   },
   "status.progress": {
     "en-GB": "Labelling {done} / {total} images · about {remaining} left",
@@ -116,17 +135,20 @@
   "status.latest_run": {
     "en-GB": "Latest run",
     "de": "Letzter Lauf",
-    "swabian": "Letschter Lauf"
+    "swabian": "Letschter Lauf",
+    "ravensberg": "Leste Lauf"
   },
   "status.idle": {
     "en-GB": "Idle",
     "de": "Leerlauf",
-    "swabian": "Leerlauf"
+    "swabian": "Leerlauf",
+    "ravensberg": "Niks to deon"
   },
   "status.running_pid": {
     "en-GB": "Running (pid {pid})",
     "de": "Läuft (PID {pid})",
-    "swabian": "Läuft (PID {pid})"
+    "swabian": "Läuft (PID {pid})",
+    "ravensberg": "Löpp (PID {pid})"
   },
   "status.shared_lock": {
     "en-GB": "Another image job holds the lock (pid {pid})",
@@ -141,32 +163,38 @@
   "status.summary_failed": {
     "en-GB": "Failures need attention",
     "de": "Fehler erfordern Aufmerksamkeit",
-    "swabian": "Fehler brauchat Aufmerksamkeit"
+    "swabian": "Fehler brauchat Aufmerksamkeit",
+    "ravensberg": "Failer, doe man ankuiken mott"
   },
   "status.summary_warning": {
     "en-GB": "Some checks need attention",
     "de": "Einige Prüfungen erfordern Aufmerksamkeit",
-    "swabian": "Einige Prüfunga brauchat Aufmerksamkeit"
+    "swabian": "Einige Prüfunga brauchat Aufmerksamkeit",
+    "ravensberg": "N paar Pruüfungen mott man ankuiken"
   },
   "status.summary_healthy": {
     "en-GB": "Everything is working",
     "de": "Alles funktioniert",
-    "swabian": "Alles funktioniert"
+    "swabian": "Alles funktioniert",
+    "ravensberg": "Olls in Ordnung"
   },
   "status.needs_attention": {
     "en-GB": "Needs attention: {items}",
     "de": "Aufmerksamkeit erforderlich: {items}",
-    "swabian": "Aufmerksamkeit nötig: {items}"
+    "swabian": "Aufmerksamkeit nötig: {items}",
+    "ravensberg": "Mott man ankuiken: {items}"
   },
   "status.see_details": {
     "en-GB": "See details below.",
     "de": "Details siehe unten.",
-    "swabian": "Details siehsch unta."
+    "swabian": "Details siehsch unta.",
+    "ravensberg": "Moer dorto nuin."
   },
   "status.services": {
     "en-GB": "Services",
     "de": "Dienste",
-    "swabian": "Dienscht"
+    "swabian": "Dienscht",
+    "ravensberg": "Densten"
   },
   "status.image_publishing": {
     "en-GB": "Image publishing",
@@ -186,7 +214,8 @@
   "status.next_publish": {
     "en-GB": "Next publish",
     "de": "Nächste Veröffentlichung",
-    "swabian": "Nächschte Veröffentlichung"
+    "swabian": "Nächschte Veröffentlichung",
+    "ravensberg": "Naichste Veröffentlichung"
   },
   "status.last_result": {
     "en-GB": "Last result",
@@ -206,12 +235,14 @@
   "status.next_check": {
     "en-GB": "Next check",
     "de": "Nächste Prüfung",
-    "swabian": "Nächschte Prüfung"
+    "swabian": "Nächschte Prüfung",
+    "ravensberg": "Naichste Pruüfung"
   },
   "status.job": {
     "en-GB": "Job",
     "de": "Aufgabe",
-    "swabian": "Aufgab"
+    "swabian": "Aufgab",
+    "ravensberg": "Arbeit"
   },
   "status.check_result": {
     "en-GB": "Check result",
@@ -221,7 +252,8 @@
   "status.checked": {
     "en-GB": "Checked",
     "de": "Geprüft",
-    "swabian": "Gprüft"
+    "swabian": "Gprüft",
+    "ravensberg": "Pruüft"
   },
   "status.findings": {
     "en-GB": "Findings",
@@ -246,12 +278,14 @@
   "status.local_only": {
     "en-GB": "Local-only paths",
     "de": "Nur lokal vorhandene Pfade",
-    "swabian": "Bloß lokal vorhandene Pfad"
+    "swabian": "Bloß lokal vorhandene Pfad",
+    "ravensberg": "Pfade blaut huir"
   },
   "status.cloud_only": {
     "en-GB": "Cloud-only paths",
     "de": "Nur in der Cloud vorhandene Pfade",
-    "swabian": "Bloß in der Cloud vorhandene Pfad"
+    "swabian": "Bloß in der Cloud vorhandene Pfad",
+    "ravensberg": "Pfade blaut inne Cloud"
   },
   "status.one_sided": {
     "en-GB": "One-sided paths can reflect pending uploads or retained cloud images.",
@@ -266,17 +300,20 @@
   "status.last_24h": {
     "en-GB": "Last 24 hours",
     "de": "Letzte 24 Stunden",
-    "swabian": "Letschte 24 Stund"
+    "swabian": "Letschte 24 Stund",
+    "ravensberg": "Leste 24 Stunnen"
   },
   "status.sent": {
     "en-GB": "{count} sent",
     "de": "{count} gesendet",
-    "swabian": "{count} gschickt"
+    "swabian": "{count} gschickt",
+    "ravensberg": "{count} schickt"
   },
   "status.no_runs": {
     "en-GB": "No runs recorded yet",
     "de": "Noch keine Läufe aufgezeichnet",
-    "swabian": "No koi Läuf aufgzeichnet"
+    "swabian": "No koi Läuf aufgzeichnet",
+    "ravensberg": "Nau ninne Läufe upschriewen"
   },
   "status.configuration": {
     "en-GB": "Configuration",
@@ -286,7 +323,8 @@
   "status.configured": {
     "en-GB": "Configured",
     "de": "Eingerichtet",
-    "swabian": "Eigricht"
+    "swabian": "Eigricht",
+    "ravensberg": "Inricht"
   },
   "status.disabled": {
     "en-GB": "Disabled",
@@ -296,17 +334,20 @@
   "status.not_configured": {
     "en-GB": "Not configured",
     "de": "Nicht eingerichtet",
-    "swabian": "Net eigricht"
+    "swabian": "Net eigricht",
+    "ravensberg": "Nich inricht"
   },
   "status.last_run": {
     "en-GB": "Last run",
     "de": "Letzter Lauf",
-    "swabian": "Letschter Lauf"
+    "swabian": "Letschter Lauf",
+    "ravensberg": "Leste Lauf"
   },
   "status.last_run_sent": {
     "en-GB": "Last run sent",
     "de": "Beim letzten Lauf gesendet",
-    "swabian": "Beim letschte Lauf gschickt"
+    "swabian": "Beim letschte Lauf gschickt",
+    "ravensberg": "Bui'n lesten Lauf schickt"
   },
   "status.failures": {
     "en-GB": "Failures",
@@ -326,12 +367,17 @@
     "swabian": {
       "one": "{count} Fehler",
       "other": "{count} Fehler"
+    },
+    "ravensberg": {
+      "one": "{count} Failer",
+      "other": "{count} Failer"
     }
   },
   "status.no_failures": {
     "en-GB": "No failures",
     "de": "Keine Fehler",
-    "swabian": "Koi Fehler"
+    "swabian": "Koi Fehler",
+    "ravensberg": "Ninne Failer"
   },
   "status.mail_readiness": {
     "en-GB": "Mail readiness",
@@ -346,7 +392,8 @@
   "status.keyring": {
     "en-GB": "Keyring",
     "de": "Schlüsselbund",
-    "swabian": "Schlüsselbund"
+    "swabian": "Schlüsselbund",
+    "ravensberg": "Slüödelbund"
   },
   "status.chat_model": {
     "en-GB": "Chat model",
@@ -421,42 +468,50 @@
   "status.value_ready": {
     "en-GB": "ready",
     "de": "bereit",
-    "swabian": "bereit"
+    "swabian": "bereit",
+    "ravensberg": "parot"
   },
   "status.value_running": {
     "en-GB": "running",
     "de": "läuft",
-    "swabian": "läuft"
+    "swabian": "läuft",
+    "ravensberg": "löpp"
   },
   "status.value_idle": {
     "en-GB": "idle",
     "de": "Leerlauf",
-    "swabian": "Leerlauf"
+    "swabian": "Leerlauf",
+    "ravensberg": "niks to deon"
   },
   "status.value_active_running": {
     "en-GB": "active (running)",
     "de": "aktiv (läuft)",
-    "swabian": "aktiv (läuft)"
+    "swabian": "aktiv (läuft)",
+    "ravensberg": "aktiv (löpp)"
   },
   "status.value_active_waiting": {
     "en-GB": "active (waiting)",
     "de": "aktiv (wartet)",
-    "swabian": "aktiv (wartet)"
+    "swabian": "aktiv (wartet)",
+    "ravensberg": "aktiv (toöwet)"
   },
   "status.value_complete": {
     "en-GB": "complete",
     "de": "abgeschlossen",
-    "swabian": "abgschlossa"
+    "swabian": "abgschlossa",
+    "ravensberg": "ferdig"
   },
   "status.value_unavailable": {
     "en-GB": "unavailable",
     "de": "nicht verfügbar",
-    "swabian": "net verfügbar"
+    "swabian": "net verfügbar",
+    "ravensberg": "nich do"
   },
   "status.value_not_installed": {
     "en-GB": "not installed",
     "de": "nicht installiert",
-    "swabian": "net installiert"
+    "swabian": "net installiert",
+    "ravensberg": "nich installiert"
   },
   "status.value_unlocked": {
     "en-GB": "unlocked",
@@ -471,17 +526,20 @@
   "status.finished_prefix": {
     "en-GB": "finished {detail}",
     "de": "abgeschlossen {detail}",
-    "swabian": "abgschlossa {detail}"
+    "swabian": "abgschlossa {detail}",
+    "ravensberg": "ferdig {detail}"
   },
   "status.failed_prefix": {
     "en-GB": "failed: {detail}",
     "de": "fehlgeschlagen: {detail}",
-    "swabian": "fehlgschlaga: {detail}"
+    "swabian": "fehlgschlaga: {detail}",
+    "ravensberg": "schoewe gon: {detail}"
   },
   "status.failed_semicolon": {
     "en-GB": "failed; {detail}",
     "de": "fehlgeschlagen; {detail}",
-    "swabian": "fehlgschlaga; {detail}"
+    "swabian": "fehlgschlaga; {detail}",
+    "ravensberg": "schoewe gon; {detail}"
   },
   "status.last_success": {
     "en-GB": "last result: success (exit {code})",
@@ -491,22 +549,26 @@
   "status.value_stale": {
     "en-GB": "stale",
     "de": "veraltet",
-    "swabian": "veraltet"
+    "swabian": "veraltet",
+    "ravensberg": "to ault"
   },
   "status.value_not_run": {
     "en-GB": "not run yet",
     "de": "noch nicht ausgeführt",
-    "swabian": "no net ausgführt"
+    "swabian": "no net ausgführt",
+    "ravensberg": "nau nich laupen"
   },
   "status.value_not_connected": {
     "en-GB": "not connected",
     "de": "nicht verbunden",
-    "swabian": "net verbunda"
+    "swabian": "net verbunda",
+    "ravensberg": "nich ferbunnen"
   },
   "status.value_active_exited": {
     "en-GB": "active (exited)",
     "de": "aktiv (beendet)",
-    "swabian": "aktiv (beendet)"
+    "swabian": "aktiv (beendet)",
+    "ravensberg": "aktiv (ferdig)"
   },
   "status.value_previous": {
     "en-GB": "previous complete check",
@@ -521,12 +583,14 @@
   "status.unavailable_detail": {
     "en-GB": "unavailable ({detail})",
     "de": "nicht verfügbar ({detail})",
-    "swabian": "net verfügbar ({detail})"
+    "swabian": "net verfügbar ({detail})",
+    "ravensberg": "nich do ({detail})"
   },
   "status.not_ready_detail": {
     "en-GB": "not ready ({detail})",
     "de": "nicht bereit ({detail})",
-    "swabian": "net bereit ({detail})"
+    "swabian": "net bereit ({detail})",
+    "ravensberg": "nich parot ({detail})"
   },
   "status.reason_host_stale": {
     "en-GB": "host status stale",
@@ -571,7 +635,8 @@
   "status.reason_result_missing": {
     "en-GB": "result missing",
     "de": "Ergebnis fehlt",
-    "swabian": "Ergebnis fehlt"
+    "swabian": "Ergebnis fehlt",
+    "ravensberg": "Ergebnis failt"
   },
   "status.connected_count": {
     "en-GB": {
@@ -585,6 +650,10 @@
     "swabian": {
       "one": "verbunda ({count} Verbindung)",
       "other": "verbunda ({count} Verbindunga)"
+    },
+    "ravensberg": {
+      "one": "ferbunnen ({count} Verbindung)",
+      "other": "ferbunnen ({count} Verbindungen)"
     }
   },
   "status.action_mail": {
@@ -610,32 +679,38 @@
   "status.action_running": {
     "en-GB": "{job} is already running",
     "de": "{job} läuft bereits",
-    "swabian": "{job} läuft scho"
+    "swabian": "{job} läuft scho",
+    "ravensberg": "{job} löpp oll"
   },
   "status.action_requested_already": {
     "en-GB": "{job} is already requested",
     "de": "{job} ist bereits angefordert",
-    "swabian": "{job} isch scho agfordert"
+    "swabian": "{job} isch scho agfordert",
+    "ravensberg": "{job} es oll bestellt"
   },
   "status.action_requested": {
     "en-GB": "{job} requested",
     "de": "{job} angefordert",
-    "swabian": "{job} agfordert"
+    "swabian": "{job} agfordert",
+    "ravensberg": "{job} bestellt"
   },
   "status.action_started": {
     "en-GB": "{job} started",
     "de": "{job} gestartet",
-    "swabian": "{job} gstartet"
+    "swabian": "{job} gstartet",
+    "ravensberg": "{job} anfangen"
   },
   "status.action_not_installed": {
     "en-GB": "{job} is not installed on this machine",
     "de": "{job} ist auf diesem Gerät nicht installiert",
-    "swabian": "{job} isch auf dem Gerät net installiert"
+    "swabian": "{job} isch auf dem Gerät net installiert",
+    "ravensberg": "{job} es up düt Gerät nich installiert"
   },
   "status.event_downloaded": {
     "en-GB": "Downloaded {images} images; skipped {duplicates} duplicates",
     "de": "{images} Bilder heruntergeladen; {duplicates} Duplikate übersprungen",
-    "swabian": "{images} Bilder runterglada; {duplicates} Duplikat übersprunga"
+    "swabian": "{images} Bilder runterglada; {duplicates} Duplikat übersprunga",
+    "ravensberg": "{images} Beller halt; {duplicates} doppelte nich halt"
   },
   "status.event_moving": {
     "en-GB": "Moving {count} images to {destination}",
@@ -650,7 +725,8 @@
   "status.event_no_images": {
     "en-GB": "No new images require automatic labelling.",
     "de": "Keine neuen Bilder müssen automatisch beschriftet werden.",
-    "swabian": "Koine neue Bilder müsset automatisch beschriftet werda."
+    "swabian": "Koine neue Bilder müsset automatisch beschriftet werda.",
+    "ravensberg": "Ninne nuiggen Beller to beschriften."
   },
   "status.event_backfill_complete": {
     "en-GB": "Current model backfill completed.",
@@ -665,7 +741,8 @@
   "visualisations.no_results": {
     "en-GB": "No visualisation results are available.",
     "de": "Keine Visualisierungsergebnisse verfügbar.",
-    "swabian": "Koi Visualisierungsergebnisse verfügbar."
+    "swabian": "Koi Visualisierungsergebnisse verfügbar.",
+    "ravensberg": "Ninne Diagramme do."
   },
   "visualisations.summary_unavailable": {
     "en-GB": "Summary statistics unavailable; see container logs.",
@@ -695,27 +772,32 @@
   "visualisations.species_counts": {
     "en-GB": "Species counts",
     "de": "Anzahl nach Tierart",
-    "swabian": "Anzahl noch Tierart"
+    "swabian": "Anzahl noch Tierart",
+    "ravensberg": "Tall no Tirort"
   },
   "visualisations.location_counts": {
     "en-GB": "Location counts",
     "de": "Anzahl nach Standort",
-    "swabian": "Anzahl noch Standort"
+    "swabian": "Anzahl noch Standort",
+    "ravensberg": "Tall no Eort"
   },
   "visualisations.location": {
     "en-GB": "Location",
     "de": "Standort",
-    "swabian": "Standort"
+    "swabian": "Standort",
+    "ravensberg": "Eort"
   },
   "visualisations.generating": {
     "en-GB": "Generating visualisations...",
     "de": "Visualisierungen werden erstellt...",
-    "swabian": "Visualisierunga werda erstellt..."
+    "swabian": "Visualisierunga werda erstellt...",
+    "ravensberg": "Diagramme weret maket..."
   },
   "visualisations.failed": {
     "en-GB": "Visualisations could not be generated.",
     "de": "Visualisierungen konnten nicht erstellt werden.",
-    "swabian": "Visualisierunga hen net erstellt werda kenna."
+    "swabian": "Visualisierunga hen net erstellt werda kenna.",
+    "ravensberg": "Diagramme können nich maket weren."
   },
   "visualisations.error": {
     "en-GB": "Visualisations failed; see container logs for details.",
@@ -725,12 +807,14 @@
   "visualisations.ready": {
     "en-GB": "Visualisations ready",
     "de": "Visualisierungen bereit",
-    "swabian": "Visualisierunga fertig"
+    "swabian": "Visualisierunga fertig",
+    "ravensberg": "Diagramme parot"
   },
   "visualisations.metric.total_images": {
     "en-GB": "Total Images",
     "de": "Bilder insgesamt",
-    "swabian": "Bilder insgesamt"
+    "swabian": "Bilder insgesamt",
+    "ravensberg": "Beller tohaupe"
   },
   "visualisations.metric.timestamped": {
     "en-GB": "Images with Timestamps",
@@ -740,27 +824,32 @@
   "visualisations.metric.species": {
     "en-GB": "Unique Species",
     "de": "Verschiedene Tierarten",
-    "swabian": "Verschiedene Tierarta"
+    "swabian": "Verschiedene Tierarta",
+    "ravensberg": "Ferschiedene Tirorten"
   },
   "visualisations.metric.locations": {
     "en-GB": "Unique Locations",
     "de": "Verschiedene Standorte",
-    "swabian": "Verschiedene Standort"
+    "swabian": "Verschiedene Standort",
+    "ravensberg": "Ferschiedene Oöre"
   },
   "visualisations.metric.date_range": {
     "en-GB": "Date Range",
     "de": "Zeitraum",
-    "swabian": "Zeitraum"
+    "swabian": "Zeitraum",
+    "ravensberg": "Tuitraum"
   },
   "visualisations.metric.common_species": {
     "en-GB": "Most Common Species",
     "de": "Häufigste Tierart",
-    "swabian": "Häufigschte Tierart"
+    "swabian": "Häufigschte Tierart",
+    "ravensberg": "Faakste Tirort"
   },
   "visualisations.metric.active_location": {
     "en-GB": "Most Active Location",
     "de": "Aktivster Standort",
-    "swabian": "Aktivschter Standort"
+    "swabian": "Aktivschter Standort",
+    "ravensberg": "Eort met dat meste Liewen"
   },
   "visualisations.choice.distribution": {
     "en-GB": "species distribution",
@@ -785,12 +874,14 @@
   "visualisations.choice.sunset": {
     "en-GB": "{species} sunset activity scatter",
     "de": "{species}: Aktivität bei Sonnenuntergang",
-    "swabian": "{species}: Aktivität beim Sonnenuntergang"
+    "swabian": "{species}: Aktivität beim Sonnenuntergang",
+    "ravensberg": "{species}: Aktivität bui Sunnenunnergang"
   },
   "visualisations.choice.sunrise": {
     "en-GB": "{species} sunrise activity scatter",
     "de": "{species}: Aktivität bei Sonnenaufgang",
-    "swabian": "{species}: Aktivität beim Sonnenaufgang"
+    "swabian": "{species}: Aktivität beim Sonnenaufgang",
+    "ravensberg": "{species}: Aktivität bui Sunnenupgang"
   },
   "visualisations.choice.yearly": {
     "en-GB": "{species} daily yearly activity pattern",
@@ -810,7 +901,8 @@
   "chart.species": {
     "en-GB": "Species",
     "de": "Tierart",
-    "swabian": "Tierart"
+    "swabian": "Tierart",
+    "ravensberg": "Tirort"
   },
   "chart.detections_log": {
     "en-GB": "Number of Detections (log scale)",
@@ -820,17 +912,20 @@
   "chart.other": {
     "en-GB": "other",
     "de": "Sonstige",
-    "swabian": "Sonschtige"
+    "swabian": "Sonschtige",
+    "ravensberg": "Annere"
   },
   "chart.hour": {
     "en-GB": "Hour (Europe/Berlin)",
     "de": "Stunde (Europe/Berlin)",
-    "swabian": "Stund (Europe/Berlin)"
+    "swabian": "Stund (Europe/Berlin)",
+    "ravensberg": "Stunne (Europe/Berlin)"
   },
   "chart.count": {
     "en-GB": "Count",
     "de": "Anzahl",
-    "swabian": "Anzahl"
+    "swabian": "Anzahl",
+    "ravensberg": "Tall"
   },
   "chart.activity_by_species": {
     "en-GB": "Activity Patterns by Species",
@@ -845,7 +940,8 @@
   "chart.location": {
     "en-GB": "Location ID",
     "de": "Standort",
-    "swabian": "Standort"
+    "swabian": "Standort",
+    "ravensberg": "Eort"
   },
   "chart.detections": {
     "en-GB": "Detections",
@@ -870,12 +966,14 @@
   "chart.sunset": {
     "en-GB": "Sunset",
     "de": "Sonnenuntergang",
-    "swabian": "Sonnenuntergang"
+    "swabian": "Sonnenuntergang",
+    "ravensberg": "Sunnenunnergang"
   },
   "chart.sunrise": {
     "en-GB": "Sunrise",
     "de": "Sonnenaufgang",
-    "swabian": "Sonnenaufgang"
+    "swabian": "Sonnenaufgang",
+    "ravensberg": "Sunnenupgang"
   },
   "chart.sunset_activity": {
     "en-GB": "{species} Activity Relative to Sunset (n={count})",
@@ -890,7 +988,8 @@
   "chart.hours_from_sunrise": {
     "en-GB": "Hours from Sunrise",
     "de": "Stunden ab Sonnenaufgang",
-    "swabian": "Stund ab Sonnenaufgang"
+    "swabian": "Stund ab Sonnenaufgang",
+    "ravensberg": "Stunnen no Sunnenupgang"
   },
   "chart.sunset_stats": {
     "en-GB": "Before sunset: {before} ({percent_before}%)\nAfter sunset: {after}\nHot zone (-1.5h to +0.5h): {hot} ({percent_hot}%)",
@@ -920,7 +1019,8 @@
   "chart.hour_of_day": {
     "en-GB": "Hour of Day (Europe/Berlin)",
     "de": "Uhrzeit (Europe/Berlin)",
-    "swabian": "Uhrzeit (Europe/Berlin)"
+    "swabian": "Uhrzeit (Europe/Berlin)",
+    "ravensberg": "Iur (Europe/Berlin)"
   },
   "chart.date": {
     "en-GB": "Date",
@@ -930,37 +1030,44 @@
   "chart.before_sunrise": {
     "en-GB": "0.5 hours before Sunrise",
     "de": "0,5 Stunden vor Sonnenaufgang",
-    "swabian": "0,5 Stund vor Sonnenaufgang"
+    "swabian": "0,5 Stund vor Sonnenaufgang",
+    "ravensberg": "0,5 Stunnen for Sunnenupgang"
   },
   "chart.after_sunrise": {
     "en-GB": "1.5 hours after Sunrise",
     "de": "1,5 Stunden nach Sonnenaufgang",
-    "swabian": "1,5 Stund noch Sonnenaufgang"
+    "swabian": "1,5 Stund noch Sonnenaufgang",
+    "ravensberg": "1,5 Stunnen no Sunnenupgang"
   },
   "chart.before_sunset": {
     "en-GB": "1.5 hours before Sunset",
     "de": "1,5 Stunden vor Sonnenuntergang",
-    "swabian": "1,5 Stund vor Sonnenuntergang"
+    "swabian": "1,5 Stund vor Sonnenuntergang",
+    "ravensberg": "1,5 Stunnen for Sunnenunnergang"
   },
   "chart.after_sunset": {
     "en-GB": "0.5 hours after Sunset",
     "de": "0,5 Stunden nach Sonnenuntergang",
-    "swabian": "0,5 Stund noch Sonnenuntergang"
+    "swabian": "0,5 Stund noch Sonnenuntergang",
+    "ravensberg": "0,5 Stunnen no Sunnenunnergang"
   },
   "chart.sunrise_time": {
     "en-GB": "Sunrise Time",
     "de": "Sonnenaufgang",
-    "swabian": "Sonnenaufgang"
+    "swabian": "Sonnenaufgang",
+    "ravensberg": "Sunnenupgang"
   },
   "chart.sunset_time": {
     "en-GB": "Sunset Time",
     "de": "Sonnenuntergang",
-    "swabian": "Sonnenuntergang"
+    "swabian": "Sonnenuntergang",
+    "ravensberg": "Sunnenunnergang"
   },
   "chart.hours_from_sunset": {
     "en-GB": "Hours from Sunset",
     "de": "Stunden ab Sonnenuntergang",
-    "swabian": "Stund ab Sonnenuntergang"
+    "swabian": "Stund ab Sonnenuntergang",
+    "ravensberg": "Stunnen no Sunnenunnergang"
   },
   "chart.sunset_hot_zone": {
     "en-GB": "Sunset hot zone: {count} ({percent}%)",
@@ -996,7 +1103,8 @@
   "chart.visits": {
     "en-GB": "Visits",
     "de": "Besuche",
-    "swabian": "Besuch"
+    "swabian": "Besuch",
+    "ravensberg": "Besoöke"
   },
   "chart.individual_timelines": {
     "en-GB": "Individual Species Activity Timelines ({start} – {end})",
@@ -1006,37 +1114,44 @@
   "notification.latest": {
     "en-GB": "Latest notifications",
     "de": "Neueste Benachrichtigungen",
-    "swabian": "Neischte Benachrichtigunga"
+    "swabian": "Neischte Benachrichtigunga",
+    "ravensberg": "Nuiggeste Benachrichtigungen"
   },
   "notification.setup": {
     "en-GB": "Notification setup",
     "de": "Benachrichtigungen einrichten",
-    "swabian": "Benachrichtigunga eirichta"
+    "swabian": "Benachrichtigunga eirichta",
+    "ravensberg": "Benachrichtigungen inrichten"
   },
   "notification.setup_iphone": {
     "en-GB": "Set up iPhone notifications",
     "de": "iPhone-Benachrichtigungen einrichten",
-    "swabian": "iPhone-Benachrichtigunga eirichta"
+    "swabian": "iPhone-Benachrichtigunga eirichta",
+    "ravensberg": "Benachrichtigungen upt iPhone"
   },
   "notification.get_app": {
     "en-GB": "Get ntfy on the App Store",
     "de": "ntfy im App Store laden",
-    "swabian": "ntfy im App Store hola"
+    "swabian": "ntfy im App Store hola",
+    "ravensberg": "ntfy iut den App Store halen"
   },
   "notification.instructions": {
     "en-GB": "Open ntfy, allow notifications, and add a subscription on ntfy.sh using this topic:",
     "de": "ntfy öffnen, Benachrichtigungen erlauben und auf ntfy.sh dieses Thema abonnieren:",
-    "swabian": "ntfy aufmacha, Benachrichtigunga erlauba und auf ntfy.sh des Thema abonniera:"
+    "swabian": "ntfy aufmacha, Benachrichtigunga erlauba und auf ntfy.sh des Thema abonniera:",
+    "ravensberg": "ntfy upmaken, Benachrichtigungen toloden un up ntfy.sh düt Thema abonnieren:"
   },
   "notification.tooltip": {
     "en-GB": "Install ntfy on your iPhone, allow notifications, then add a subscription on ntfy.sh using this topic: {topic}",
     "de": "ntfy auf dem iPhone installieren, Benachrichtigungen erlauben und auf ntfy.sh dieses Thema abonnieren: {topic}",
-    "swabian": "ntfy aufs iPhone macha, Benachrichtigunga erlauba und auf ntfy.sh des Thema abonniera: {topic}"
+    "swabian": "ntfy aufs iPhone macha, Benachrichtigunga erlauba und auf ntfy.sh des Thema abonniera: {topic}",
+    "ravensberg": "ntfy upt iPhone halen, Benachrichtigungen toloden un up ntfy.sh düt Thema abonnieren: {topic}"
   },
   "notification.no_topic": {
     "en-GB": "Notification topic is not configured.",
     "de": "Das Benachrichtigungsthema ist nicht eingerichtet.",
-    "swabian": "Des Benachrichtigungsthema isch net eigricht."
+    "swabian": "Des Benachrichtigungsthema isch net eigricht.",
+    "ravensberg": "Dat Benachrichtigungsthema es nich inricht."
   },
   "notification.copy_topic": {
     "en-GB": "Copy topic",
@@ -1051,37 +1166,44 @@
   "notification.copy_failed": {
     "en-GB": "Could not copy topic",
     "de": "Thema konnte nicht kopiert werden",
-    "swabian": "Thema konnt net kopiert werda"
+    "swabian": "Thema konnt net kopiert werda",
+    "ravensberg": "Thema konn nich kopiert weren"
   },
   "notification.summary_species": {
     "en-GB": "Daily summaries cover all relevant species: {species}.",
     "de": "Tagesübersichten enthalten alle relevanten Tierarten: {species}.",
-    "swabian": "D Tagesübersicht enthält alle relevante Tierarta: {species}."
+    "swabian": "D Tagesübersicht enthält alle relevante Tierarta: {species}.",
+    "ravensberg": "Inne Dagsübersicht send olle wichtigen Tirorten: {species}."
   },
   "notification.live_species": {
     "en-GB": "Live notifications are sent for: {species}.",
     "de": "Sofortbenachrichtigungen werden gesendet für: {species}.",
-    "swabian": "Sofortbenachrichtigunga gibt's für: {species}."
+    "swabian": "Sofortbenachrichtigunga gibt's für: {species}.",
+    "ravensberg": "Stutts Beschoed giff et for: {species}."
   },
   "notification.topic_warning": {
     "en-GB": "Anyone with the topic can read or send notifications.",
     "de": "Wer das Thema kennt, kann Benachrichtigungen lesen oder senden.",
-    "swabian": "Wer des Thema kennt, ka Benachrichtigunga lesa oder schicka."
+    "swabian": "Wer des Thema kennt, ka Benachrichtigunga lesa oder schicka.",
+    "ravensberg": "Wecker dat Thema kinnt, kann Benachrichtigungen liasen un schicken."
   },
   "notification.none_24h": {
     "en-GB": "No notifications in the last 24 hours",
     "de": "Keine Benachrichtigungen in den letzten 24 Stunden",
-    "swabian": "Koi Benachrichtigunga in de letschte 24 Stund"
+    "swabian": "Koi Benachrichtigunga in de letschte 24 Stund",
+    "ravensberg": "Ninne Benachrichtigungen in den lesten 24 Stunnen"
   },
   "notification.image": {
     "en-GB": "Notification image",
     "de": "Benachrichtigungsbild",
-    "swabian": "Benachrichtigungsbild"
+    "swabian": "Benachrichtigungsbild",
+    "ravensberg": "Beld to de Benachrichtigung"
   },
   "notification.summary_title": {
     "en-GB": "Wildl-ID daily summary",
     "de": "Wildl-ID Tagesübersicht",
-    "swabian": "Wildl-ID Tagesübersicht"
+    "swabian": "Wildl-ID Tagesübersicht",
+    "ravensberg": "Wildl-ID Dagsübersicht"
   },
   "notification.summary_total": {
     "en-GB": {
@@ -1095,17 +1217,23 @@
     "swabian": {
       "one": "Insgesamt: {count} Sichtung in de letschte 24 Stund.",
       "other": "Insgesamt: {count} Sichtunga in de letschte 24 Stund."
+    },
+    "ravensberg": {
+      "one": "Tohaupe: {count} Tir soen in den lesten 24 Stunnen.",
+      "other": "Tohaupe: {count} Tire soen in den lesten 24 Stunnen."
     }
   },
   "notification.summary_by_species": {
     "en-GB": "By species",
     "de": "Nach Tierart",
-    "swabian": "Noch Tierart"
+    "swabian": "Noch Tierart",
+    "ravensberg": "No Tirort"
   },
   "notification.summary_none": {
     "en-GB": "No relevant species sightings in this period.",
     "de": "Keine relevanten Tierarten in diesem Zeitraum gesichtet.",
-    "swabian": "Koi relevante Tierart in der Zeit gseha."
+    "swabian": "Koi relevante Tierart in der Zeit gseha.",
+    "ravensberg": "Ninne wichtigen Tire in düöser Tuit soen."
   },
   "notification.sighting_title": {
     "en-GB": "{emoji} {species} at {location}",
@@ -1393,7 +1521,8 @@
   },
   "forecast.three_hour_window": {
     "en-GB": "Best three-hour window",
-    "de": "Bestes Dreistundenfenster"
+    "de": "Bestes Dreistundenfenster",
+    "ravensberg": "Beste droee Stunnen"
   },
   "forecast.bar_scale": {
     "en-GB": "Bar fill stops at 100%; relative activity may exceed 100%.",
@@ -1402,21 +1531,25 @@
   "forecast.unavailable": {
     "en-GB": "Unavailable",
     "de": "Nicht verfügbar",
-    "swabian": "Net verfügbar"
+    "swabian": "Net verfügbar",
+    "ravensberg": "Nich do"
   },
   "forecast.not_available": {
     "en-GB": "Not available",
     "de": "Nicht verfügbar",
-    "swabian": "Net verfügbar"
+    "swabian": "Net verfügbar",
+    "ravensberg": "Nich do"
   },
   "forecast.activity_for": {
     "en-GB": "{activity} for {species}",
     "de": "{activity} für {species}",
-    "swabian": "{activity} für {species}"
+    "swabian": "{activity} für {species}",
+    "ravensberg": "{activity} for {species}"
   },
   "forecast.no_positive": {
     "en-GB": "No positive forecast",
-    "de": "Keine positive Vorhersage"
+    "de": "Keine positive Vorhersage",
+    "ravensberg": "Niks to erwarten"
   },
   "forecast.unavailable_locations": {
     "en-GB": "Unavailable locations: {locations}",
@@ -1473,11 +1606,13 @@
   },
   "forecast.inputs_calendar": {
     "en-GB": "Inputs: calendar, sun and moon",
-    "de": "Eingaben: Kalender, Sonne und Mond"
+    "de": "Eingaben: Kalender, Sonne und Mond",
+    "ravensberg": "Ingaben: Kalenner, Sunne un Mone"
   },
   "forecast.inputs_environment": {
     "en-GB": "Inputs: calendar, sun, moon and weather",
-    "de": "Eingaben: Kalender, Sonne, Mond und Wetter"
+    "de": "Eingaben: Kalender, Sonne, Mond und Wetter",
+    "ravensberg": "Ingaben: Kalenner, Sunne, Mone un Wiar"
   },
   "forecast.inputs_history": {
     "en-GB": "Inputs: calendar, sun, moon, weather and recent activity",
@@ -1532,7 +1667,8 @@
   "forecast.next_24": {
     "en-GB": "Next 24 hours",
     "de": "Nächste 24 Stunden",
-    "swabian": "Nächschte 24 Schtonda"
+    "swabian": "Nächschte 24 Schtonda",
+    "ravensberg": "Naichste 24 Stunnen"
   },
   "forecast.relative_description": {
     "en-GB": "Activity is relative to the busiest recorded hour for this camera and species. It is not a probability. Values may exceed 100%.",
@@ -1549,7 +1685,8 @@
   "forecast.how": {
     "en-GB": "How predictions work",
     "de": "Wie die Vorhersagen funktionieren",
-    "swabian": "Wie d Vorhersaga funktioniera"
+    "swabian": "Wie d Vorhersaga funktioniera",
+    "ravensberg": "Wo doe Vorhersagen arboedet"
   },
   "forecast.families": {
     "en-GB": "Model families",
@@ -1573,20 +1710,24 @@
   },
   "forecast.best_locations": {
     "en-GB": "Best location by species in the next 24 hours",
-    "de": "Bester Standort je Tierart in den nächsten 24 Stunden"
+    "de": "Bester Standort je Tierart in den nächsten 24 Stunden",
+    "ravensberg": "Beste Eort je Tirort in den naichsten 24 Stunnen"
   },
   "forecast.comparing": {
     "en-GB": "Comparing locations...",
-    "de": "Standorte werden verglichen..."
+    "de": "Standorte werden verglichen...",
+    "ravensberg": "Oöre weret ferglieken..."
   },
   "forecast.species": {
     "en-GB": "Species",
     "de": "Tierart",
-    "swabian": "Tierart"
+    "swabian": "Tierart",
+    "ravensberg": "Tirort"
   },
   "forecast.best_location": {
     "en-GB": "Best location",
-    "de": "Bester Standort"
+    "de": "Bester Standort",
+    "ravensberg": "Beste Eort"
   },
   "forecast.relative_peak": {
     "en-GB": "Relative peak",
@@ -1594,22 +1735,26 @@
   },
   "forecast.busiest_hour": {
     "en-GB": "Busiest hour",
-    "de": "Aktivste Stunde"
+    "de": "Aktivste Stunde",
+    "ravensberg": "Stunne met dat meste Liewen"
   },
   "forecast.low": {
     "en-GB": "Low <33%",
     "de": "Niedrig <33%",
-    "swabian": "Niedrig <33%"
+    "swabian": "Niedrig <33%",
+    "ravensberg": "Bieden <33%"
   },
   "forecast.medium": {
     "en-GB": "Medium 33–<67%",
     "de": "Mittel 33–<67%",
-    "swabian": "Mittel 33–<67%"
+    "swabian": "Mittel 33–<67%",
+    "ravensberg": "Middel 33–<67%"
   },
   "forecast.high": {
     "en-GB": "High ≥67%",
     "de": "Hoch ≥67%",
-    "swabian": "Hoch ≥67%"
+    "swabian": "Hoch ≥67%",
+    "ravensberg": "Hauge ≥67%"
   },
   "forecast.relative_ranking": {
     "en-GB": "Ranked by each location's predicted peak relative to its own recorded peak, matching the charts. Different baselines mean the ranking does not compare absolute animal activity.",
@@ -1621,7 +1766,8 @@
   },
   "forecast.selected_camera": {
     "en-GB": "Selected camera forecast",
-    "de": "Vorhersage für die gewählte Kamera"
+    "de": "Vorhersage für die gewählte Kamera",
+    "ravensberg": "Vorhersage for doe iutsochte Kamera"
   },
   "forecast.camera": {
     "en-GB": "Camera",
@@ -1631,7 +1777,8 @@
   "forecast.refresh": {
     "en-GB": "Refresh forecasts",
     "de": "Vorhersagen aktualisieren",
-    "swabian": "Vorhersaga aktualisiara"
+    "swabian": "Vorhersaga aktualisiara",
+    "ravensberg": "Vorhersagen nuigg maken"
   },
   "forecast.training_tooltip": {
     "en-GB": "The model's training boundary, not the forecast refresh time.",
@@ -1640,12 +1787,14 @@
   "forecast.activity_species": {
     "en-GB": "Activity by species",
     "de": "Aktivität nach Tierart",
-    "swabian": "Aktivität nach Tierart"
+    "swabian": "Aktivität nach Tierart",
+    "ravensberg": "Aktivität no Tirort"
   },
   "forecast.updating": {
     "en-GB": "Updating forecasts...",
     "de": "Vorhersagen werden aktualisiert...",
-    "swabian": "Vorhersaga werda aktualisiert..."
+    "swabian": "Vorhersaga werda aktualisiert...",
+    "ravensberg": "Vorhersagen weret nuigg maket..."
   },
   "forecast.dates": {
     "en-GB": "24 hourly starts: {starts}\nLast window ends: {last}",
@@ -1658,7 +1807,8 @@
   "forecast.last_record": {
     "en-GB": "Last record {date}",
     "de": "Letzter Eintrag {date}",
-    "swabian": "Letzter Eintrag {date}"
+    "swabian": "Letzter Eintrag {date}",
+    "ravensberg": "Leste Indrag {date}"
   },
   "forecast.cutoff": {
     "en-GB": "Model cutoff {date}",
@@ -1667,16 +1817,19 @@
   "forecast.ready": {
     "en-GB": "Forecast ready",
     "de": "Vorhersage bereit",
-    "swabian": "Vorhersag bereit"
+    "swabian": "Vorhersag bereit",
+    "ravensberg": "Vorhersage parot"
   },
   "forecast.ready_stale": {
     "en-GB": "Forecast ready: last record over 24 hours ago",
     "de": "Vorhersage bereit: letzter Eintrag vor über 24 Stunden",
-    "swabian": "Vorhersag bereit: letzter Eintrag vor über 24 Schtonda"
+    "swabian": "Vorhersag bereit: letzter Eintrag vor über 24 Schtonda",
+    "ravensberg": "Vorhersage parot: leste Indrag es iawer 24 Stunnen her"
   },
   "forecast.encounter_chance": {
     "en-GB": "Encounter chance",
-    "de": "Begegnungschance"
+    "de": "Begegnungschance",
+    "ravensberg": "Chance, wat to soen"
   },
   "forecast.relative_activity": {
     "en-GB": "Relative activity",
@@ -1685,12 +1838,14 @@
   "review.title": {
     "en-GB": "Wildlife label review",
     "de": "Wildtierbilder prüfen",
-    "swabian": "Wildtierbilder prüafa"
+    "swabian": "Wildtierbilder prüafa",
+    "ravensberg": "Wildtirbeller pruüfen"
   },
   "review.data_unavailable": {
     "en-GB": "Review data unavailable",
     "de": "Prüfdaten nicht verfügbar",
-    "swabian": "Prüfdaten net verfügbar"
+    "swabian": "Prüfdaten net verfügbar",
+    "ravensberg": "Pruüfdaten nich do"
   },
   "review.no_validation": {
     "en-GB": "No validation run found",
@@ -1704,27 +1859,32 @@
   "review.mode_unseen": {
     "en-GB": "Unseen",
     "de": "Ungesehen",
-    "swabian": "No net gseha"
+    "swabian": "No net gseha",
+    "ravensberg": "Nau nich soen"
   },
   "review.mode_incorrect": {
     "en-GB": "Latest model incorrect",
     "de": "Neueste Modellfehler",
-    "swabian": "Neischte Modellfehler"
+    "swabian": "Neischte Modellfehler",
+    "ravensberg": "Nuiggeste Failer fan't Modell"
   },
   "review.zoom_in": {
     "en-GB": "Zoom in",
     "de": "Vergrößern",
-    "swabian": "Größer macha"
+    "swabian": "Größer macha",
+    "ravensberg": "Grötter maken"
   },
   "review.zoom_out": {
     "en-GB": "Zoom out",
     "de": "Verkleinern",
-    "swabian": "Kloiner macha"
+    "swabian": "Kloiner macha",
+    "ravensberg": "Kloener maken"
   },
   "review.fit": {
     "en-GB": "Fit image",
     "de": "Bild einpassen",
-    "swabian": "Bild eipassa"
+    "swabian": "Bild eipassa",
+    "ravensberg": "Beld inpassen"
   },
   "review.focus": {
     "en-GB": "Focus",
@@ -1749,32 +1909,38 @@
   "review.pan": {
     "en-GB": "Pan",
     "de": "Verschieben",
-    "swabian": "Verschieba"
+    "swabian": "Verschieba",
+    "ravensberg": "Schiuwen"
   },
   "review.accept": {
     "en-GB": "Accept prediction",
     "de": "Vorhersage übernehmen",
-    "swabian": "Vorhersag übernehma"
+    "swabian": "Vorhersag übernehma",
+    "ravensberg": "Vorhersage niemen"
   },
   "review.keep_manual": {
     "en-GB": "Keep manual label",
     "de": "Manuelle Beschriftung behalten",
-    "swabian": "Manuelle Beschriftung bhalta"
+    "swabian": "Manuelle Beschriftung bhalta",
+    "ravensberg": "Oegene Beschriftung behaulen"
   },
   "review.undo_label": {
     "en-GB": "Undo label",
     "de": "Beschriftung rückgängig",
-    "swabian": "Beschriftung rückgängig"
+    "swabian": "Beschriftung rückgängig",
+    "ravensberg": "Beschriftung truügge"
   },
   "review.undo_box": {
     "en-GB": "Undo box",
     "de": "Rahmen rückgängig",
-    "swabian": "Rahma rückgängig"
+    "swabian": "Rahma rückgängig",
+    "ravensberg": "Rahmen truügge"
   },
   "review.remove_irrelevant": {
     "en-GB": "Remove irrelevant",
     "de": "Irrelevante entfernen",
-    "swabian": "Irrelevante entferna"
+    "swabian": "Irrelevante entferna",
+    "ravensberg": "Unwichtige wegdeon"
   },
   "review.labels": {
     "en-GB": "Labels",
@@ -1784,7 +1950,8 @@
   "review.other_label": {
     "en-GB": "Other label",
     "de": "Andere Beschriftung",
-    "swabian": "Andere Beschriftung"
+    "swabian": "Andere Beschriftung",
+    "ravensberg": "Annere Beschriftung"
   },
   "review.save_label": {
     "en-GB": "Save label",
@@ -1794,12 +1961,14 @@
   "review.no_matching": {
     "en-GB": "No images match this review mode",
     "de": "Keine Bilder für diesen Prüfmodus",
-    "swabian": "Koine Bilder für den Prüfmodus"
+    "swabian": "Koine Bilder für den Prüfmodus",
+    "ravensberg": "Ninne Beller for düt Pruüfen"
   },
   "review.all_checked": {
     "en-GB": "All matching labels checked",
     "de": "Alle passenden Beschriftungen geprüft",
-    "swabian": "Alle passenda Beschriftunga prüaft"
+    "swabian": "Alle passenda Beschriftunga prüaft",
+    "ravensberg": "Olle passenden Beschriftungen pruüft"
   },
   "review.image_count": {
     "en-GB": {
@@ -1813,17 +1982,23 @@
     "swabian": {
       "one": "{count} Bild",
       "other": "{count} Bilder"
+    },
+    "ravensberg": {
+      "one": "{count} Beld",
+      "other": "{count} Beller"
     }
   },
   "review.image_not_found": {
     "en-GB": "Image file not found",
     "de": "Bilddatei nicht gefunden",
-    "swabian": "Bilddatei net gfunda"
+    "swabian": "Bilddatei net gfunda",
+    "ravensberg": "Beld nich fiunen"
   },
   "review.cannot_open": {
     "en-GB": "Cannot open image: {error}",
     "de": "Bild kann nicht geöffnet werden: {error}",
-    "swabian": "Bild ka net geöffnet werda: {error}"
+    "swabian": "Bild ka net geöffnet werda: {error}",
+    "ravensberg": "Beld kann nich upmaket weren: {error}"
   },
   "review.box_not_saved": {
     "en-GB": "Box not saved: {error}",
@@ -1838,12 +2013,14 @@
   "review.no_prediction": {
     "en-GB": "No prediction yet; choose a label instead",
     "de": "Noch keine Vorhersage; bitte eine Beschriftung wählen",
-    "swabian": "No koine Vorhersag; bitte a Beschriftung wähla"
+    "swabian": "No koine Vorhersag; bitte a Beschriftung wähla",
+    "ravensberg": "Nau ninne Vorhersage; wäl bitte ne Beschriftung"
   },
   "review.no_manual": {
     "en-GB": "No manual label to keep",
     "de": "Keine manuelle Beschriftung vorhanden",
-    "swabian": "Koine manuelle Beschriftung da"
+    "swabian": "Koine manuelle Beschriftung da",
+    "ravensberg": "Ninne oegene Beschriftung do"
   },
   "review.label_undo_failed": {
     "en-GB": "Label undo failed: {error}",
@@ -1855,7 +2032,8 @@
   },
   "review.remove_question": {
     "en-GB": "Remove irrelevant images?",
-    "de": "Irrelevante Bilder entfernen?"
+    "de": "Irrelevante Bilder entfernen?",
+    "ravensberg": "Unwichtige Beller wegdeon?"
   },
   "review.class": {
     "en-GB": "Class",
@@ -1864,7 +2042,8 @@
   },
   "review.images_to_delete": {
     "en-GB": "Images to delete",
-    "de": "Zu löschende Bilder"
+    "de": "Zu löschende Bilder",
+    "ravensberg": "Beller to'n Wegdeon"
   },
   "review.cleanup_explanation": {
     "en-GB": "Unlabelled images, bird labels, and squirrel labels are kept. Unknown and none labels are included.",
@@ -1883,7 +2062,8 @@
   "review.cancel": {
     "en-GB": "Cancel",
     "de": "Abbrechen",
-    "swabian": "Abbrecha"
+    "swabian": "Abbrecha",
+    "ravensberg": "Afbriaken"
   },
   "review.delete_images": {
     "en-GB": {
@@ -1897,7 +2077,8 @@
   },
   "review.removing": {
     "en-GB": "Removing irrelevant images...",
-    "de": "Irrelevante Bilder werden entfernt..."
+    "de": "Irrelevante Bilder werden entfernt...",
+    "ravensberg": "Unwichtige Beller weret wegdon..."
   },
   "review.cleanup_failed": {
     "en-GB": "Cleanup failed: {error}",
@@ -1936,62 +2117,74 @@
   "connection.reload": {
     "en-GB": "Reload page",
     "de": "Seite neu laden",
-    "swabian": "Seit neu lada"
+    "swabian": "Seit neu lada",
+    "ravensberg": "Suit nuigg lan"
   },
   "navigation.expand": {
     "en-GB": "Expand navigation",
     "de": "Navigation ausklappen",
-    "swabian": "Navigation aufklappa"
+    "swabian": "Navigation aufklappa",
+    "ravensberg": "Navigation upklappen"
   },
   "navigation.collapse": {
     "en-GB": "Collapse navigation",
     "de": "Navigation einklappen",
-    "swabian": "Navigation zuklappa"
+    "swabian": "Navigation zuklappa",
+    "ravensberg": "Navigation toklappen"
   },
   "navigation.toggle": {
     "en-GB": "Toggle navigation",
     "de": "Navigation ein- oder ausklappen",
-    "swabian": "Navigation auf- oder zuklappa"
+    "swabian": "Navigation auf- oder zuklappa",
+    "ravensberg": "Navigation up- odder toklappen"
   },
   "navigation.open": {
     "en-GB": "Open navigation",
     "de": "Navigation öffnen",
-    "swabian": "Navigation aufmacha"
+    "swabian": "Navigation aufmacha",
+    "ravensberg": "Navigation upmaken"
   },
   "home.title": {
     "en-GB": "Wildlife analysis",
     "de": "Wildtieranalyse",
-    "swabian": "Wilde Tier entdecka"
+    "swabian": "Wilde Tier entdecka",
+    "ravensberg": "Wille Tire"
   },
   "home.description": {
     "en-GB": "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics.",
     "de": "Entdecken Sie Wildtiersichtungen, Kamerabilder, Aktivitätstrends, Vorhersagen, Karten und Ballistik.",
-    "swabian": "Entdeck Wildtiersichtunga, Kamerabilder, Aktivitätstrends, Vorhersaga, Karta ond Ballistik."
+    "swabian": "Entdeck Wildtiersichtunga, Kamerabilder, Aktivitätstrends, Vorhersaga, Karta ond Ballistik.",
+    "ravensberg": "Kuik dui Wildtire, Kamerabeller, Vorhersagen, Korden un Ballistik an."
   },
   "home.progress.downloading": {
     "en-GB": "Downloading and labelling",
     "de": "Bilder werden heruntergeladen und beschriftet",
-    "swabian": "Bilder werdet runterglada ond beschriftet"
+    "swabian": "Bilder werdet runterglada ond beschriftet",
+    "ravensberg": "Beller weret halt un beschriftet"
   },
   "home.progress.labelling": {
     "en-GB": "Labelling {done} / {total} images · about {remaining} left",
     "de": "{done} / {total} Bilder beschriftet · noch etwa {remaining}",
-    "swabian": "{done} / {total} Bilder beschriftet · no etwa {remaining}"
+    "swabian": "{done} / {total} Bilder beschriftet · no etwa {remaining}",
+    "ravensberg": "{done} / {total} Beller beschriftet · nau ungefähr {remaining}"
   },
   "gallery.recent.heading": {
     "en-GB": "Last 24 hours",
     "de": "Letzte 24 Stunden",
-    "swabian": "Letzte 24 Schtonda"
+    "swabian": "Letzte 24 Schtonda",
+    "ravensberg": "Leste 24 Stunnen"
   },
   "gallery.recent.view_all": {
     "en-GB": "View full gallery",
     "de": "Gesamte Galerie ansehen",
-    "swabian": "Ganze Galerie angucka"
+    "swabian": "Ganze Galerie angucka",
+    "ravensberg": "Ganze Galerie ankuiken"
   },
   "gallery.recent.review": {
     "en-GB": "Review labels",
     "de": "Beschriftungen prüfen",
-    "swabian": "Beschriftunga prüfa"
+    "swabian": "Beschriftunga prüfa",
+    "ravensberg": "Beschriftungen pruüfen"
   },
   "gallery.boxes": {
     "en-GB": "Boxes",
@@ -2001,7 +2194,8 @@
   "gallery.toggle_boxes": {
     "en-GB": "Toggle bounding boxes",
     "de": "Begrenzungsrahmen umschalten",
-    "swabian": "Begrenzungsrahma umschalta"
+    "swabian": "Begrenzungsrahma umschalta",
+    "ravensberg": "Rahmen an un iut"
   },
   "gallery.focus": {
     "en-GB": "Focus",
@@ -2016,12 +2210,14 @@
   "gallery.previous_image": {
     "en-GB": "Previous image",
     "de": "Vorheriges Bild",
-    "swabian": "Vorherigs Bild"
+    "swabian": "Vorherigs Bild",
+    "ravensberg": "Beld dorfor"
   },
   "gallery.next_image": {
     "en-GB": "Next image",
     "de": "Nächstes Bild",
-    "swabian": "Nächschts Bild"
+    "swabian": "Nächschts Bild",
+    "ravensberg": "Naichste Beld"
   },
   "gallery.close": {
     "en-GB": "Close",
@@ -2032,7 +2228,8 @@
   "gallery.close_image": {
     "en-GB": "Close image",
     "de": "Bild schließen",
-    "swabian": "Bild zumacha"
+    "swabian": "Bild zumacha",
+    "ravensberg": "Beld sliuden"
   },
   "map.locations_unavailable": {
     "en-GB": "Camera locations unavailable: {error}",
@@ -2041,7 +2238,8 @@
   "map.reset": {
     "en-GB": "Reset map view",
     "de": "Kartenansicht zurücksetzen",
-    "swabian": "Kartenansicht zurücksetza"
+    "swabian": "Kartenansicht zurücksetza",
+    "ravensberg": "Korden truügge sedden"
   },
   "map.show_labels": {
     "en-GB": "Show seat labels",
@@ -2059,7 +2257,8 @@
   "map.hours": {
     "en-GB": "Hours",
     "de": "Stunden",
-    "swabian": "Schtonda"
+    "swabian": "Schtonda",
+    "ravensberg": "Stunnen"
   },
   "map.wind_explanation": {
     "en-GB": "The grey arc shows where the wind blows over the selected hours. The view sector is red when the arc overlaps it, yellow when within 30°, green when further away.",
@@ -2071,7 +2270,8 @@
   },
   "map.sighting_unavailable": {
     "en-GB": "Sighting data unavailable",
-    "de": "Sichtungsdaten nicht verfügbar"
+    "de": "Sichtungsdaten nicht verfügbar",
+    "ravensberg": "Sichtungen nich do"
   },
   "map.seats_gap": {
     "en-GB": "Seats {first}-{last}: gap between view and wind arc",
@@ -2079,7 +2279,8 @@
   },
   "map.column.seat": {
     "en-GB": "Seat",
-    "de": "Sitz"
+    "de": "Sitz",
+    "ravensberg": "Jiagersteol"
   },
   "map.column.sightings": {
     "en-GB": "Sightings",
@@ -2112,7 +2313,8 @@
   },
   "map.loading": {
     "en-GB": "Loading wind forecast...",
-    "de": "Windvorhersage wird geladen..."
+    "de": "Windvorhersage wird geladen...",
+    "ravensberg": "Wuind weret lan..."
   },
   "map.wind_source": {
     "en-GB": "Wind at 10 m from Open-Meteo; arcs show where the wind blows over the selected hours",
@@ -2120,16 +2322,19 @@
   },
   "map.wind_unavailable": {
     "en-GB": "Wind forecast unavailable",
-    "de": "Windvorhersage nicht verfügbar"
+    "de": "Windvorhersage nicht verfügbar",
+    "ravensberg": "Wuind nich do"
   },
   "map.best": {
     "en-GB": "Best seats now",
     "de": "Beste Sitze jetzt",
-    "swabian": "Beschte Sitz jetz"
+    "swabian": "Beschte Sitz jetz",
+    "ravensberg": "Beste Jiagerstoöle niu"
   },
   "map.details": {
     "en-GB": "View details on map",
-    "de": "Details auf der Karte ansehen"
+    "de": "Details auf der Karte ansehen",
+    "ravensberg": "Up de Korden ankuiken"
   },
   "map.ranking_unavailable": {
     "en-GB": "Seat ranking unavailable",
@@ -2142,7 +2347,8 @@
   "map.no_sightings": {
     "en-GB": "No sightings",
     "de": "Keine Sichtungen",
-    "swabian": "Koine Sichtunga"
+    "swabian": "Koine Sichtunga",
+    "ravensberg": "Niks soen"
   },
   "map.rank": {
     "en-GB": "Rank",
@@ -2158,7 +2364,8 @@
   },
   "map.sightings_24h": {
     "en-GB": "Sightings in the last 24h",
-    "de": "Sichtungen in den letzten 24h"
+    "de": "Sichtungen in den letzten 24h",
+    "ravensberg": "Sichtungen in den lesten 24 Stunnen"
   },
   "compass.N": {
     "en-GB": "N",
@@ -2236,6 +2443,10 @@
     "swabian": {
       "one": "{count} Rehle",
       "other": "{count} Rehle"
+    },
+    "ravensberg": {
+      "one": "{count} Roesiegen",
+      "other": "{count} Roesiegen"
     }
   },
   "species_count.wild boar": {
@@ -2250,6 +2461,10 @@
     "swabian": {
       "one": "{count} Wildsau",
       "other": "{count} Wildsäu"
+    },
+    "ravensberg": {
+      "one": "{count} Wildswuin",
+      "other": "{count} Wildswuine"
     }
   },
   "species_count.badger": {
@@ -2260,6 +2475,10 @@
     "de": {
       "one": "{count} Dachs",
       "other": "{count} Dachse"
+    },
+    "ravensberg": {
+      "one": "{count} Daks",
+      "other": "{count} Dakse"
     }
   },
   "species_count.marten": {
@@ -2280,6 +2499,10 @@
     "de": {
       "one": "{count} Fuchs",
       "other": "{count} Füchse"
+    },
+    "ravensberg": {
+      "one": "{count} Foss",
+      "other": "{count} Fösse"
     }
   },
   "species_count.hare": {
@@ -2305,7 +2528,8 @@
   "ballistics.title": {
     "en-GB": "Ballistics & Wind Drift",
     "de": "Ballistik & Windabweichung",
-    "swabian": "Ballistik ond Windabweichung"
+    "swabian": "Ballistik ond Windabweichung",
+    "ravensberg": "Ballistik un Wuinddrift"
   },
   "ballistics.description": {
     "en-GB": "Trajectory, velocity, energy, and crosswind deflection based on seats on the map.",
@@ -2353,7 +2577,8 @@
   },
   "ballistics.trajectory": {
     "en-GB": "Trajectory",
-    "de": "Flugbahn"
+    "de": "Flugbahn",
+    "ravensberg": "Kugelban"
   },
   "ballistics.velocity": {
     "en-GB": "Velocity",
@@ -2373,7 +2598,8 @@
   },
   "ballistics.seat": {
     "en-GB": "Seat / Stand",
-    "de": "Sitz / Stand"
+    "de": "Sitz / Stand",
+    "ravensberg": "Jiagersteol / Stand"
   },
   "ballistics.view": {
     "en-GB": "View Direction / FOV",
@@ -2417,7 +2643,8 @@
   },
   "ballistics.plot.trajectory_axis": {
     "en-GB": "Trajectory (cm)",
-    "de": "Flugbahn (cm)"
+    "de": "Flugbahn (cm)",
+    "ravensberg": "Kugelban (cm)"
   },
   "ballistics.plot.title": {
     "en-GB": "Ballistic Curves: {cartridge}",
@@ -2429,7 +2656,8 @@
   },
   "ballistics.plot.no_wind": {
     "en-GB": "Wind drift (no wind)",
-    "de": "Winddrift (windstill)"
+    "de": "Winddrift (windstill)",
+    "ravensberg": "Wuinddrift (ninn Wuind)"
   },
   "ballistics.plot.wind_axis": {
     "en-GB": "Wind Drift (cm)",
@@ -2458,7 +2686,8 @@
   "hunting.title": {
     "en-GB": "Hunting seasons",
     "de": "Jagdzeiten",
-    "swabian": "Jagdzeita"
+    "swabian": "Jagdzeita",
+    "ravensberg": "Jagdtuin"
   },
   "hunting.roe_bucks": {
     "en-GB": "Roe deer · bucks / yearling females",
@@ -2471,15 +2700,18 @@
   "hunting.boar": {
     "en-GB": "Wild boar",
     "de": "Wildschwein",
-    "swabian": "Wildsau"
+    "swabian": "Wildsau",
+    "ravensberg": "Wildswuin"
   },
   "hunting.badger_adults": {
     "en-GB": "Badger · adults",
-    "de": "Dachs · Alttiere"
+    "de": "Dachs · Alttiere",
+    "ravensberg": "Daks · Aule"
   },
   "hunting.badger_young": {
     "en-GB": "Badger · young",
-    "de": "Dachs · Jungtiere"
+    "de": "Dachs · Jungtiere",
+    "ravensberg": "Daks · Junge"
   },
   "hunting.marten": {
     "en-GB": "Marten · stone / pine",
@@ -2487,11 +2719,13 @@
   },
   "hunting.fox_adults": {
     "en-GB": "Fox · adults",
-    "de": "Fuchs · Alttiere"
+    "de": "Fuchs · Alttiere",
+    "ravensberg": "Foss · Aule"
   },
   "hunting.fox_young": {
     "en-GB": "Fox · young",
-    "de": "Fuchs · Jungtiere"
+    "de": "Fuchs · Jungtiere",
+    "ravensberg": "Foss · Junge"
   },
   "hunting.hare": {
     "en-GB": "Hare",
@@ -2500,11 +2734,13 @@
   },
   "hunting.pigeon": {
     "en-GB": "Pigeon",
-    "de": "Taube"
+    "de": "Taube",
+    "ravensberg": "Diuwe"
   },
   "hunting.crow": {
     "en-GB": "Crow",
-    "de": "Krähe"
+    "de": "Krähe",
+    "ravensberg": "Kraiggen"
   },
   "hunting.raccoon": {
     "en-GB": "Raccoon",
@@ -2512,7 +2748,8 @@
   },
   "hunting.year_round": {
     "en-GB": "Year-round",
-    "de": "Ganzjährig"
+    "de": "Ganzjährig",
+    "ravensberg": "Dat ganze Jor"
   },
   "hunting.extension": {
     "en-GB": "{start} – {end} in qualifying managed areas only",
@@ -2521,7 +2758,8 @@
   "hunting.today": {
     "en-GB": "Today: {date}",
     "de": "Heute: {date}",
-    "swabian": "Heit: {date}"
+    "swabian": "Heit: {date}",
+    "ravensberg": "Fandage: {date}"
   },
   "hunting.outside_period": {
     "en-GB": "Current seasons unavailable outside the chart period.",
@@ -2569,19 +2807,23 @@
   },
   "hunting.species_and": {
     "en-GB": "{first} and {last}",
-    "de": "{first} und {last}"
+    "de": "{first} und {last}",
+    "ravensberg": "{first} un {last}"
   },
   "hunting.last_day": {
     "en-GB": " (last day today)",
-    "de": " (heute letzter Tag)"
+    "de": " (heute letzter Tag)",
+    "ravensberg": " (fandage leste Dagg)"
   },
   "hunting.opening_soon": {
     "en-GB": "Opening soon: {items}.",
-    "de": "Bald beginnend: {items}."
+    "de": "Bald beginnend: {items}.",
+    "ravensberg": "Fänget baule an: {items}."
   },
   "hunting.ending_soon": {
     "en-GB": "Ending soon: {items}.",
-    "de": "Bald endend: {items}."
+    "de": "Bald endend: {items}.",
+    "ravensberg": "Baule to Enne: {items}."
   },
   "hunting.no_changes": {
     "en-GB": "No species opening or ending within 28 days.",
@@ -2614,7 +2856,8 @@
   "gallery.unlabelled": {
     "en-GB": "Unlabelled",
     "de": "Nicht beschriftet",
-    "swabian": "Net beschriftet"
+    "swabian": "Net beschriftet",
+    "ravensberg": "Nich beschriftet"
   },
   "gallery.unknown": {
     "en-GB": "Unknown",
@@ -2624,17 +2867,20 @@
   "gallery.longest_visits": {
     "en-GB": "Longest visits",
     "de": "Längste Besuche",
-    "swabian": "Längschte Besuach"
+    "swabian": "Längschte Besuach",
+    "ravensberg": "Längste Besoöke"
   },
   "gallery.detections_explanation": {
     "en-GB": "Animal detections count appearances across photos, not unique animals.",
     "de": "Tiererkennungen zählen Vorkommen auf Fotos, nicht einzelne Tiere.",
-    "swabian": "Tiererkennunga zählet Vorkomma auf Fotos, net einzelne Tier."
+    "swabian": "Tiererkennunga zählet Vorkomma auf Fotos, net einzelne Tier.",
+    "ravensberg": "Doe Tall telt, wo faken n Tir upn Beld es, nich wo fiel Tire et send."
   },
   "gallery.column.species": {
     "en-GB": "Species",
     "de": "Tierart",
-    "swabian": "Tierart"
+    "swabian": "Tierart",
+    "ravensberg": "Tirort"
   },
   "gallery.column.images": {
     "en-GB": "Images",
@@ -2645,27 +2891,32 @@
   "gallery.column.detections": {
     "en-GB": "Animal detections",
     "de": "Tiererkennungen",
-    "swabian": "Tiererkennunga"
+    "swabian": "Tiererkennunga",
+    "ravensberg": "Up Beller"
   },
   "gallery.column.duration": {
     "en-GB": "Observed span",
     "de": "Beobachtungsdauer",
-    "swabian": "Beobachtungsdauer"
+    "swabian": "Beobachtungsdauer",
+    "ravensberg": "Wo lange"
   },
   "gallery.column.site": {
     "en-GB": "Site",
     "de": "Standort",
-    "swabian": "Standort"
+    "swabian": "Standort",
+    "ravensberg": "Eort"
   },
   "gallery.column.first_seen": {
     "en-GB": "First seen",
     "de": "Zuerst gesehen",
-    "swabian": "Zerscht gseha"
+    "swabian": "Zerscht gseha",
+    "ravensberg": "Toerst soen"
   },
   "gallery.column.last_seen": {
     "en-GB": "Last seen",
     "de": "Zuletzt gesehen",
-    "swabian": "Zletscht gseha"
+    "swabian": "Zletscht gseha",
+    "ravensberg": "Tolest soen"
   },
   "duration.hours": {
     "en-GB": {
@@ -2679,6 +2930,10 @@
     "swabian": {
       "one": "{count} Schtond",
       "other": "{count} Schtonda"
+    },
+    "ravensberg": {
+      "one": "{count} Stunne",
+      "other": "{count} Stunnen"
     }
   },
   "duration.minutes": {
@@ -2693,17 +2948,23 @@
     "swabian": {
       "one": "{count} Minut",
       "other": "{count} Minuta"
+    },
+    "ravensberg": {
+      "one": "{count} Miniuden",
+      "other": "{count} Miniuden"
     }
   },
   "annotation.true": {
     "en-GB": "True",
     "de": "Bestätigt",
-    "swabian": "Bestätigt"
+    "swabian": "Bestätigt",
+    "ravensberg": "Pruüft"
   },
   "annotation.predicted": {
     "en-GB": "Predicted",
     "de": "Vorhergesagt",
-    "swabian": "Vorhergsagt"
+    "swabian": "Vorhergsagt",
+    "ravensberg": "Vorhersagt"
   },
   "species.roe deer": {
     "en-GB": "roe deer",
@@ -2909,7 +3170,8 @@
   "navigation.review": {
     "en-GB": "Review",
     "de": "Überprüfung",
-    "swabian": "Überprüfung"
+    "swabian": "Überprüfung",
+    "ravensberg": "Pruüfen"
   },
   "navigation.chat": {
     "en-GB": "Chat",
@@ -2918,7 +3180,8 @@
   "navigation.visualisations": {
     "en-GB": "Visualisations",
     "de": "Visualisierungen",
-    "swabian": "Visualisierunga"
+    "swabian": "Visualisierunga",
+    "ravensberg": "Diagramme"
   },
   "navigation.predictions": {
     "en-GB": "Predictions",
@@ -2928,7 +3191,8 @@
   "navigation.map": {
     "en-GB": "Camera map",
     "de": "Kamerakarte",
-    "swabian": "Kamerakart"
+    "swabian": "Kamerakart",
+    "ravensberg": "Kamerakorden"
   },
   "navigation.ballistics": {
     "en-GB": "Ballistics",
@@ -2941,47 +3205,56 @@
   "navigation.description.home": {
     "en-GB": "Recent wildlife sightings and camera activity.",
     "de": "Aktuelle Wildtiersichtungen und Kameraaktivität.",
-    "swabian": "Aktuelle Wildtiersichtunga und Kameraaktivität."
+    "swabian": "Aktuelle Wildtiersichtunga und Kameraaktivität.",
+    "ravensberg": "Nuigge Wildtire un wat doe Kameras soen hät."
   },
   "navigation.description.review": {
     "en-GB": "Check detections and correct species labels.",
     "de": "Erkennungen prüfen und Tierarten korrigieren.",
-    "swabian": "Erkennunga prüfa und Tierarta korrigiera."
+    "swabian": "Erkennunga prüfa und Tierarta korrigiera.",
+    "ravensberg": "Erkennungen pruüfen un Tirorten richtig maken."
   },
   "navigation.description.gallery": {
     "en-GB": "Browse wildlife images and filter your sightings.",
     "de": "Wildtierbilder durchsuchen und Sichtungen filtern.",
-    "swabian": "Wildtierbilder durchschaua und Sichtunga filtern."
+    "swabian": "Wildtierbilder durchschaua und Sichtunga filtern.",
+    "ravensberg": "Wildtirbeller duürkuiken un Tire iutsoöken."
   },
   "navigation.description.chat": {
     "en-GB": "Ask about wildlife sightings.",
     "de": "Fragen zu Wildtiersichtungen stellen.",
-    "swabian": "Fraga zu Wildtiersichtunga schtella."
+    "swabian": "Fraga zu Wildtiersichtunga schtella.",
+    "ravensberg": "Wat to Wildtiren frogen."
   },
   "navigation.description.visualisations": {
     "en-GB": "Activity charts and summary statistics.",
     "de": "Aktivitätsdiagramme und zusammenfassende Statistiken.",
-    "swabian": "Aktivitätsdiagramm und zammagfasste Statistika."
+    "swabian": "Aktivitätsdiagramm und zammagfasste Statistika.",
+    "ravensberg": "Diagramme un Tallen."
   },
   "navigation.description.predictions": {
     "en-GB": "Expected activity over the next 24 hours.",
     "de": "Erwartete Aktivität in den nächsten 24 Stunden.",
-    "swabian": "Erwartete Aktivität in de nächste 24 Stunda."
+    "swabian": "Erwartete Aktivität in de nächste 24 Stunda.",
+    "ravensberg": "Wat in den naichsten 24 Stunnen los es."
   },
   "navigation.description.map": {
     "en-GB": "Camera locations and wind for the next three hours.",
     "de": "Kamerastandorte und Wind für die nächsten drei Stunden.",
-    "swabian": "Kamerastandort und Wind für die nächste drei Stunda."
+    "swabian": "Kamerastandort und Wind für die nächste drei Stunda.",
+    "ravensberg": "Kameras un Wuind for doe naichsten droee Stunnen."
   },
   "navigation.description.ballistics": {
     "en-GB": "Bullet trajectory, velocity, energy, and wind drift.",
     "de": "Geschossbahn, Geschwindigkeit, Energie und Windabweichung.",
-    "swabian": "Geschossbahn, Gschwindigkeit, Energie und Windabweichung."
+    "swabian": "Geschossbahn, Gschwindigkeit, Energie und Windabweichung.",
+    "ravensberg": "Kugelban, Geschwindigkeit, Energie un Wuinddrift."
   },
   "navigation.description.status": {
     "en-GB": "Background downloads, labelling, and services.",
     "de": "Downloads, Beschriftung und Dienste im Hintergrund.",
-    "swabian": "Downloads, Beschriftung und Dienscht im Hintergrund."
+    "swabian": "Downloads, Beschriftung und Dienscht im Hintergrund.",
+    "ravensberg": "Downloads, Beschriftung un Densten innen Achtergrund."
   },
   "month.1": {
     "en-GB": "Jan",
