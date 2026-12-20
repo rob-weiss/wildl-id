@@ -171,13 +171,20 @@ class PushAlertTests(unittest.TestCase):
 
     def test_default_alert_configuration_comes_from_project(self):
         project = Path(__file__).resolve().parents[1]
-        with patch.object(alerts, "CONFIG_PATH", project / "config/push-alerts.json"):
+        with (
+            patch.object(alerts, "CONFIG_PATH", project / "config/push-alerts.json"),
+            patch.object(
+                alerts, "_read_ntfy_topics",
+                return_value={"en-GB": "test-en", "de": "test-de", "swabian": "test-sw"},
+            ),
+        ):
             result = alerts.send_push_alerts(
                 state_path=self.state,
                 images_dir=self.images,
                 now=NOW,
+                publisher=lambda *_: self.fail("Unexpected notification"),
             )
-        self.assertFalse(result.enabled)
+        self.assertTrue(result.enabled)
         self.assertEqual(result.failures, ())
         self.assertEqual(alerts.CONFIG_PATH, project / "config/push-alerts.json")
 

@@ -221,9 +221,9 @@ The LaunchAgent scheduler below is macOS-specific. On Linux, Status can pause
 automatic mail runs but cannot directly start or stop host services.
 
 On Linux, place the three language-specific ntfy topics in private files as
-described below. Push notifications are currently
-disabled with `"enabled": false` in `config/push-alerts.json` during the
-language migration. The sender does not read topics from Secret Service.
+described below. Push notifications are enabled in `config/push-alerts.json`;
+set `"enabled": false` to pause them. The sender does not read topics from
+Secret Service.
 
 `python3 linux/start.py` installs this timer and prompts to unlock the keyring
 when necessary. Until the keyring is unlocked after a reboot, mail runs fail
