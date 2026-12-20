@@ -1038,6 +1038,21 @@
     "de": "Das Benachrichtigungsthema ist nicht eingerichtet.",
     "swabian": "Des Benachrichtigungsthema isch net eigricht."
   },
+  "notification.copy_topic": {
+    "en-GB": "Copy topic",
+    "de": "Thema kopieren",
+    "swabian": "Thema kopiera"
+  },
+  "notification.topic_copied": {
+    "en-GB": "Topic copied",
+    "de": "Thema kopiert",
+    "swabian": "Thema kopiert"
+  },
+  "notification.copy_failed": {
+    "en-GB": "Could not copy topic",
+    "de": "Thema konnte nicht kopiert werden",
+    "swabian": "Thema konnt net kopiert werda"
+  },
   "notification.summary_species": {
     "en-GB": "Daily summaries cover all relevant species: {species}.",
     "de": "Tagesübersichten enthalten alle relevanten Tierarten: {species}.",

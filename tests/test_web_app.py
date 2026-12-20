@@ -1590,10 +1590,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         ):
             async with self.http_client() as client:
                 user = User(client)
-                for language, heading in (
-                    ("en-GB", "Latest notifications"),
-                    ("de", "Neueste Benachrichtigungen"),
-                    ("swabian", "Neischte Benachrichtigunga"),
+                for language, heading, copy_label in (
+                    ("en-GB", "Latest notifications", "Copy topic"),
+                    ("de", "Neueste Benachrichtigungen", "Thema kopieren"),
+                    ("swabian", "Neischte Benachrichtigunga", "Thema kopiera"),
+                    ("ravensberg", "Neueste Benachrichtigungen", "Thema kopieren"),
                 ):
                     await client.post(f"/language/{language}")
                     await user.open("/")
@@ -1604,6 +1605,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         if isinstance(element, ui.label)
                     ]
                     self.assertIn(f"fake-topic-{language}", labels)
+                    copy = next(iter(user.find(marker="notification-copy-topic").elements))
+                    self.assertEqual(copy.props["aria-label"], copy_label)
+                    self.assertEqual(copy.props["data-topic"], f"fake-topic-{language}")
                     self.assertEqual(calls[-1], language)
 
     async def test_home_notification_setup_displays_configured_topic(self):
@@ -1641,6 +1645,54 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     iter(user.find(marker="notification-setup-tooltip").elements)
                 )
                 self.assertIn("test-topic-123", tooltip.text)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required")
+    async def test_notification_copy_button_copies_topic_and_reports_result(self):
+        harness = """
+        const [script, scenario] = JSON.parse(process.argv[1]);
+        const result = {copied: null, emitted: []};
+        const navigator = scenario === 'missing' ? {} : {clipboard: {writeText: async value => {
+            if (scenario === 'denied') throw new Error('clipboard denied');
+            result.copied = value;
+        }}};
+        const emit = value => result.emitted.push(value);
+        const handler = new Function('navigator', 'emit', `return (${script})`)(navigator, emit);
+        handler({currentTarget: {dataset: {topic: 'test-topic-123'}}})
+            .then(() => console.log(JSON.stringify(result)));
+        """
+        for visitor in (False, True):
+            with (
+                self.subTest(visitor=visitor),
+                patch.object(web_app, "VISITOR_MODE", visitor),
+                patch.object(web_app, "notification_topic", return_value=("test-topic-123", "ready")),
+                patch.object(notification_log, "recent_notifications", return_value=[]),
+            ):
+                async with self.app_user("/") as user:
+                    button = next(iter(user.find(marker="notification-copy-topic").elements))
+                    menu = next(iter(user.find(marker="notification-setup-menu").elements))
+                    self.assertIn(button, menu.descendants())
+                    self.assertEqual(button.props["data-topic"], "test-topic-123")
+                    self.assertEqual(button.props["aria-label"], "Copy topic")
+                    listener = next(
+                        listener for listener in button._event_listeners.values()
+                        if listener.type == "click"
+                    )
+                    for scenario, expected in (
+                        ("success", {"copied": "test-topic-123", "emitted": [True]}),
+                        ("denied", {"copied": None, "emitted": [False]}),
+                        ("missing", {"copied": None, "emitted": [False]}),
+                    ):
+                        result = subprocess.run(
+                            ["node", "-e", harness, json.dumps([listener.js_handler, scenario])],
+                            capture_output=True, text=True, timeout=10, check=True,
+                        )
+                        self.assertEqual(json.loads(result.stdout), expected)
+                        user.find(marker="notification-copy-topic").trigger(
+                            "click", scenario == "success"
+                        )
+                        await user.should_see(
+                            "Topic copied" if scenario == "success" else "Could not copy topic"
+                        )
 
     async def test_visitor_home_displays_notification_topic(self):
         topic_file = self.root / "ntfy-topic"
@@ -1685,6 +1737,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     if isinstance(element, ui.label)
                 ]
                 self.assertIn("Notification topic is not configured.", labels)
+                await user.should_not_see(marker="notification-copy-topic")
 
     async def test_status_summary_is_green_and_above_job_controls_when_healthy(self):
         with (

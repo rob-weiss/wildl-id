@@ -133,8 +133,8 @@ photo unambiguously. Missing or ambiguous historical images stay absent rather
 than showing a guessed photo. The notification CSV keeps its original columns.
 
 The notification heading has a hover and tap help button with iPhone setup
-instructions. Before starting the containers, place independent random ntfy.sh
-topics in `config/ntfy-topic-en-gb`, `config/ntfy-topic-de`,
+instructions and a button to copy the topic. Before starting the containers,
+place independent random ntfy.sh topics in `config/ntfy-topic-en-gb`, `config/ntfy-topic-de`,
 `config/ntfy-topic-swabian`, and `config/ntfy-topic-ravensberg`. Each file must
 be a regular file with mode `0600`, readable by the app's host UID, and contain
 one topic. The visitor container will not start if any file is absent. Git ignores these files, and both app

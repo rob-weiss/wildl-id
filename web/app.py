@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from nicegui import context, ui
+from nicegui import context, events, ui
 from src import i18n
 from src.alerting import notification_log, push_alerts, topic_settings
 from src.alerting.push_alerts import CAMERA_TIME
@@ -979,6 +979,14 @@ def build_recent_notifications(language: str = i18n.DEFAULT_LANGUAGE) -> None:
 
     topic_text = topic or translate(language, "notification.no_topic")
     instructions = translate(language, "notification.tooltip", topic=topic_text)
+
+    def report_copy(event: events.GenericEventArguments) -> None:
+        copied = event.args is True
+        ui.notify(
+            translate(language, "notification.topic_copied" if copied else "notification.copy_failed"),
+            type="positive" if copied else "negative",
+        )
+
     with ui.row().classes("items-center gap-1"):
         ui.label(translate(language, "notification.latest")).classes("text-xl font-semibold")
         button = ui.button(icon="info_outline").props("flat round dense")
@@ -994,7 +1002,26 @@ def build_recent_notifications(language: str = i18n.DEFAULT_LANGUAGE) -> None:
                         new_tab=True,
                     )
                     ui.label(translate(language, "notification.instructions"))
-                    ui.label(topic_text).classes("select-all break-all font-medium")
+                    with ui.row().classes("w-full items-center no-wrap gap-1"):
+                        ui.label(topic_text).classes("select-all break-all font-medium min-w-0")
+                        if topic:
+                            copy = ui.button(icon="content_copy").props(
+                                "flat round dense"
+                            ).mark("notification-copy-topic")
+                            copy.props["data-topic"] = topic
+                            copy.props["aria-label"] = translate(language, "notification.copy_topic")
+                            copy.tooltip(translate(language, "notification.copy_topic"))
+                            copy.on(
+                                "click", report_copy,
+                                js_handler="""async event => {
+                                    try {
+                                        await navigator.clipboard.writeText(event.currentTarget.dataset.topic);
+                                        emit(true);
+                                    } catch {
+                                        emit(false);
+                                    }
+                                }""",
+                            )
                     ui.label(translate(language, "notification.summary_species", species=summary_species))
                     ui.label(translate(language, "notification.live_species", species=live_species))
                     ui.label(translate(language, "notification.topic_warning")).classes("text-xs text-gray-600")
