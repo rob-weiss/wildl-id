@@ -1256,6 +1256,12 @@ def translated_status(value: str, language: str) -> str:
         "active (running)": "value_active_running",
         "active (waiting)": "value_active_waiting",
         "complete": "value_complete",
+        "stale": "value_stale",
+        "not run yet": "value_not_run",
+        "not connected": "value_not_connected",
+        "active (exited)": "value_active_exited",
+        "previous complete check": "value_previous",
+        "previous complete check (stale)": "value_previous_stale",
         "unavailable": "value_unavailable",
         "not installed": "value_not_installed",
         "unlocked": "value_unlocked",
@@ -1268,6 +1274,26 @@ def translated_status(value: str, language: str) -> str:
         return TRANSLATIONS.translate(language, f"status.{key}")
     if match := re.fullmatch(r"running \(pid (\d+)\)", value):
         return TRANSLATIONS.translate(language, "status.running_pid", pid=match[1])
+    if match := re.fullmatch(r"(unavailable|not ready) \((.*)\)", value):
+        state, reason = match.groups()
+        reasons = {
+            "host status stale": "reason_host_stale",
+            "host status missing": "reason_host_missing",
+            "host readiness not configured": "reason_host_unconfigured",
+            "notification topic missing": "reason_topic_missing",
+            "notification topic invalid": "reason_topic_invalid",
+            "notification topic unreadable": "reason_topic_unreadable",
+            "notification configuration missing": "reason_config_missing",
+            "notification configuration invalid": "reason_config_invalid",
+            "result missing": "reason_result_missing",
+        }
+        if reason_key := reasons.get(reason):
+            reason = TRANSLATIONS.translate(language, f"status.{reason_key}")
+        return TRANSLATIONS.translate(
+            language,
+            "status.unavailable_detail" if state == "unavailable" else "status.not_ready_detail",
+            detail=reason,
+        )
     months = {
         TRANSLATIONS.translate("en-GB", f"month.{number}"):
         TRANSLATIONS.translate(language, f"month.{number}")

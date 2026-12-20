@@ -1690,6 +1690,14 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             web_app.translated_status("connected (4 connections)", "de"),
             "verbunden (4 Verbindungen)",
         )
+        self.assertEqual(
+            web_app.translated_status("unavailable (host status stale)", "de"),
+            "nicht verfügbar (Hoststatus veraltet)",
+        )
+        self.assertEqual(
+            web_app.translated_status("not ready (notification topic invalid)", "de"),
+            "nicht bereit (Benachrichtigungsthema ungültig)",
+        )
 
     def test_status_job_action_notifies_in_selected_language(self):
         with (

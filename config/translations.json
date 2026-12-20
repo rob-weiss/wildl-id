@@ -487,6 +487,91 @@
     "de": "Letztes Ergebnis: erfolgreich (Exit {code})",
     "swabian": "Letschts Ergebnis: erfolgreich (Exit {code})"
   },
+  "status.value_stale": {
+    "en-GB": "stale",
+    "de": "veraltet",
+    "swabian": "veraltet"
+  },
+  "status.value_not_run": {
+    "en-GB": "not run yet",
+    "de": "noch nicht ausgeführt",
+    "swabian": "no net ausgführt"
+  },
+  "status.value_not_connected": {
+    "en-GB": "not connected",
+    "de": "nicht verbunden",
+    "swabian": "net verbunda"
+  },
+  "status.value_active_exited": {
+    "en-GB": "active (exited)",
+    "de": "aktiv (beendet)",
+    "swabian": "aktiv (beendet)"
+  },
+  "status.value_previous": {
+    "en-GB": "previous complete check",
+    "de": "vorherige vollständige Prüfung",
+    "swabian": "vorherige vollständige Prüfung"
+  },
+  "status.value_previous_stale": {
+    "en-GB": "previous complete check (stale)",
+    "de": "vorherige vollständige Prüfung (veraltet)",
+    "swabian": "vorherige vollständige Prüfung (veraltet)"
+  },
+  "status.unavailable_detail": {
+    "en-GB": "unavailable ({detail})",
+    "de": "nicht verfügbar ({detail})",
+    "swabian": "net verfügbar ({detail})"
+  },
+  "status.not_ready_detail": {
+    "en-GB": "not ready ({detail})",
+    "de": "nicht bereit ({detail})",
+    "swabian": "net bereit ({detail})"
+  },
+  "status.reason_host_stale": {
+    "en-GB": "host status stale",
+    "de": "Hoststatus veraltet",
+    "swabian": "Hoststatus veraltet"
+  },
+  "status.reason_host_missing": {
+    "en-GB": "host status missing",
+    "de": "Hoststatus fehlt",
+    "swabian": "Hoststatus fehlt"
+  },
+  "status.reason_host_unconfigured": {
+    "en-GB": "host readiness not configured",
+    "de": "Hostbereitschaft nicht konfiguriert",
+    "swabian": "Hostbereitschaft net konfiguriert"
+  },
+  "status.reason_topic_missing": {
+    "en-GB": "notification topic missing",
+    "de": "Benachrichtigungsthema fehlt",
+    "swabian": "Benachrichtigungsthema fehlt"
+  },
+  "status.reason_topic_invalid": {
+    "en-GB": "notification topic invalid",
+    "de": "Benachrichtigungsthema ungültig",
+    "swabian": "Benachrichtigungsthema ungültig"
+  },
+  "status.reason_topic_unreadable": {
+    "en-GB": "notification topic unreadable",
+    "de": "Benachrichtigungsthema nicht lesbar",
+    "swabian": "Benachrichtigungsthema net lesbar"
+  },
+  "status.reason_config_missing": {
+    "en-GB": "notification configuration missing",
+    "de": "Benachrichtigungskonfiguration fehlt",
+    "swabian": "Benachrichtigungskonfiguration fehlt"
+  },
+  "status.reason_config_invalid": {
+    "en-GB": "notification configuration invalid",
+    "de": "Benachrichtigungskonfiguration ungültig",
+    "swabian": "Benachrichtigungskonfiguration ungültig"
+  },
+  "status.reason_result_missing": {
+    "en-GB": "result missing",
+    "de": "Ergebnis fehlt",
+    "swabian": "Ergebnis fehlt"
+  },
   "status.connected_count": {
     "en-GB": {
       "one": "connected ({count} connection)",
