@@ -2521,6 +2521,16 @@
       "other": "Jagdzeit für {species} beginnt in {count} Tagen"
     }
   },
+  "hunting.opening_group": {
+    "en-GB": {
+      "one": "{species} open in {count} day",
+      "other": "{species} open in {count} days"
+    },
+    "de": {
+      "one": "Jagdzeit für {species} beginnt in {count} Tag",
+      "other": "Jagdzeit für {species} beginnt in {count} Tagen"
+    }
+  },
   "hunting.ending": {
     "en-GB": {
       "one": "{species} has {count} day left",
@@ -2530,6 +2540,20 @@
       "one": "Jagdzeit für {species}: noch {count} Tag",
       "other": "Jagdzeit für {species}: noch {count} Tage"
     }
+  },
+  "hunting.ending_group": {
+    "en-GB": {
+      "one": "{species} have {count} day left",
+      "other": "{species} have {count} days left"
+    },
+    "de": {
+      "one": "Jagdzeit für {species}: noch {count} Tag",
+      "other": "Jagdzeit für {species}: noch {count} Tage"
+    }
+  },
+  "hunting.species_and": {
+    "en-GB": "{first} and {last}",
+    "de": "{first} und {last}"
   },
   "hunting.last_day": {
     "en-GB": " (last day today)",

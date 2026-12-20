@@ -727,35 +727,41 @@ def build_hunting_seasons(language: str = i18n.DEFAULT_LANGUAGE) -> None:
             if upcoming:
                 openings[species] = min(upcoming)
 
-        opening_items = []
-        for species, season_start in sorted(
-            openings.items(), key=lambda item: (item[1], item[0])
-        ):
-            days = (season_start - today).days
-            species_name = translate(language, f"species.{species}").capitalize()
-            opening_items.append(
-                f"{species_emoji(species)} "
-                + plural(
-                    language, "hunting.opening", days, species=species_name
-                )
-            )
-        ending_items = []
+        opening_groups: dict[int, list[str]] = {}
+        for species, season_start in sorted(openings.items()):
+            opening_groups.setdefault((season_start - today).days, []).append(species)
+
+        ending_groups: dict[int, list[str]] = {}
         for species, last_days in active.items():
             last_day = max(last_days)
             days_left = (last_day - today).days + 1
             if days_left <= 28:
-                species_name = translate(language, f"species.{species}").capitalize()
-                suffix = translate(language, "hunting.last_day") if days_left == 1 else ""
-                ending_items.append(
-                    (
-                        last_day,
-                        species,
-                        f"{species_emoji(species)} "
-                        + plural(
-                            language, "hunting.ending", days_left, species=species_name
-                        ) + suffix,
+                ending_groups.setdefault(days_left, []).append(species)
+
+        def format_groups(groups: dict[int, list[str]], kind: str) -> list[str]:
+            items = []
+            for days, group in sorted(groups.items()):
+                names = [
+                    f"{species_emoji(species)} "
+                    f"{translate(language, f'species.{species}').capitalize()}"
+                    for species in sorted(group)
+                ]
+                if len(names) > 1:
+                    names_text = translate(
+                        language, "hunting.species_and",
+                        first=", ".join(names[:-1]), last=names[-1],
                     )
-                )
+                else:
+                    names_text = names[0]
+                key = f"hunting.{kind}" + ("_group" if len(names) > 1 else "")
+                item = plural(language, key, days, species=names_text)
+                if kind == "ending" and days == 1:
+                    item += translate(language, "hunting.last_day")
+                items.append(item)
+            return items
+
+        opening_items = format_groups(opening_groups, "opening")
+        ending_items = format_groups(ending_groups, "ending")
 
         lines = []
         if opening_items:
@@ -763,10 +769,9 @@ def build_hunting_seasons(language: str = i18n.DEFAULT_LANGUAGE) -> None:
                 language, "hunting.opening_soon", items=", ".join(opening_items)
             ))
         if ending_items:
-            ending_items.sort(key=lambda item: (item[0], item[1]))
             lines.append(translate(
                 language, "hunting.ending_soon",
-                items=", ".join(item[2] for item in ending_items),
+                items=", ".join(ending_items),
             ))
         if not lines:
             lines.append(translate(language, "hunting.no_changes"))
