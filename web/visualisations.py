@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 
 import matplotlib
 
@@ -37,6 +38,12 @@ FILTERED_PLOT_TYPES = {
 }
 SUN_LOCATION = evaluate_labels.SUN_LOCATION
 _sunrise_sunset = evaluate_labels.sunrise_sunset
+_plot_lock = Lock()
+
+
+def _run_plot_generator(function, *args, **kwargs):
+    with _plot_lock:
+        return function(*args, **kwargs)
 
 
 def filtered_activity_frame(
@@ -470,6 +477,7 @@ class FilteredPlotRunStore:
                     tempfile.mkdtemp(prefix="run-", dir=self.output_root)
                 )
                 generated = await run.io_bound(
+                    _run_plot_generator,
                     generate_filtered_plot_svgs,
                     Path(csv_path),
                     prompt,
@@ -514,45 +522,66 @@ class FilteredPlotRun:
 class VisualisationRunStore:
     def __init__(self, output_root: Path = DEFAULT_OUTPUT_ROOT):
         self.output_root = Path(output_root)
-        self.current_directory: Path | None = None
+        self._directories: dict[str, Path] = {}
         self._lock = asyncio.Lock()
-        self._is_running = False
+        self._running_languages: set[str] = set()
+
+    @property
+    def current_directory(self) -> Path | None:
+        return self.directory_for(i18n.DEFAULT_LANGUAGE)
+
+    @current_directory.setter
+    def current_directory(self, directory: Path | None) -> None:
+        if directory is None:
+            self._directories.pop(i18n.DEFAULT_LANGUAGE, None)
+        else:
+            self._directories[i18n.DEFAULT_LANGUAGE] = directory
+
+    def directory_for(self, language: str) -> Path | None:
+        return self._directories.get(i18n.language_or_default(language))
 
     @property
     def is_running(self) -> bool:
-        return self._is_running
+        return bool(self._running_languages)
 
-    async def generate(self, csv_path: Path) -> Path | None:
-        if self._lock.locked():
+    async def generate(
+        self, csv_path: Path, language: str = i18n.DEFAULT_LANGUAGE
+    ) -> Path | None:
+        language = i18n.language_or_default(language)
+        if language in self._running_languages:
             raise RuntimeError("A visualisation run is already running")
 
-        async with self._lock:
-            self._is_running = True
-            run_directory = None
-            try:
-                self.output_root.mkdir(parents=True, exist_ok=True)
-                run_directory = Path(
-                    tempfile.mkdtemp(prefix="run-", dir=self.output_root)
-                )
-                generated = await run.io_bound(
-                    evaluate_labels.main,
-                    csv_path=Path(csv_path),
-                    output_dir=run_directory,
-                )
-                if not generated:
-                    return None
-                if not (run_directory / "summary_statistics.txt").is_file():
-                    raise RuntimeError("Visualisation summary was not generated")
-                if not list(run_directory.glob("*.svg")):
-                    raise RuntimeError("No visualisation charts were generated")
-
-                previous_directory = self.current_directory
-                self.current_directory = run_directory
+        self._running_languages.add(language)
+        try:
+            async with self._lock:
                 run_directory = None
-                if previous_directory is not None:
-                    shutil.rmtree(previous_directory, ignore_errors=True)
-                return self.current_directory
-            finally:
-                if run_directory is not None:
-                    shutil.rmtree(run_directory, ignore_errors=True)
-                self._is_running = False
+                try:
+                    self.output_root.mkdir(parents=True, exist_ok=True)
+                    run_directory = Path(
+                        tempfile.mkdtemp(prefix="run-", dir=self.output_root)
+                    )
+                    generated = await run.io_bound(
+                        _run_plot_generator,
+                        evaluate_labels.main,
+                        csv_path=Path(csv_path),
+                        output_dir=run_directory,
+                        language=language,
+                    )
+                    if not generated:
+                        return None
+                    if not (run_directory / "summary_statistics.txt").is_file():
+                        raise RuntimeError("Visualisation summary was not generated")
+                    if not list(run_directory.glob("*.svg")):
+                        raise RuntimeError("No visualisation charts were generated")
+
+                    previous_directory = self.directory_for(language)
+                    self._directories[language] = run_directory
+                    run_directory = None
+                    if previous_directory is not None:
+                        shutil.rmtree(previous_directory, ignore_errors=True)
+                    return self.directory_for(language)
+                finally:
+                    if run_directory is not None:
+                        shutil.rmtree(run_directory, ignore_errors=True)
+        finally:
+            self._running_languages.remove(language)

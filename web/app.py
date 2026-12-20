@@ -371,8 +371,65 @@ def parse_summary_statistics(
     return metrics, species_counts, location_counts
 
 
-def plot_display_name(path: Path) -> str:
-    return Path(path).stem.replace("_", " ")
+def plot_display_name(path: Path, language: str = i18n.DEFAULT_LANGUAGE) -> str:
+    stem = Path(path).stem
+    if language == i18n.DEFAULT_LANGUAGE:
+        return stem.replace("_", " ")
+    match = re.fullmatch(r"(\d+)_(.+)", stem)
+    if not match:
+        return stem.replace("_", " ")
+    number, name = match.groups()
+    fixed = {
+        "species_distribution": "distribution",
+        "species_activity_patterns": "activity",
+        "location_comparison": "locations",
+        "individual_species_timelines": "timelines",
+    }
+    if name in fixed:
+        return f"{number} {TRANSLATIONS.translate(language, f'visualisations.choice.{fixed[name]}')}"
+    for suffix, key in (
+        ("_sunset_activity_scatter", "sunset"),
+        ("_sunrise_activity_scatter", "sunrise"),
+        ("_daily_yearly_activity_pattern", "yearly"),
+    ):
+        if name.endswith(suffix):
+            species = name.removesuffix(suffix).replace("_", " ")
+            label = TRANSLATIONS.translate(
+                language, f"visualisations.choice.{key}",
+                species=species_config.species_name(species, language).capitalize(),
+            )
+            return f"{number} {label}"
+    return stem.replace("_", " ")
+
+
+def translated_summary_rows(metrics, species_counts, language):
+    if language == i18n.DEFAULT_LANGUAGE:
+        return metrics, species_counts
+    metric_keys = {
+        "Total Images": "total_images",
+        "Images with Timestamps": "timestamped",
+        "Unique Species": "species",
+        "Unique Locations": "locations",
+        "Date Range": "date_range",
+        "Most Common Species": "common_species",
+        "Most Active Location": "active_location",
+    }
+    translated_metrics = []
+    for row in metrics:
+        name = row["metric"]
+        display = (
+            TRANSLATIONS.translate(language, f"visualisations.metric.{metric_keys[name]}")
+            if name in metric_keys else name
+        )
+        value = row["value"]
+        if name == "Most Common Species":
+            value = species_config.species_name(value, language)
+        translated_metrics.append({**row, "display": display, "value": value})
+    translated_species = [
+        {**row, "display": species_config.species_name(row["species"], language)}
+        for row in species_counts
+    ]
+    return translated_metrics, translated_species
 
 
 def build_home_job_progress(language: str = i18n.DEFAULT_LANGUAGE):
@@ -1315,9 +1372,10 @@ def build_notification_status() -> None:
 @ui.page("/visualisations")
 def visualisations_page() -> None:
     language = current_language()
+    translate = TRANSLATIONS.translate
     add_navigation("/visualisations")
     add_brand_logo()
-    ui.label("Visualisations").classes("text-xl font-semibold")
+    ui.label(translate(language, "navigation.visualisations")).classes("text-xl font-semibold")
     ui.label("Filter-based plots").classes("text-lg font-semibold mt-4")
     ui.label(
         "Enter filter terms as in the gallery to select the images. Daily/yearly "
@@ -1450,7 +1508,7 @@ def visualisations_page() -> None:
     plot_filter.on("keydown.enter", generate_filtered_plot)
 
     ui.separator()
-    ui.label("Activity charts").classes("text-lg font-semibold")
+    ui.label(translate(language, "visualisations.activity_charts")).classes("text-lg font-semibold")
     status = ui.label()
     spinner = ui.spinner(size="lg")
     spinner.set_visibility(False)
@@ -1460,7 +1518,7 @@ def visualisations_page() -> None:
         summary_path = output_directory / "summary_statistics.txt"
         chart_paths = sorted(output_directory.glob("*.svg"))
         if not summary_path.is_file() or not chart_paths:
-            status.set_text("No visualisation results are available.")
+            status.set_text(translate(language, "visualisations.no_results"))
             return
 
         summary_text = summary_path.read_text(encoding="utf-8")
@@ -1468,32 +1526,35 @@ def visualisations_page() -> None:
             metrics, species_counts, location_counts = parse_summary_statistics(
                 summary_text
             )
+            metrics, species_counts = translated_summary_rows(
+                metrics, species_counts, language
+            )
         except ValueError:
             logger.exception("Could not parse visualisation summary statistics")
-            status.set_text("Summary statistics unavailable; see container logs.")
+            status.set_text(translate(language, "visualisations.summary_unavailable"))
             metrics, species_counts, location_counts = [], [], []
         results.clear()
         with results:
             chart_image = {}
             ui.select(
-                {str(path): plot_display_name(path) for path in chart_paths},
+                {str(path): plot_display_name(path, language) for path in chart_paths},
                 value=str(chart_paths[0]),
-                label="Chart",
+                label=translate(language, "visualisations.chart"),
                 on_change=lambda event: chart_image["element"].set_source(event.value),
             ).classes("w-full")
             chart_image["element"] = ui.image(chart_paths[0]).classes("w-full")
-            with ui.expansion("Summary statistics").classes("w-full"):
+            with ui.expansion(translate(language, "visualisations.summary")).classes("w-full"):
                 ui.table(
                     columns=[
                         {
                             "name": "metric",
-                            "label": "Statistic",
-                            "field": "metric",
+                            "label": translate(language, "visualisations.statistic"),
+                            "field": "metric" if language == i18n.DEFAULT_LANGUAGE else "display",
                             "align": "left",
                         },
                         {
                             "name": "value",
-                            "label": "Value",
+                            "label": translate(language, "visualisations.value"),
                             "field": "value",
                             "align": "left",
                         },
@@ -1501,18 +1562,18 @@ def visualisations_page() -> None:
                     rows=metrics,
                     row_key="metric",
                 ).props("flat bordered").classes("w-full")
-                ui.label("Species counts").classes("font-medium mt-3")
+                ui.label(translate(language, "visualisations.species_counts")).classes("font-medium mt-3")
                 ui.table(
                     columns=[
                         {
                             "name": "species",
-                            "label": "Species",
-                            "field": "species",
+                            "label": translate(language, "chart.species"),
+                            "field": "species" if language == i18n.DEFAULT_LANGUAGE else "display",
                             "align": "left",
                         },
                         {
                             "name": "count",
-                            "label": "Images",
+                            "label": translate(language, "chart.images"),
                             "field": "count",
                             "align": "right",
                         },
@@ -1520,18 +1581,18 @@ def visualisations_page() -> None:
                     rows=species_counts,
                     row_key="species",
                 ).props("flat bordered").classes("w-full")
-                ui.label("Location counts").classes("font-medium mt-3")
+                ui.label(translate(language, "visualisations.location_counts")).classes("font-medium mt-3")
                 ui.table(
                     columns=[
                         {
                             "name": "location",
-                            "label": "Location",
+                            "label": translate(language, "visualisations.location"),
                             "field": "location",
                             "align": "left",
                         },
                         {
                             "name": "count",
-                            "label": "Images",
+                            "label": translate(language, "chart.images"),
                             "field": "count",
                             "align": "right",
                         },
@@ -1540,24 +1601,24 @@ def visualisations_page() -> None:
                     row_key="location",
                 ).props("flat bordered").classes("w-full")
 
-    if visualisation_runs.current_directory is not None:
-        show_results(visualisation_runs.current_directory)
+    if output_directory := visualisation_runs.directory_for(language):
+        show_results(output_directory)
 
     async def generate() -> None:
         spinner.set_visibility(True)
-        status.set_text("Generating visualisations...")
+        status.set_text(translate(language, "visualisations.generating"))
         try:
-            output_directory = await visualisation_runs.generate(DEFAULT_CSV)
+            output_directory = await visualisation_runs.generate(DEFAULT_CSV, language=language)
             if output_directory is None:
-                status.set_text("Visualisations could not be generated.")
+                status.set_text(translate(language, "visualisations.failed"))
                 return
             show_results(output_directory)
-            status.set_text("Visualisations ready")
+            status.set_text(translate(language, "visualisations.ready"))
         except Exception:
             logger.exception("Visualisation generation failed")
-            status.set_text("Visualisations failed; see container logs for details.")
+            status.set_text(translate(language, "visualisations.error"))
             ui.notify(
-                "Visualisations failed; see container logs for details.",
+                translate(language, "visualisations.error"),
                 type="negative",
             )
         finally:

@@ -108,7 +108,7 @@ class VisualizationCustomPathTests(unittest.TestCase):
         self.sentinel = self.default_output / "keep.svg"
         self.sentinel.write_text("existing output", encoding="utf-8")
 
-    def write_valid_csv(self):
+    def write_valid_csv(self, start=None):
         fieldnames = [
             "location_id",
             "timestamp",
@@ -120,7 +120,7 @@ class VisualizationCustomPathTests(unittest.TestCase):
             "temperature_celsius",
         ]
         classes = ["roe deer", "wild boar", "human", "horse"]
-        start = datetime(2024, 4, 1)
+        start = start or datetime(2024, 4, 1)
         with self.csv_path.open("w", newline="", encoding="utf-8") as target:
             writer = csv.DictWriter(target, fieldnames=fieldnames)
             writer.writeheader()
@@ -174,6 +174,48 @@ class VisualizationCustomPathTests(unittest.TestCase):
                          "07_roe_deer_sunrise_activity_scatter.svg"):
             self.assertIn("Apr 24", (self.output_dir / filename).read_text(encoding="utf-8"))
         self.assertEqual(self.sentinel.read_text(encoding="utf-8"), "existing output")
+
+    def test_generated_charts_translate_species_labels_and_months(self):
+        self.write_valid_csv(start=datetime(2024, 3, 1))
+        with patch.object(evaluate_module, "__file__", self.script_path):
+            self.assertTrue(evaluate_module.main(
+                csv_path=self.csv_path, output_dir=self.output_dir, language="de"
+            ))
+        distribution = next(self.output_dir.glob("*_species_distribution.svg")).read_text(
+            encoding="utf-8"
+        )
+        timeline = next(self.output_dir.glob("*_individual_species_timelines.svg")).read_text(
+            encoding="utf-8"
+        )
+        sunset = next(self.output_dir.glob("*_sunset_activity_scatter.svg")).read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Artenverteilung", distribution)
+        self.assertIn("Reh", distribution)
+        self.assertIn("Fuchs", timeline)
+        self.assertIn("Mär 24", timeline)
+        self.assertIn("Sonnenuntergang", sunset)
+        self.assertIn("Mär 24", sunset)
+        summary = (self.output_dir / "summary_statistics.txt").read_text(encoding="utf-8")
+        self.assertIn("fox", summary)
+
+    def test_recent_year_charts_use_swabian_labels(self):
+        self.write_valid_csv(start=datetime.now() - timedelta(days=40))
+        rows = label_data.read_records(self.csv_path)
+        for index, row in enumerate(rows):
+            stamp = datetime.fromisoformat(row["timestamp_exif"]).replace(hour=index % 24)
+            row["timestamp"] = row["timestamp_exif"] = stamp.isoformat()
+        label_data.write_records(self.csv_path, rows, tuple(rows[0]))
+        with patch.object(evaluate_module, "__file__", self.script_path):
+            self.assertTrue(evaluate_module.main(
+                csv_path=self.csv_path, output_dir=self.output_dir, language="swabian"
+            ))
+        chart = next(self.output_dir.glob("*_roe_deer_daily_yearly_activity_pattern.svg"))
+        svg = chart.read_text(encoding="utf-8")
+        self.assertIn("Rehle", svg)
+        self.assertIn("letscht 12 Monat", svg)
+        self.assertIn("Sonnenuntergang", svg)
+        self.assertNotIn("Sunset Time", svg)
 
     def test_human_labels_use_timestamps_from_separate_metadata(self):
         self.write_valid_csv()

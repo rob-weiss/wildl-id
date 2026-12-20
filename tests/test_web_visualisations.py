@@ -37,7 +37,7 @@ class VisualisationRunStoreTests(unittest.IsolatedAsyncioTestCase):
         (output_dir / "01_chart.svg").write_text("<svg/>", encoding="utf-8")
 
     async def test_success_replaces_previous_run(self):
-        def generate(csv_path, output_dir):
+        def generate(csv_path, output_dir, language):
             self.write_results(output_dir)
             return True
 
@@ -52,7 +52,7 @@ class VisualisationRunStoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.store.is_running)
 
     async def test_false_result_removes_partial_output_and_keeps_previous(self):
-        def generate(csv_path, output_dir):
+        def generate(csv_path, output_dir, language):
             (output_dir / "partial.svg").write_text("partial", encoding="utf-8")
             return False
 
@@ -66,7 +66,7 @@ class VisualisationRunStoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.store.is_running)
 
     async def test_exception_removes_failed_output_and_keeps_previous(self):
-        def generate(csv_path, output_dir):
+        def generate(csv_path, output_dir, language):
             (output_dir / "partial.svg").write_text("partial", encoding="utf-8")
             raise RuntimeError("visualisation failed")
 
@@ -83,7 +83,7 @@ class VisualisationRunStoreTests(unittest.IsolatedAsyncioTestCase):
         started = threading.Event()
         release = threading.Event()
 
-        def generate(csv_path, output_dir):
+        def generate(csv_path, output_dir, language):
             started.set()
             if not release.wait(timeout=5):
                 raise TimeoutError("test did not release visualization worker")
@@ -110,6 +110,86 @@ class VisualisationRunStoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.current_directory, self.previous_run)
         self.assertTrue(self.previous_run.exists())
         self.assertFalse(self.store.is_running)
+
+    async def test_languages_keep_separate_cached_chart_runs(self):
+        seen_languages = []
+
+        def generate(csv_path, output_dir, language):
+            seen_languages.append(language)
+            self.write_results(output_dir)
+            return True
+
+        with patch("web.visualisations.evaluate_labels.main", side_effect=generate):
+            german = await self.store.generate(self.csv_path, language="de")
+            swabian = await self.store.generate(self.csv_path, language="swabian")
+            replacement = await self.store.generate(self.csv_path, language="de")
+        self.assertEqual(seen_languages, ["de", "swabian", "de"])
+        self.assertFalse(german.exists())
+        self.assertTrue(swabian.exists())
+        self.assertTrue(replacement.exists())
+        self.assertTrue(self.previous_run.exists())
+        self.assertEqual(self.store.directory_for("de"), replacement)
+        self.assertEqual(self.store.directory_for("swabian"), swabian)
+        self.assertEqual(self.store.directory_for("en-GB"), self.previous_run)
+
+    async def test_different_language_runs_wait_without_sharing_output(self):
+        started = threading.Event()
+        release = threading.Event()
+
+        def generate(csv_path, output_dir, language):
+            if language == "en-GB":
+                started.set()
+                if not release.wait(timeout=5):
+                    raise TimeoutError("test did not release visualization worker")
+            self.write_results(output_dir)
+            return True
+
+        with patch("web.visualisations.evaluate_labels.main", side_effect=generate):
+            english = asyncio.create_task(self.store.generate(self.csv_path, language="en-GB"))
+            self.assertTrue(await asyncio.to_thread(started.wait, 2))
+            german = asyncio.create_task(self.store.generate(self.csv_path, language="de"))
+            await asyncio.sleep(0.01)
+            release.set()
+            english_path, german_path = await asyncio.gather(english, german)
+        self.assertNotEqual(english_path, german_path)
+        self.assertTrue(english_path.is_dir())
+        self.assertTrue(german_path.is_dir())
+
+    async def test_filtered_and_overview_generators_do_not_run_matplotlib_together(self):
+        started = threading.Event()
+        release = threading.Event()
+        filtered_started = threading.Event()
+        filtered_store = visualisations.FilteredPlotRunStore(self.root / "filtered")
+
+        def overview(csv_path, output_dir, language):
+            started.set()
+            if not release.wait(timeout=5):
+                raise TimeoutError("test did not release overview worker")
+            self.write_results(output_dir)
+            return True
+
+        def filtered(csv_path, prompt, plot_type, output_dir, language):
+            filtered_started.set()
+            path = output_dir / "filtered.svg"
+            path.write_text("<svg/>", encoding="utf-8")
+            return [path]
+
+        with (
+            patch("web.visualisations.evaluate_labels.main", side_effect=overview),
+            patch("web.visualisations.generate_filtered_plot_svgs", side_effect=filtered),
+        ):
+            first = asyncio.create_task(self.store.generate(self.csv_path, language="de"))
+            self.assertTrue(await asyncio.to_thread(started.wait, 2))
+            second = asyncio.create_task(filtered_store.generate(
+                self.csv_path, "fox", "daily-yearly", language="swabian"
+            ))
+            try:
+                concurrent = await asyncio.to_thread(filtered_started.wait, 0.2)
+            finally:
+                release.set()
+                await asyncio.gather(first, second)
+        self.assertFalse(concurrent)
+        self.assertTrue(filtered_started.is_set())
 
 
 class FilteredPlotTests(unittest.TestCase):

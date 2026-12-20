@@ -1,4 +1,259 @@
 {
+  "visualisations.activity_charts": {
+    "en-GB": "Activity charts",
+    "de": "Aktivitätsdiagramme",
+    "swabian": "Aktivitätsdiagramm"
+  },
+  "visualisations.no_results": {
+    "en-GB": "No visualisation results are available.",
+    "de": "Keine Visualisierungsergebnisse verfügbar.",
+    "swabian": "Koi Visualisierungsergebnisse verfügbar."
+  },
+  "visualisations.summary_unavailable": {
+    "en-GB": "Summary statistics unavailable; see container logs.",
+    "de": "Zusammenfassende Statistiken nicht verfügbar; siehe Containerprotokolle.",
+    "swabian": "Zusammenfassende Statistik net verfügbar; siehe Containerprotokoll."
+  },
+  "visualisations.chart": {
+    "en-GB": "Chart",
+    "de": "Diagramm",
+    "swabian": "Diagramm"
+  },
+  "visualisations.summary": {
+    "en-GB": "Summary statistics",
+    "de": "Zusammenfassende Statistiken",
+    "swabian": "Zusammenfassende Statistik"
+  },
+  "visualisations.statistic": {
+    "en-GB": "Statistic",
+    "de": "Statistik",
+    "swabian": "Statistik"
+  },
+  "visualisations.value": {
+    "en-GB": "Value",
+    "de": "Wert",
+    "swabian": "Wert"
+  },
+  "visualisations.species_counts": {
+    "en-GB": "Species counts",
+    "de": "Anzahl nach Tierart",
+    "swabian": "Anzahl noch Tierart"
+  },
+  "visualisations.location_counts": {
+    "en-GB": "Location counts",
+    "de": "Anzahl nach Standort",
+    "swabian": "Anzahl noch Standort"
+  },
+  "visualisations.location": {
+    "en-GB": "Location",
+    "de": "Standort",
+    "swabian": "Standort"
+  },
+  "visualisations.generating": {
+    "en-GB": "Generating visualisations...",
+    "de": "Visualisierungen werden erstellt...",
+    "swabian": "Visualisierunga werda erstellt..."
+  },
+  "visualisations.failed": {
+    "en-GB": "Visualisations could not be generated.",
+    "de": "Visualisierungen konnten nicht erstellt werden.",
+    "swabian": "Visualisierunga hen net erstellt werda kenna."
+  },
+  "visualisations.error": {
+    "en-GB": "Visualisations failed; see container logs for details.",
+    "de": "Visualisierungen fehlgeschlagen; Details stehen im Containerprotokoll.",
+    "swabian": "Visualisierunga fehlgschlaga; Details steha im Containerprotokoll."
+  },
+  "visualisations.ready": {
+    "en-GB": "Visualisations ready",
+    "de": "Visualisierungen bereit",
+    "swabian": "Visualisierunga fertig"
+  },
+  "visualisations.metric.total_images": {
+    "en-GB": "Total Images",
+    "de": "Bilder insgesamt",
+    "swabian": "Bilder insgesamt"
+  },
+  "visualisations.metric.timestamped": {
+    "en-GB": "Images with Timestamps",
+    "de": "Bilder mit Zeitstempel",
+    "swabian": "Bilder mit Zeitstempel"
+  },
+  "visualisations.metric.species": {
+    "en-GB": "Unique Species",
+    "de": "Verschiedene Tierarten",
+    "swabian": "Verschiedene Tierarta"
+  },
+  "visualisations.metric.locations": {
+    "en-GB": "Unique Locations",
+    "de": "Verschiedene Standorte",
+    "swabian": "Verschiedene Standort"
+  },
+  "visualisations.metric.date_range": {
+    "en-GB": "Date Range",
+    "de": "Zeitraum",
+    "swabian": "Zeitraum"
+  },
+  "visualisations.metric.common_species": {
+    "en-GB": "Most Common Species",
+    "de": "Häufigste Tierart",
+    "swabian": "Häufigschte Tierart"
+  },
+  "visualisations.metric.active_location": {
+    "en-GB": "Most Active Location",
+    "de": "Aktivster Standort",
+    "swabian": "Aktivschter Standort"
+  },
+  "visualisations.choice.distribution": {
+    "en-GB": "species distribution",
+    "de": "Artenverteilung",
+    "swabian": "Artenverteilung"
+  },
+  "visualisations.choice.activity": {
+    "en-GB": "species activity patterns",
+    "de": "Aktivitätsmuster nach Tierart",
+    "swabian": "Aktivitätsmuster noch Tierart"
+  },
+  "visualisations.choice.locations": {
+    "en-GB": "location comparison",
+    "de": "Standortvergleich",
+    "swabian": "Standortvergleich"
+  },
+  "visualisations.choice.timelines": {
+    "en-GB": "individual species timelines",
+    "de": "Aktivitätsverläufe einzelner Tierarten",
+    "swabian": "Aktivitätsverläuf einzelner Tierarta"
+  },
+  "visualisations.choice.sunset": {
+    "en-GB": "{species} sunset activity scatter",
+    "de": "{species}: Aktivität bei Sonnenuntergang",
+    "swabian": "{species}: Aktivität beim Sonnenuntergang"
+  },
+  "visualisations.choice.sunrise": {
+    "en-GB": "{species} sunrise activity scatter",
+    "de": "{species}: Aktivität bei Sonnenaufgang",
+    "swabian": "{species}: Aktivität beim Sonnenaufgang"
+  },
+  "visualisations.choice.yearly": {
+    "en-GB": "{species} daily yearly activity pattern",
+    "de": "{species}: Tages- und Jahresverlauf",
+    "swabian": "{species}: Tages- und Jahresverlauf"
+  },
+  "chart.species_distribution_counts": {
+    "en-GB": "Species Distribution - Counts (Log Scale)",
+    "de": "Artenverteilung – Anzahl (logarithmisch)",
+    "swabian": "Artenverteilung – Anzahl (logarithmisch)"
+  },
+  "chart.species_distribution_percent": {
+    "en-GB": "Species Distribution - Percentages",
+    "de": "Artenverteilung – Prozent",
+    "swabian": "Artenverteilung – Prozent"
+  },
+  "chart.species": {
+    "en-GB": "Species",
+    "de": "Tierart",
+    "swabian": "Tierart"
+  },
+  "chart.detections_log": {
+    "en-GB": "Number of Detections (log scale)",
+    "de": "Anzahl Erkennungen (logarithmisch)",
+    "swabian": "Anzahl Erkennunga (logarithmisch)"
+  },
+  "chart.other": {
+    "en-GB": "other",
+    "de": "Sonstige",
+    "swabian": "Sonschtige"
+  },
+  "chart.hour": {
+    "en-GB": "Hour (Europe/Berlin)",
+    "de": "Stunde (Europe/Berlin)",
+    "swabian": "Stund (Europe/Berlin)"
+  },
+  "chart.count": {
+    "en-GB": "Count",
+    "de": "Anzahl",
+    "swabian": "Anzahl"
+  },
+  "chart.activity_by_species": {
+    "en-GB": "Activity Patterns by Species",
+    "de": "Aktivitätsmuster nach Tierart",
+    "swabian": "Aktivitätsmuster noch Tierart"
+  },
+  "chart.location_distribution": {
+    "en-GB": "Species Distribution by Location",
+    "de": "Artenverteilung nach Standort",
+    "swabian": "Artenverteilung noch Standort"
+  },
+  "chart.location": {
+    "en-GB": "Location ID",
+    "de": "Standort",
+    "swabian": "Standort"
+  },
+  "chart.detections": {
+    "en-GB": "Detections",
+    "de": "Erkennungen",
+    "swabian": "Erkennunga"
+  },
+  "chart.number_detections": {
+    "en-GB": "Number of Detections",
+    "de": "Anzahl Erkennungen",
+    "swabian": "Anzahl Erkennunga"
+  },
+  "chart.moving_average_days": {
+    "en-GB": "{count}-day moving avg",
+    "de": "Gleitender {count}-Tage-Mittelwert",
+    "swabian": "Gleitender {count}-Tage-Mittelwert"
+  },
+  "chart.individual_timelines_title": {
+    "en-GB": "Individual Species Activity Timelines",
+    "de": "Aktivitätsverläufe einzelner Tierarten",
+    "swabian": "Aktivitätsverläuf einzelner Tierarta"
+  },
+  "chart.sunset": {
+    "en-GB": "Sunset",
+    "de": "Sonnenuntergang",
+    "swabian": "Sonnenuntergang"
+  },
+  "chart.sunrise": {
+    "en-GB": "Sunrise",
+    "de": "Sonnenaufgang",
+    "swabian": "Sonnenaufgang"
+  },
+  "chart.sunset_activity": {
+    "en-GB": "{species} Activity Relative to Sunset (n={count})",
+    "de": "{species}: Aktivität relativ zum Sonnenuntergang (n={count})",
+    "swabian": "{species}: Aktivität relativ zum Sonnenuntergang (n={count})"
+  },
+  "chart.sunrise_activity": {
+    "en-GB": "{species} Activity Relative to Sunrise (n={count})",
+    "de": "{species}: Aktivität relativ zum Sonnenaufgang (n={count})",
+    "swabian": "{species}: Aktivität relativ zum Sonnenaufgang (n={count})"
+  },
+  "chart.hours_from_sunrise": {
+    "en-GB": "Hours from Sunrise",
+    "de": "Stunden ab Sonnenaufgang",
+    "swabian": "Stund ab Sonnenaufgang"
+  },
+  "chart.sunset_stats": {
+    "en-GB": "Before sunset: {before} ({percent_before}%)\nAfter sunset: {after}\nHot zone (-1.5h to +0.5h): {hot} ({percent_hot}%)",
+    "de": "Vor Sonnenuntergang: {before} ({percent_before} %)\nNach Sonnenuntergang: {after}\nZeitfenster (-1,5 h bis +0,5 h): {hot} ({percent_hot} %)",
+    "swabian": "Vor Sonnenuntergang: {before} ({percent_before} %)\nNoch Sonnenuntergang: {after}\nZeitfenster (-1,5 h bis +0,5 h): {hot} ({percent_hot} %)"
+  },
+  "chart.sunrise_stats": {
+    "en-GB": "Before sunrise: {before} ({percent_before}%)\nAfter sunrise: {after}\nHot zone (-0.5h to +1.5h): {hot} ({percent_hot}%)",
+    "de": "Vor Sonnenaufgang: {before} ({percent_before} %)\nNach Sonnenaufgang: {after}\nZeitfenster (-0,5 h bis +1,5 h): {hot} ({percent_hot} %)",
+    "swabian": "Vor Sonnenaufgang: {before} ({percent_before} %)\nNoch Sonnenaufgang: {after}\nZeitfenster (-0,5 h bis +1,5 h): {hot} ({percent_hot} %)"
+  },
+  "chart.last_year_activity": {
+    "en-GB": "{species} Activity Throughout Year and Day (Last 12 Months, n={count})",
+    "de": "{species}: Aktivität im Jahres- und Tagesverlauf (letzte 12 Monate, n={count})",
+    "swabian": "{species}: Aktivität im Jahres- und Tagesverlauf (letscht 12 Monat, n={count})"
+  },
+  "chart.hot_zones": {
+    "en-GB": "Sunset hot zone (-1.5h to +0.5h): {sunset} ({sunset_percent}%)\nSunrise hot zone (-0.5h to +1.5h): {sunrise} ({sunrise_percent}%)",
+    "de": "Zeitfenster Sonnenuntergang (-1,5 h bis +0,5 h): {sunset} ({sunset_percent} %)\nZeitfenster Sonnenaufgang (-0,5 h bis +1,5 h): {sunrise} ({sunrise_percent} %)",
+    "swabian": "Zeitfenster Sonnenuntergang (-1,5 h bis +0,5 h): {sunset} ({sunset_percent} %)\nZeitfenster Sonnenaufgang (-0,5 h bis +1,5 h): {sunrise} ({sunrise_percent} %)"
+  },
   "chart.density": {
     "en-GB": "Density",
     "de": "Dichte",

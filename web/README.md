@@ -476,6 +476,9 @@ Choose **Visualisations** in the side navigation. Each visit generates a fresh
 report automatically; a spinner remains visible while it runs. When it finishes,
 read the summary and select one chart at a time. Filter-based plots remain
 available for targeted comparisons.
+Chart labels and month abbreviations follow the selected language; filter
+controls remain in English. Results are retained separately by language, so
+one browser's chart generation does not replace another language's results.
 
 Under **Filter-based plots**, choose **Individual species timelines (visits)**
 for independent visits instead of the existing image-count timeline. Each visit

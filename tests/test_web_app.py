@@ -303,8 +303,13 @@ class FakeVisualisationRunStore:
         self.error = error
         self.is_running = False
         self.generate_calls = 0
+        self.lookup_languages = []
 
-    async def generate(self, csv_path):
+    def directory_for(self, language):
+        self.lookup_languages.append(language)
+        return self.current_directory if language == "en-GB" else None
+
+    async def generate(self, csv_path, language="en-GB"):
         self.generate_calls += 1
         if self.error is not None:
             raise self.error
@@ -3321,7 +3326,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             SimpleNamespace(prompt="fox", paths=[german], language="de"),
         ]
         self.patch_filtered_plot_store(store)
-        self.patch_run_store(FakeVisualisationRunStore())
+        overview_store = FakeVisualisationRunStore()
+        self.patch_run_store(overview_store)
         with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
             async with self.http_client() as client:
                 await client.post("/language/de")
@@ -3330,6 +3336,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 selector = next(iter(user.find("Filtered SVGs").elements))
                 self.assertIn(str(german), selector.options)
                 self.assertNotIn(str(english), selector.options)
+                self.assertIn("de", overview_store.lookup_languages)
 
     async def test_visit_frames_on_home_and_gallery_keep_exif_order(self):
         now = datetime.now().astimezone() - timedelta(minutes=1)
@@ -5832,6 +5839,42 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 tables["metric"].props["rows"],
             )
         self.assertEqual(run_store.generate_calls, 2)
+
+    async def test_visualisation_overview_translates_labels_without_changing_keys(self):
+        output_dir = self.root / "german-results"
+        output_dir.mkdir()
+        (output_dir / "summary_statistics.txt").write_text(
+            "Total Images: 24\nMost Common Species: fox\n"
+            "Date Range: 1. Mär 24 – 28. Mär 24\n\n"
+            "SPECIES COUNTS:\nfox 18\n\nLOCATION COUNTS:\nNorth 18\n",
+            encoding="utf-8",
+        )
+        (output_dir / "01_species_distribution.svg").write_text(
+            "<svg/>", encoding="utf-8"
+        )
+        store = FakeVisualisationRunStore(result=output_dir)
+        self.patch_run_store(store)
+        with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/visualisations")
+                await user.should_see("Aktivitätsdiagramme")
+                await user.should_see("Visualisierungen bereit")
+                chart = next(iter(user.find("Diagramm").elements))
+                self.assertIn("01 Artenverteilung", chart.options.values())
+                tables = {
+                    table.props["columns"][0]["name"]: table
+                    for table in user.find(kind=ui.table).elements
+                }
+                self.assertIn(
+                    {"metric": "Total Images", "display": "Bilder insgesamt", "value": "24"},
+                    tables["metric"].props["rows"],
+                )
+                self.assertIn(
+                    {"species": "fox", "display": "Fuchs", "count": "18"},
+                    tables["species"].props["rows"],
+                )
 
     async def test_dynamic_plot_uses_filter_and_keeps_static_plot_action(self):
         self.write_csv(

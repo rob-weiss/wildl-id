@@ -32,15 +32,17 @@ from astral import LocationInfo
 from astral.sun import sun
 
 try:
+    from .. import i18n
     from ..labelling import label_data
-    from ..labelling.species import RECENT_SPECIES
+    from ..labelling.species import RECENT_SPECIES, species_name
     from ..visits import exif_datetime
 except ImportError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from src import i18n
     from src.labelling import label_data
-    from src.labelling.species import RECENT_SPECIES
+    from src.labelling.species import RECENT_SPECIES, species_name
     from src.visits import exif_datetime
 
 SUN_LOCATION = LocationInfo(
@@ -105,8 +107,13 @@ def _create_daily_yearly_axes():
     )
 
 
-def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
+def main(
+    csv_path: Path | None = None, output_dir: Path | None = None,
+    language: str = "en-GB",
+) -> bool:
     """Main function to generate all visualizations."""
+    language = i18n.language_or_default(language)
+    translate = i18n.default_catalogue().translate
     # Configuration
     model = "MegaDetectorV6_MDV6-yolov10-e_classified"
     image_dir = Path(__file__).parent.parent.parent / "images"
@@ -258,10 +265,11 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
     colors = sns.color_palette("husl", len(species_counts))
     species_counts.plot(kind="bar", ax=ax1, color=colors)
     ax1.set_title(
-        "Species Distribution - Counts (Log Scale)", fontsize=14, fontweight="bold"
+        translate(language, "chart.species_distribution_counts"), fontsize=14, fontweight="bold"
     )
-    ax1.set_xlabel("Species", fontsize=12)
-    ax1.set_ylabel("Number of Detections (log scale)", fontsize=12)
+    ax1.set_xlabel(translate(language, "chart.species"), fontsize=12)
+    ax1.set_ylabel(translate(language, "chart.detections_log"), fontsize=12)
+    ax1.set_xticklabels([species_name(value, language) for value in species_counts.index])
     ax1.set_yscale("log")
     ax1.tick_params(axis="x", rotation=45)
     ax1.grid(axis="y", alpha=0.3, which="both")
@@ -307,12 +315,19 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
 
     ax2.pie(
         pie_data.values,
-        labels=pie_data.index,
+        labels=[
+            translate(language, "chart.other") if value == "other"
+            else species_name(value, language)
+            for value in pie_data.index
+        ],
         autopct="%1.1f%%",
         startangle=90,
         colors=pie_colors,
     )
-    ax2.set_title("Species Distribution - Percentages", fontsize=14, fontweight="bold")
+    ax2.set_title(
+        translate(language, "chart.species_distribution_percent"),
+        fontsize=14, fontweight="bold",
+    )
 
     try:
         plt.tight_layout()
@@ -356,10 +371,11 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
             edgecolor="black",
         )
         ax.set_title(
-            f"{species.capitalize()} (n={len(species_data)})", fontweight="bold"
+            f"{species_name(species, language).capitalize()} (n={len(species_data)})",
+            fontweight="bold",
         )
-        ax.set_xlabel("Hour (Europe/Berlin)")
-        ax.set_ylabel("Count")
+        ax.set_xlabel(translate(language, "chart.hour"))
+        ax.set_ylabel(translate(language, "chart.count"))
         ax.set_xticks([0, 6, 12, 18, 23])
         ax.set_xticklabels(["00", "06", "12", "18", "23"])
         ax.grid(axis="y", alpha=0.3)
@@ -372,7 +388,10 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
     for idx in range(len(top_species), len(axes)):
         axes[idx].set_visible(False)
 
-    plt.suptitle("Activity Patterns by Species", fontsize=16, fontweight="bold", y=1.00)
+    plt.suptitle(
+        translate(language, "chart.activity_by_species"),
+        fontsize=16, fontweight="bold", y=1.00,
+    )
     try:
         plt.tight_layout()
     except Exception:
@@ -478,11 +497,16 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
         ax=ax,
         color=sns.color_palette("husl", len(location_species_grouped.columns)),
     )
-    ax.set_title("Species Distribution by Location", fontsize=14, fontweight="bold")
-    ax.set_xlabel("Location ID", fontsize=12)
-    ax.set_ylabel("Number of Detections", fontsize=12)
+    ax.set_title(translate(language, "chart.location_distribution"), fontsize=14, fontweight="bold")
+    ax.set_xlabel(translate(language, "chart.location"), fontsize=12)
+    ax.set_ylabel(translate(language, "chart.number_detections"), fontsize=12)
     ax.tick_params(axis="x", rotation=45)
-    ax.legend(title="Species", bbox_to_anchor=(1.05, 1), loc="upper left")
+    handles, labels = ax.get_legend_handles_labels()
+    ax.legend(
+        handles, [species_name(value, language) for value in labels],
+        title=translate(language, "chart.species"),
+        bbox_to_anchor=(1.05, 1), loc="upper left",
+    )
     ax.grid(axis="y", alpha=0.3)
 
     # Add total count labels on top of each bar
@@ -575,21 +599,25 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                     daily_species_activity["moving_avg"],
                     color="darkred",
                     linewidth=2,
-                    label=f"{window_size}-day moving avg",
+                    label=translate(language, "chart.moving_average_days", count=window_size),
                     alpha=0.8,
                 )
 
                 ax.set_title(
-                    f"{species.capitalize()} Activity (n={len(species_data)})",
+                    translate(
+                        language, "chart.species_activity",
+                        species=species_name(species, language).capitalize(),
+                        count=len(species_data),
+                    ),
                     fontweight="bold",
                 )
-                ax.set_xlabel("Date", fontsize=10)
-                ax.set_ylabel("Detections", fontsize=10)
+                ax.set_xlabel(translate(language, "chart.date"), fontsize=10)
+                ax.set_ylabel(translate(language, "chart.detections"), fontsize=10)
                 ax.legend(loc="upper right", fontsize=8)
                 ax.grid(True, alpha=0.3)
                 ax.xaxis.set_major_formatter(
                     FuncFormatter(
-                        lambda value, _: label_data.format_date(mdates.num2date(value))
+                        lambda value, _: label_data.format_date(mdates.num2date(value), language)
                     )
                 )
                 ax.xaxis.set_major_locator(mdates.AutoDateLocator())
@@ -600,7 +628,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                 axes[idx].set_visible(False)
 
             plt.suptitle(
-                "Individual Species Activity Timelines",
+                translate(language, "chart.individual_timelines_title"),
                 fontsize=16,
                 fontweight="bold",
                 y=1.00,
@@ -704,7 +732,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         color="orange",
                         linestyle="--",
                         linewidth=2,
-                        label="Sunset",
+                        label=translate(language, "chart.sunset"),
                         alpha=0.7,
                     )
 
@@ -714,7 +742,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         0,
                         alpha=0.2,
                         color="orange",
-                        label="1.5 hours before Sunset",
+                        label=translate(language, "chart.before_sunset"),
                     )
                     # Shade 0.5 hours after sunset
                     ax_main.axhspan(
@@ -722,20 +750,26 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         0.5,
                         alpha=0.3,
                         color="orange",
-                        label="0.5 hours after Sunset",
+                        label=translate(language, "chart.after_sunset"),
                     )
 
                     ax_main.set_title(
-                        f"{species.capitalize()} Activity Relative to Sunset (n={len(species_data)})",
+                        translate(
+                            language, "chart.sunset_activity",
+                            species=species_name(species, language).capitalize(),
+                            count=len(species_data),
+                        ),
                         fontsize=13,
                         fontweight="bold",
                     )
-                    ax_main.set_xlabel("Date", fontsize=12)
+                    ax_main.set_xlabel(translate(language, "chart.date"), fontsize=12)
                     ax_main.xaxis.set_major_locator(mdates.AutoDateLocator())
                     ax_main.xaxis.set_major_formatter(
-                        FuncFormatter(lambda value, _: label_data.format_date(mdates.num2date(value)))
+                        FuncFormatter(
+                            lambda value, _: label_data.format_date(mdates.num2date(value), language)
+                        )
                     )
-                    ax_main.set_ylabel("Hours from Sunset", fontsize=12)
+                    ax_main.set_ylabel(translate(language, "chart.hours_from_sunset"), fontsize=12)
                     ax_main.set_ylim(-3, 3)
                     ax_main.set_yticks(range(-3, 4))
                     ax_main.grid(True, alpha=0.3)
@@ -746,7 +780,9 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
 
                     # Add colorbar
                     cbar = plt.colorbar(scatter, ax=ax_main)
-                    cbar.set_label("Hours from Sunset", rotation=270, labelpad=20)
+                    cbar.set_label(
+                        translate(language, "chart.hours_from_sunset"), rotation=270, labelpad=20
+                    )
 
                     # Distribution on the right
                     ax_dist.hist(
@@ -768,7 +804,8 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         y_range = np.linspace(kde_data.min(), kde_data.max(), 100)
                         kde_values = kde(y_range)
                         ax_dist.plot(
-                            kde_values, y_range, "r-", linewidth=2, label="Density"
+                            kde_values, y_range, "r-", linewidth=2,
+                            label=translate(language, "chart.density"),
                         )
 
                     ax_dist.axhline(
@@ -776,7 +813,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                     )
                     ax_dist.axhspan(-1.5, 0, alpha=0.2, color="orange")
                     ax_dist.axhspan(0, 0.5, alpha=0.3, color="orange")
-                    ax_dist.set_xlabel("Density", fontsize=10)
+                    ax_dist.set_xlabel(translate(language, "chart.density"), fontsize=10)
                     ax_dist.tick_params(labelleft=False)
                     ax_dist.grid(True, alpha=0.3, axis="x")
 
@@ -796,7 +833,11 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                     ax_main.text(
                         0.02,
                         0.98,
-                        f"Before sunset: {before_sunset} ({pct_before:.1f}%)\nAfter sunset: {after_sunset}\nHot zone (-1.5h to +0.5h): {hot_zone} ({hot_zone_pct:.1f}%)",
+                        translate(
+                            language, "chart.sunset_stats", before=before_sunset,
+                            percent_before=f"{pct_before:.1f}", after=after_sunset,
+                            hot=hot_zone, percent_hot=f"{hot_zone_pct:.1f}",
+                        ),
                         transform=ax_main.transAxes,
                         verticalalignment="top",
                         bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.8),
@@ -851,30 +892,38 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                     color="gold",
                     linestyle="--",
                     linewidth=2,
-                    label="Sunrise",
+                    label=translate(language, "chart.sunrise"),
                     alpha=0.7,
                 )
 
                 # Shade 0.5 hours before sunrise
                 ax_main.axhspan(
-                    -0.5, 0, alpha=0.3, color="gold", label="0.5 hours before Sunrise"
+                    -0.5, 0, alpha=0.3, color="gold",
+                    label=translate(language, "chart.before_sunrise"),
                 )
                 # Shade 1.5 hours after sunrise
                 ax_main.axhspan(
-                    0, 1.5, alpha=0.2, color="gold", label="1.5 hours after Sunrise"
+                    0, 1.5, alpha=0.2, color="gold",
+                    label=translate(language, "chart.after_sunrise"),
                 )
 
                 ax_main.set_title(
-                    f"{species.capitalize()} Activity Relative to Sunrise (n={len(species_data)})",
+                    translate(
+                        language, "chart.sunrise_activity",
+                        species=species_name(species, language).capitalize(),
+                        count=len(species_data),
+                    ),
                     fontsize=13,
                     fontweight="bold",
                 )
-                ax_main.set_xlabel("Date", fontsize=12)
+                ax_main.set_xlabel(translate(language, "chart.date"), fontsize=12)
                 ax_main.xaxis.set_major_locator(mdates.AutoDateLocator())
                 ax_main.xaxis.set_major_formatter(
-                    FuncFormatter(lambda value, _: label_data.format_date(mdates.num2date(value)))
+                    FuncFormatter(
+                        lambda value, _: label_data.format_date(mdates.num2date(value), language)
+                    )
                 )
-                ax_main.set_ylabel("Hours from Sunrise", fontsize=12)
+                ax_main.set_ylabel(translate(language, "chart.hours_from_sunrise"), fontsize=12)
                 ax_main.set_ylim(-3, 3)
                 ax_main.set_yticks(range(-3, 4))
                 ax_main.grid(True, alpha=0.3)
@@ -883,7 +932,9 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
 
                 # Add colorbar
                 cbar = plt.colorbar(scatter, ax=ax_main)
-                cbar.set_label("Hours from Sunrise", rotation=270, labelpad=20)
+                cbar.set_label(
+                    translate(language, "chart.hours_from_sunrise"), rotation=270, labelpad=20
+                )
 
                 # Distribution on the right
                 ax_dist.hist(
@@ -905,7 +956,8 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                     y_range = np.linspace(kde_data.min(), kde_data.max(), 100)
                     kde_values = kde(y_range)
                     ax_dist.plot(
-                        kde_values, y_range, "r-", linewidth=2, label="Density"
+                        kde_values, y_range, "r-", linewidth=2,
+                        label=translate(language, "chart.density"),
                     )
 
                 ax_dist.axhline(
@@ -913,7 +965,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                 )
                 ax_dist.axhspan(-0.5, 0, alpha=0.3, color="gold")
                 ax_dist.axhspan(0, 1.5, alpha=0.2, color="gold")
-                ax_dist.set_xlabel("Density", fontsize=10)
+                ax_dist.set_xlabel(translate(language, "chart.density"), fontsize=10)
                 ax_dist.tick_params(labelleft=False)
                 ax_dist.grid(True, alpha=0.3, axis="x")
 
@@ -933,7 +985,11 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                 ax_main.text(
                     0.02,
                     0.98,
-                    f"Before sunrise: {before_sunrise} ({pct_before:.1f}%)\nAfter sunrise: {after_sunrise}\nHot zone (-0.5h to +1.5h): {hot_zone} ({hot_zone_pct:.1f}%)",
+                    translate(
+                        language, "chart.sunrise_stats", before=before_sunrise,
+                        percent_before=f"{pct_before:.1f}", after=after_sunrise,
+                        hot=hot_zone, percent_hot=f"{hot_zone_pct:.1f}",
+                    ),
                     transform=ax_main.transAxes,
                     verticalalignment="top",
                     bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.8),
@@ -1149,7 +1205,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         sunrise_array,
                         alpha=0.3,
                         color="gold",
-                        label="0.5 hours before Sunrise",
+                        label=translate(language, "chart.before_sunrise"),
                         zorder=5,
                     )
 
@@ -1160,7 +1216,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         sunrise_plus_1_5,
                         alpha=0.2,
                         color="gold",
-                        label="1.5 hours after Sunrise",
+                        label=translate(language, "chart.after_sunrise"),
                         zorder=5,
                     )
 
@@ -1171,7 +1227,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         sunset_array,
                         alpha=0.2,
                         color="orange",
-                        label="1.5 hours before Sunset",
+                        label=translate(language, "chart.before_sunset"),
                         zorder=5,
                     )
 
@@ -1182,7 +1238,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         sunset_plus_0_5,
                         alpha=0.3,
                         color="orange",
-                        label="0.5 hours after Sunset",
+                        label=translate(language, "chart.after_sunset"),
                         zorder=5,
                     )
 
@@ -1191,7 +1247,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         dates_array,
                         color="orange",
                         linewidth=3,
-                        label="Sunset Time",
+                        label=translate(language, "chart.sunset_time"),
                         alpha=0.9,
                         zorder=10,
                     )
@@ -1200,7 +1256,7 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                         dates_array,
                         color="gold",
                         linewidth=3,
-                        label="Sunrise Time",
+                        label=translate(language, "chart.sunrise_time"),
                         alpha=0.9,
                         zorder=10,
                     )
@@ -1223,14 +1279,21 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                     kde = stats.gaussian_kde(kde_hour)
                     x_range = np.linspace(0, 24, 200)
                     kde_values = kde(x_range)
-                    ax_top.plot(x_range, kde_values, "r-", linewidth=2, label="Density")
+                    ax_top.plot(
+                        x_range, kde_values, "r-", linewidth=2,
+                        label=translate(language, "chart.density"),
+                    )
 
-                ax_top.set_ylabel("Density", fontsize=10)
+                ax_top.set_ylabel(translate(language, "chart.density"), fontsize=10)
                 ax_top.tick_params(labelbottom=False)
                 ax_top.grid(True, alpha=0.3, axis="y")
                 ax_top.set_xlim(0, 24)
                 ax_top.set_title(
-                    f"{species.capitalize()} Activity Throughout Year and Day (Last 12 Months, n={len(species_data)})",
+                    translate(
+                        language, "chart.last_year_activity",
+                        species=species_name(species, language).capitalize(),
+                        count=len(species_data),
+                    ),
                     fontsize=14,
                     fontweight="bold",
                 )
@@ -1254,17 +1317,19 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                     kde_values = kde(y_range)
                     ax_right.plot(kde_values, y_range, "r-", linewidth=2)
 
-                ax_right.set_xlabel("Density", fontsize=10)
+                ax_right.set_xlabel(translate(language, "chart.density"), fontsize=10)
                 ax_right.tick_params(labelleft=False)
                 ax_right.grid(True, alpha=0.3, axis="x")
 
                 # Main plot settings
-                ax_main.set_xlabel("Hour of Day (Europe/Berlin)", fontsize=12)
-                ax_main.set_ylabel("Date", fontsize=12)
+                ax_main.set_xlabel(translate(language, "chart.hour_of_day"), fontsize=12)
+                ax_main.set_ylabel(translate(language, "chart.date"), fontsize=12)
                 ax_main.yaxis_date()
                 ax_main.yaxis.set_major_locator(mdates.AutoDateLocator())
                 ax_main.yaxis.set_major_formatter(
-                    FuncFormatter(lambda value, _: label_data.format_date(mdates.num2date(value)))
+                    FuncFormatter(
+                        lambda value, _: label_data.format_date(mdates.num2date(value), language)
+                    )
                 )
                 ax_main.set_xlim(0, 24)
                 ax_main.set_xticks(range(0, 25, 2))
@@ -1279,7 +1344,8 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                 # Add colorbar
                 cbar = plt.colorbar(scatter, cax=ax_cbar)
                 cbar.set_label(
-                    "Hours from Sunset", rotation=270, labelpad=20, fontsize=10
+                    translate(language, "chart.hours_from_sunset"),
+                    rotation=270, labelpad=20, fontsize=10,
                 )
 
                 # Count sightings in hot zones
@@ -1299,7 +1365,11 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
                 ax_main.text(
                     0.02,
                     0.98,
-                    f"Sunset hot zone (-1.5h to +0.5h): {sunset_hot_zone} ({sunset_hot_zone_pct:.1f}%)\nSunrise hot zone (-0.5h to +1.5h): {sunrise_hot_zone} ({sunrise_hot_zone_pct:.1f}%)",
+                    translate(
+                        language, "chart.hot_zones",
+                        sunset=sunset_hot_zone, sunset_percent=f"{sunset_hot_zone_pct:.1f}",
+                        sunrise=sunrise_hot_zone, sunrise_percent=f"{sunrise_hot_zone_pct:.1f}",
+                    ),
                     transform=ax_main.transAxes,
                     verticalalignment="top",
                     bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.8),
@@ -1352,8 +1422,8 @@ def main(csv_path: Path | None = None, output_dir: Path | None = None) -> bool:
         "Images with Timestamps": len(df_valid),
         "Unique Species": df["class"].nunique(),
         "Unique Locations": df["location_id"].nunique(),
-        "Date Range": f"{label_data.format_date(df_valid['date'].min())} – "
-        f"{label_data.format_date(df_valid['date'].max())}"
+        "Date Range": f"{label_data.format_date(df_valid['date'].min(), language)} – "
+        f"{label_data.format_date(df_valid['date'].max(), language)}"
         if len(df_valid) > 0
         else "N/A",
         "Most Common Species": species_counts.index[0]
