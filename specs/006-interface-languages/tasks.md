@@ -65,7 +65,7 @@ and notification text, fallback, plural forms and placeholder validation.
 
 - [x] T029 Run focused tests and address regressions in `tests/`.
 - [x] T030 Run `python3 linux/start.py </dev/null` and verify both modes against `quickstart.md`.
-- [ ] T031 Review, commit and push only verified feature files, including `specs/006-interface-languages/`.
+- [x] T031 Review, commit and push only verified feature files, including `specs/006-interface-languages/`.
 
 ## Dependencies and execution order
 
