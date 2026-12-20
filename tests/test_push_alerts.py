@@ -33,13 +33,48 @@ class PushAlertTests(unittest.TestCase):
         self.config.write_text("{}", encoding="utf-8")
         self.topic = root / "ntfy-topic"
         self.topic.write_text("topic-x\n", encoding="utf-8")
-        topic_patch = patch.object(alerts, "TOPIC_PATH", self.topic, create=True)
-        topic_patch.start()
-        self.addCleanup(topic_patch.stop)
+        topics_patch = patch.object(
+            alerts, "_read_ntfy_topics",
+            side_effect=lambda: {"en-GB": alerts.topic_settings.read_topic(self.topic)},
+            create=True,
+        )
+        topics_patch.start()
+        self.addCleanup(topics_patch.stop)
         self.analysed = []
         self.results = {}
         self.published = []
         self.factory_calls = 0
+
+    def test_language_topics_are_private_distinct_and_all_required(self):
+        root = Path(self.temp.name)
+        paths = {
+            language: root / f"topic-{language}"
+            for language in ("en-GB", "de", "swabian")
+        }
+        for language, path in paths.items():
+            path.write_text(f"fake-{language}\n", encoding="utf-8")
+            path.chmod(0o600)
+        self.assertEqual(
+            alerts.topic_settings.read_topics(paths),
+            {language: f"fake-{language}" for language in paths},
+        )
+        with self.assertRaisesRegex(ValueError, "languages"):
+            alerts.topic_settings.read_topics({"en-GB": paths["en-GB"]})
+        paths["de"].write_text("fake-en-GB\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "distinct") as error:
+            alerts.topic_settings.read_topics(paths)
+        self.assertNotIn("fake-en-GB", str(error.exception))
+        paths["de"].write_text("fake-de\n", encoding="utf-8")
+        paths["de"].chmod(0o644)
+        with self.assertRaisesRegex(ValueError, "private"):
+            alerts.topic_settings.read_topics(paths)
+        paths["de"].chmod(0o600)
+        paths["de"].unlink()
+        with self.assertRaisesRegex(RuntimeError, "missing or unreadable"):
+            alerts.topic_settings.read_topics(paths)
+        paths["de"].symlink_to(paths["en-GB"])
+        with self.assertRaisesRegex(ValueError, "private"):
+            alerts.topic_settings.read_topics(paths)
 
     def test_capture_time_respects_explicit_exif_offset(self):
         import piexif
@@ -98,9 +133,7 @@ class PushAlertTests(unittest.TestCase):
     def test_sender_reads_topic_from_private_file_without_secret_service(self):
         topic_file = Path(self.temp.name) / "ntfy-topic"
         topic_file.write_text("test-topic\n", encoding="utf-8")
-        with patch.object(alerts, "TOPIC_PATH", topic_file, create=True), patch(
-            "subprocess.run", side_effect=AssertionError("secret store used")
-        ):
+        with patch("subprocess.run", side_effect=AssertionError("secret store used")):
             result = alerts.send_push_alerts(
                 self.config, self.state, self.images, now=NOW
             )
@@ -110,7 +143,10 @@ class PushAlertTests(unittest.TestCase):
 
     def test_sender_rejects_missing_or_invalid_topic_file(self):
         topic_file = Path(self.temp.name) / "invalid-topic"
-        with patch.object(alerts, "TOPIC_PATH", topic_file, create=True):
+        with patch.object(
+            alerts, "_read_ntfy_topics",
+            side_effect=lambda: {"en-GB": alerts.topic_settings.read_topic(topic_file)},
+        ):
             for content in (None, "", "not a valid topic"):
                 with self.subTest(content=content):
                     if content is not None:
@@ -336,6 +372,138 @@ class PushAlertTests(unittest.TestCase):
         self.assertIn("offline", failed.failures[0])
         self.assertEqual(retried.sent, 1)
 
+    def test_partial_delivery_retries_only_unconfirmed_topics_after_restart(self):
+        topics = {"en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw"}
+        attempts = []
+
+        def publisher(server, topic, alert):
+            attempts.append((topic, alert))
+            if topic == topics["de"]:
+                raise OSError("offline")
+
+        with patch.object(alerts, "_read_ntfy_topics", return_value=topics, create=True):
+            self.run_alerts()
+            image = self.image("partial.jpg", NOW, result=["wild boar"])
+            first = self.run_alerts(publisher=publisher)
+            self.assertEqual(first.sent, 0)
+            self.assertTrue(any("de" in failure and "offline" in failure for failure in first.failures))
+            self.assertEqual({topic for topic, _ in attempts}, set(topics.values()))
+            self.assertEqual({alert.image_path for _, alert in attempts}, {image})
+            state_text = self.state.read_text(encoding="utf-8")
+            for topic in topics.values():
+                self.assertNotIn(topic, state_text)
+            self.assertEqual(len(notification_log.recent_notifications(5, self.notification_log)), 1)
+            attempts.clear()
+            second = self.run_alerts(
+                publisher=lambda server, topic, alert: attempts.append((topic, alert))
+            )
+            self.assertEqual(second.sent, 1)
+            self.assertEqual(second.failures, ())
+            self.assertEqual([topic for topic, _ in attempts], [topics["de"]])
+            self.assertEqual(attempts[0][1].language, "de")
+            self.assertEqual(self.analysed.count("partial.jpg"), 1)
+            self.assertEqual(len(notification_log.recent_notifications(5, self.notification_log)), 1)
+            attempts.clear()
+            self.assertEqual(self.run_alerts(
+                publisher=lambda server, topic, alert: attempts.append((topic, alert))
+            ).sent, 0)
+            self.assertEqual(attempts, [])
+
+    def test_partial_delivery_tracks_rotated_topics_without_exposing_them(self):
+        topics = {"en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw"}
+        attempts = []
+
+        def publisher(server, topic, alert):
+            attempts.append(topic)
+            if topic == "fake-sw":
+                raise OSError("failed at https://ntfy.example/fake-sw")
+
+        with patch.object(alerts, "_read_ntfy_topics", return_value=topics):
+            self.run_alerts()
+            self.image("rotation.jpg", NOW)
+            first = self.run_alerts(publisher=publisher)
+            self.assertEqual(first.sent, 0)
+            self.assertNotIn("fake-sw", " ".join(first.failures))
+            topics["de"] = "fake-new-de"
+            attempts.clear()
+            second = self.run_alerts(
+                publisher=lambda server, topic, alert: attempts.append(topic)
+            )
+        self.assertEqual(second.sent, 1)
+        self.assertCountEqual(attempts, ["fake-new-de", "fake-sw"])
+        self.assertEqual(len(notification_log.recent_notifications(5, self.notification_log)), 1)
+        state_text = self.state.read_text(encoding="utf-8")
+        for topic in (*topics.values(), "fake-de"):
+            self.assertNotIn(topic, state_text)
+
+    def test_history_attachment_failure_does_not_repeat_confirmed_deliveries(self):
+        topics = {"en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw"}
+        attempts = []
+        with patch.object(alerts, "_read_ntfy_topics", return_value=topics):
+            self.run_alerts()
+            image = self.image("missing-attachment.jpg", NOW)
+
+            def publisher(server, topic, alert):
+                attempts.append(topic)
+                if len(attempts) == 3:
+                    image.unlink()
+
+            failed = self.run_alerts(publisher=publisher)
+            self.assertEqual(failed.sent, 0)
+            self.assertTrue(any("history" in failure for failure in failed.failures))
+            self.image("missing-attachment.jpg", NOW)
+            attempts.clear()
+            retried = self.run_alerts(
+                publisher=lambda server, topic, alert: attempts.append(topic)
+            )
+        self.assertEqual(retried.sent, 1)
+        self.assertEqual(retried.failures, ())
+        self.assertEqual(attempts, [])
+        self.assertEqual(len(notification_log.recent_notifications(5, self.notification_log)), 1)
+
+    def test_multiple_species_keep_separate_pending_delivery_state(self):
+        topics = {"en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw"}
+        attempts = []
+
+        def publisher(server, topic, alert):
+            attempts.append((alert.species, topic))
+            if alert.species == "wild boar" and topic == "fake-de":
+                raise OSError("offline")
+
+        with patch.object(alerts, "_read_ntfy_topics", return_value=topics):
+            self.run_alerts()
+            self.image("two-species.jpg", NOW, result=["wild boar", "raccoon"])
+            first = self.run_alerts(publisher=publisher)
+            self.assertEqual(first.sent, 1)
+            self.assertEqual(len(attempts), 6)
+            self.assertEqual(len(notification_log.recent_notifications(5, self.notification_log)), 2)
+            attempts.clear()
+            second = self.run_alerts(
+                publisher=lambda server, topic, alert: attempts.append((alert.species, topic))
+            )
+        self.assertEqual(second.sent, 1)
+        self.assertEqual(attempts, [("wild boar", "fake-de")])
+        self.assertEqual(self.analysed.count("two-species.jpg"), 1)
+        self.assertEqual(len(notification_log.recent_notifications(5, self.notification_log)), 2)
+
+    def test_history_uses_first_success_time_after_delayed_retry(self):
+        self.run_alerts()
+        self.image("delayed.jpg", NOW)
+        first = self.run_alerts(publisher=lambda *args: (_ for _ in ()).throw(OSError("offline")))
+        self.assertTrue(first.failures)
+        later = NOW + timedelta(days=1)
+        retried = alerts.send_push_alerts(
+            self.config, self.state, self.images,
+            analyser_factory=self.analyser_factory,
+            publisher=lambda *args: None,
+            now=later,
+        )
+        self.assertEqual(retried.sent, 1)
+        notifications = notification_log.recent_notifications(
+            5, self.notification_log, hours=24, now=later
+        )
+        self.assertEqual([item["sent"] for item in notifications], [later])
+
     def test_configured_species_control_immediate_alerts(self):
         self.config.write_text('{"species": ["fox"]}', encoding="utf-8")
         self.run_alerts()
@@ -371,6 +539,21 @@ class PushAlertTests(unittest.TestCase):
         self.assertEqual(query["filename"], ["image_0000002.jpg"])
         self.assertEqual(request.data, path.read_bytes())
 
+    def test_sighting_requests_translate_title_and_month_without_changing_attachment(self):
+        path = self.image("deer.jpg", NOW, location="Madenhäule")
+        for language, title, month in (
+            ("en-GB", "🐗 Wild boars at Madenhäule", "Oct"),
+            ("de", "🐗 Wildschweine bei Madenhäule", "Okt"),
+            ("swabian", "🐗 Wildsäu bei Madenhäule", "Okt"),
+        ):
+            with self.subTest(language=language):
+                alert = alerts.Alert("Madenhäule", "wild boar", 3, NOW, path, language)
+                request = alerts.ntfy_request("https://ntfy.sh", "fake-topic", alert)
+                query = parse_qs(urlsplit(request.full_url).query)
+                self.assertEqual(query["title"], [title])
+                self.assertEqual(query["message"], [f"🕒 30. {month} 26 21:00"])
+                self.assertEqual(request.data, path.read_bytes())
+
     def test_ntfy_request_without_image_sends_message_body(self):
         alert = alerts.Alert("Wendeplatte", "raccoon", 1, NOW, None)
 
@@ -394,9 +577,12 @@ class DailySummaryTests(unittest.TestCase):
         self.config.write_text('{"daily_summary": true}', encoding="utf-8")
         self.topic = root / "ntfy-topic"
         self.topic.write_text("topic-x\n", encoding="utf-8")
-        topic_patch = patch.object(alerts, "TOPIC_PATH", self.topic, create=True)
-        topic_patch.start()
-        self.addCleanup(topic_patch.stop)
+        topics_patch = patch.object(
+            alerts, "_read_ntfy_topics",
+            side_effect=lambda: {"en-GB": alerts.topic_settings.read_topic(self.topic)},
+        )
+        topics_patch.start()
+        self.addCleanup(topics_patch.stop)
         self.state = root / "summary-state.json"
         self.labels = root / "labels.csv"
         self.now = datetime(2026, 10, 31, 7, tzinfo=ZoneInfo("Europe/Berlin"))
@@ -727,8 +913,41 @@ class DailySummaryTests(unittest.TestCase):
 
         failed = self.run_summary(publisher=failing)
         self.assertIn("offline", failed.failures[0])
-        self.assertFalse(self.state.exists())
+        self.assertNotIn("last_sent", json.loads(self.state.read_text(encoding="utf-8")))
         self.assertEqual(self.run_summary().sent, 1)
+
+    def test_summary_retries_only_unconfirmed_languages_with_original_content(self):
+        topics = {"en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw"}
+        attempts = []
+        self.write_rows([self.row("fox.jpg", "2026-10-31 06:00:00")])
+
+        def publisher(request):
+            topic = urlsplit(request.full_url).path.lstrip("/")
+            attempts.append((topic, request.data.decode()))
+            if topic == topics["de"]:
+                raise OSError("offline")
+
+        with patch.object(alerts, "_read_ntfy_topics", return_value=topics):
+            first = self.run_summary(publisher=publisher)
+            self.assertEqual(first.sent, 0)
+            self.assertTrue(any("de" in failure and "offline" in failure for failure in first.failures))
+            self.assertEqual({topic for topic, _ in attempts}, set(topics.values()))
+            self.assertIn("1 Fuchs", dict(attempts)["fake-de"])
+            self.assertEqual(len(notification_log.recent_notifications(5, self.notification_log)), 1)
+            self.write_rows([])
+            attempts.clear()
+            second = self.run_summary(
+                publisher=lambda request: attempts.append(
+                    (urlsplit(request.full_url).path.lstrip("/"), request.data.decode())
+                ),
+                now=self.now + timedelta(hours=1),
+            )
+        self.assertEqual(second.sent, 1)
+        self.assertEqual([topic for topic, _ in attempts], ["fake-de"])
+        self.assertIn("1 Fuchs", attempts[0][1])
+        self.assertEqual(len(notification_log.recent_notifications(5, self.notification_log)), 1)
+        for topic in topics.values():
+            self.assertNotIn(topic, self.state.read_text(encoding="utf-8"))
 
     def test_missing_labels_reports_failure_instead_of_empty_summary(self):
         self.labels.unlink()

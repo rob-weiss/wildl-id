@@ -1,4 +1,180 @@
 {
+  "notification.latest": {
+    "en-GB": "Latest notifications",
+    "de": "Neueste Benachrichtigungen",
+    "swabian": "Neischte Benachrichtigunga"
+  },
+  "notification.setup": {
+    "en-GB": "Notification setup",
+    "de": "Benachrichtigungen einrichten",
+    "swabian": "Benachrichtigunga eirichta"
+  },
+  "notification.setup_iphone": {
+    "en-GB": "Set up iPhone notifications",
+    "de": "iPhone-Benachrichtigungen einrichten",
+    "swabian": "iPhone-Benachrichtigunga eirichta"
+  },
+  "notification.get_app": {
+    "en-GB": "Get ntfy on the App Store",
+    "de": "ntfy im App Store laden",
+    "swabian": "ntfy im App Store hola"
+  },
+  "notification.instructions": {
+    "en-GB": "Open ntfy, allow notifications, and add a subscription on ntfy.sh using this topic:",
+    "de": "ntfy öffnen, Benachrichtigungen erlauben und auf ntfy.sh dieses Thema abonnieren:",
+    "swabian": "ntfy aufmacha, Benachrichtigunga erlauba und auf ntfy.sh des Thema abonniera:"
+  },
+  "notification.tooltip": {
+    "en-GB": "Install ntfy on your iPhone, allow notifications, then add a subscription on ntfy.sh using this topic: {topic}",
+    "de": "ntfy auf dem iPhone installieren, Benachrichtigungen erlauben und auf ntfy.sh dieses Thema abonnieren: {topic}",
+    "swabian": "ntfy aufs iPhone macha, Benachrichtigunga erlauba und auf ntfy.sh des Thema abonniera: {topic}"
+  },
+  "notification.no_topic": {
+    "en-GB": "Notification topic is not configured.",
+    "de": "Das Benachrichtigungsthema ist nicht eingerichtet.",
+    "swabian": "Des Benachrichtigungsthema isch net eigricht."
+  },
+  "notification.summary_species": {
+    "en-GB": "Daily summaries cover all relevant species: {species}.",
+    "de": "Tagesübersichten enthalten alle relevanten Tierarten: {species}.",
+    "swabian": "D Tagesübersicht enthält alle relevante Tierarta: {species}."
+  },
+  "notification.live_species": {
+    "en-GB": "Live notifications are sent for: {species}.",
+    "de": "Sofortbenachrichtigungen werden gesendet für: {species}.",
+    "swabian": "Sofortbenachrichtigunga gibt's für: {species}."
+  },
+  "notification.topic_warning": {
+    "en-GB": "Anyone with the topic can read or send notifications.",
+    "de": "Wer das Thema kennt, kann Benachrichtigungen lesen oder senden.",
+    "swabian": "Wer des Thema kennt, ka Benachrichtigunga lesa oder schicka."
+  },
+  "notification.none_24h": {
+    "en-GB": "No notifications in the last 24 hours",
+    "de": "Keine Benachrichtigungen in den letzten 24 Stunden",
+    "swabian": "Koi Benachrichtigunga in de letschte 24 Stund"
+  },
+  "notification.image": {
+    "en-GB": "Notification image",
+    "de": "Benachrichtigungsbild",
+    "swabian": "Benachrichtigungsbild"
+  },
+  "notification.summary_title": {
+    "en-GB": "Wildl-ID daily summary",
+    "de": "Wildl-ID Tagesübersicht",
+    "swabian": "Wildl-ID Tagesübersicht"
+  },
+  "notification.summary_total": {
+    "en-GB": {
+      "one": "Total: {count} sighting in the last 24 hours.",
+      "other": "Total: {count} sightings in the last 24 hours."
+    },
+    "de": {
+      "one": "Insgesamt: {count} Sichtung in den letzten 24 Stunden.",
+      "other": "Insgesamt: {count} Sichtungen in den letzten 24 Stunden."
+    },
+    "swabian": {
+      "one": "Insgesamt: {count} Sichtung in de letschte 24 Stund.",
+      "other": "Insgesamt: {count} Sichtunga in de letschte 24 Stund."
+    }
+  },
+  "notification.summary_by_species": {
+    "en-GB": "By species",
+    "de": "Nach Tierart",
+    "swabian": "Noch Tierart"
+  },
+  "notification.summary_none": {
+    "en-GB": "No relevant species sightings in this period.",
+    "de": "Keine relevanten Tierarten in diesem Zeitraum gesichtet.",
+    "swabian": "Koi relevante Tierart in der Zeit gseha."
+  },
+  "notification.sighting_title": {
+    "en-GB": "{emoji} {species} at {location}",
+    "de": "{emoji} {species} bei {location}",
+    "swabian": "{emoji} {species} bei {location}"
+  },
+  "notification.species.roe deer": {
+    "en-GB": {
+      "one": "roe deer",
+      "other": "roe deer"
+    },
+    "de": {
+      "one": "Reh",
+      "other": "Rehe"
+    },
+    "swabian": {
+      "one": "Rehle",
+      "other": "Rehle"
+    }
+  },
+  "notification.species.wild boar": {
+    "en-GB": {
+      "one": "wild boar",
+      "other": "wild boars"
+    },
+    "de": {
+      "one": "Wildschwein",
+      "other": "Wildschweine"
+    },
+    "swabian": {
+      "one": "Wildsau",
+      "other": "Wildsäu"
+    }
+  },
+  "notification.species.badger": {
+    "en-GB": {
+      "one": "badger",
+      "other": "badgers"
+    },
+    "de": {
+      "one": "Dachs",
+      "other": "Dachse"
+    },
+    "swabian": {
+      "one": "Dachs",
+      "other": "Dächs"
+    }
+  },
+  "notification.species.marten": {
+    "en-GB": {
+      "one": "marten",
+      "other": "martens"
+    },
+    "de": {
+      "one": "Marder",
+      "other": "Marder"
+    }
+  },
+  "notification.species.fox": {
+    "en-GB": {
+      "one": "fox",
+      "other": "foxes"
+    },
+    "de": {
+      "one": "Fuchs",
+      "other": "Füchse"
+    }
+  },
+  "notification.species.hare": {
+    "en-GB": {
+      "one": "hare",
+      "other": "hares"
+    },
+    "de": {
+      "one": "Hase",
+      "other": "Hasen"
+    }
+  },
+  "notification.species.raccoon": {
+    "en-GB": {
+      "one": "raccoon",
+      "other": "raccoons"
+    },
+    "de": {
+      "one": "Waschbär",
+      "other": "Waschbären"
+    }
+  },
   "forecast.error_camera_locations": {
     "en-GB": "Camera locations unavailable",
     "de": "Kamerastandorte nicht verfügbar"

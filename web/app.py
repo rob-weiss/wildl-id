@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from nicegui import context, ui
 from src import i18n
-from src.alerting import notification_log, push_alerts
+from src.alerting import notification_log, push_alerts, topic_settings
 from src.alerting.push_alerts import CAMERA_TIME
 from src.background import job_control
 from src.labelling.colours import GOLD, GREEN, RED
@@ -46,7 +46,7 @@ filtered_plot_runs = FilteredPlotRunStore()
 logger = logging.getLogger(__name__)
 LOCAL_TIMEZONE = ZoneInfo("Europe/Berlin")
 ASSETS_DIRECTORY = Path(__file__).resolve().parent.parent / "docs" / "assets"
-NOTIFICATION_TOPIC_FILE = Path(__file__).resolve().parent.parent / "config" / "ntfy-topic"
+NOTIFICATION_TOPIC_FILE = topic_settings.TOPIC_PATHS["en-GB"]
 TRANSLATIONS = i18n.default_catalogue()
 LANGUAGE_COOKIE = "wildl_language"
 LANGUAGE_UI_ENABLED = False
@@ -427,7 +427,7 @@ async def home_page() -> None:
         ui.timer(5, progress_refresh, immediate=False)
         await build_best_seats(DEFAULT_CSV, language)
         build_hunting_seasons(language)
-        build_recent_notifications()
+        build_recent_notifications(language)
 
 
 def build_hunting_seasons(language: str = i18n.DEFAULT_LANGUAGE) -> None:
@@ -801,9 +801,14 @@ def notification_display_title(title: str) -> str:
     return title
 
 
-def notification_topic() -> tuple[str, str]:
+def notification_topic(language: str = i18n.DEFAULT_LANGUAGE) -> tuple[str, str]:
+    language = i18n.language_or_default(language)
+    path = (
+        NOTIFICATION_TOPIC_FILE if language == i18n.DEFAULT_LANGUAGE
+        else NOTIFICATION_TOPIC_FILE.with_name(topic_settings.TOPIC_PATHS[language].name)
+    )
     try:
-        topic = NOTIFICATION_TOPIC_FILE.read_text(encoding="utf-8").strip()
+        topic = path.read_text(encoding="utf-8").strip()
     except FileNotFoundError:
         return "", "not ready (notification topic missing)"
     except (OSError, UnicodeError):
@@ -825,56 +830,53 @@ def notification_config_status() -> str:
     return "ready" if config["enabled"] else "disabled"
 
 
-def build_recent_notifications() -> None:
-    topic, _ = notification_topic()
+def notification_topics_status() -> str:
+    for language in i18n.LANGUAGES:
+        _, status = notification_topic(language)
+        if status != "ready":
+            return status
+    return "ready"
+
+
+def build_recent_notifications(language: str = i18n.DEFAULT_LANGUAGE) -> None:
+    translate = TRANSLATIONS.translate
+    topic, _ = notification_topic(language)
     summary_species = ", ".join(
-        f"{species_emoji(name)} {name}" for name in sorted(species_config.RECENT_SPECIES)
+        f"{species_emoji(name)} {species_config.species_name(name, language)}"
+        for name in sorted(species_config.RECENT_SPECIES)
     )
     live_species = ", ".join(
-        f"{species_emoji(name)} {name}"
+        f"{species_emoji(name)} {species_config.species_name(name, language)}"
         for name in ("badger", "raccoon", "wild boar")
     )
 
-    topic_text = topic or "Notification topic is not configured."
-    instructions = (
-        "Install ntfy on your iPhone, allow notifications, then add a "
-        f"subscription on ntfy.sh using this topic: {topic_text}"
-    )
+    topic_text = topic or translate(language, "notification.no_topic")
+    instructions = translate(language, "notification.tooltip", topic=topic_text)
     with ui.row().classes("items-center gap-1"):
-        ui.label("Latest notifications").classes("text-xl font-semibold")
-        with ui.button(icon="info_outline").props(
-            'flat round dense aria-label="Notification setup"'
-        ):
+        ui.label(translate(language, "notification.latest")).classes("text-xl font-semibold")
+        button = ui.button(icon="info_outline").props("flat round dense")
+        button.props["aria-label"] = translate(language, "notification.setup")
+        with button:
             ui.tooltip(instructions).mark("notification-setup-tooltip")
             with ui.menu().mark("notification-setup-menu"):
                 with ui.column().classes("max-w-xs p-3 gap-2"):
-                    ui.label("Set up iPhone notifications").classes("font-semibold")
+                    ui.label(translate(language, "notification.setup_iphone")).classes("font-semibold")
                     ui.link(
-                        "Get ntfy on the App Store",
+                        translate(language, "notification.get_app"),
                         "https://apps.apple.com/app/ntfy/id1625396347",
                         new_tab=True,
                     )
-                    ui.label(
-                        "Open ntfy, allow notifications, and add a subscription "
-                        "on ntfy.sh using this topic:"
-                    )
+                    ui.label(translate(language, "notification.instructions"))
                     ui.label(topic_text).classes("select-all break-all font-medium")
-                    ui.label(
-                        "Daily summaries cover all relevant species: "
-                        f"{summary_species}."
-                    )
-                    ui.label(
-                        f"Live notifications are sent for: {live_species}."
-                    )
-                    ui.label(
-                        "Anyone with the topic can read or send notifications."
-                    ).classes("text-xs text-gray-600")
+                    ui.label(translate(language, "notification.summary_species", species=summary_species))
+                    ui.label(translate(language, "notification.live_species", species=live_species))
+                    ui.label(translate(language, "notification.topic_warning")).classes("text-xs text-gray-600")
 
     @ui.refreshable
     def notification_list() -> None:
-        notifications = notification_log.recent_notifications(None, hours=24)
+        notifications = notification_log.recent_notifications(None, hours=24, language=language)
         if not notifications:
-            ui.label("No notifications in the last 24 hours").classes(
+            ui.label(translate(language, "notification.none_24h")).classes(
                 "text-sm text-gray-600"
             )
             return
@@ -903,10 +905,11 @@ def build_recent_notifications() -> None:
                         with ui.link(target=source, new_tab=True).classes(
                             "w-full max-w-xl"
                         ):
-                            ui.image(source).props(
-                                'fit=contain alt="Notification image"'
-                            ).classes("w-full max-h-80").mark("notification-image")
-                    ui.label(format_datetime(sent)).classes(
+                            image = ui.image(source).props("fit=contain").classes(
+                                "w-full max-h-80"
+                            ).mark("notification-image")
+                            image.props["alt"] = translate(language, "notification.image")
+                    ui.label(format_datetime(sent, language)).classes(
                         "text-xs text-gray-600"
                     )
 
@@ -1140,7 +1143,7 @@ def service_status_checks() -> list[tuple[str, str]]:
         ))
     checks.extend((
         ("Notification configuration", notification_config_status()),
-        ("Notification topic", notification_topic()[1]),
+        ("Notification topic", notification_topics_status()),
         ("Mail job scheduler", background.agent_status(background.MAIL_AGENT)),
         ("Web app", background.agent_status(background.WEB_AGENT)),
     ))

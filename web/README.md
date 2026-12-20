@@ -114,12 +114,14 @@ photo unambiguously. Missing or ambiguous historical images stay absent rather
 than showing a guessed photo. The notification CSV keeps its original columns.
 
 The notification heading has a hover and tap help button with iPhone setup
-instructions. Before starting the containers, place the ntfy.sh topic in
-`config/ntfy-topic` as a single line, readable by the app's host UID and private
-to that user. The visitor container will not start if this file is absent.
-This file is ignored by Git and mounted read-only in both app containers.
-Keep it in sync with the topic stored in the notification publisher's keyring.
-The visitor page displays it to users with app access. Cloudflare Access must
+instructions. Before starting the containers, place independent random ntfy.sh
+topics in `config/ntfy-topic-en-gb`, `config/ntfy-topic-de`, and
+`config/ntfy-topic-swabian`. Each file must be a regular file with mode `0600`,
+readable by the app's host UID, and contain one topic. The visitor container
+will not start if any file is absent. Git ignores these files, and both app
+containers mount them read-only. The publisher reads the same files directly.
+The visitor page displays the selected language's topic to users with app access.
+Cloudflare Access must
 protect that page; local processes can reach the localhost visitor port directly.
 Anyone who learns a public ntfy.sh topic can read and send notifications,
 independently of Cloudflare Access; changing the topic requires resubscribing.
@@ -405,7 +407,7 @@ are reported explicitly; the container cannot control host services directly.
 Every 15 seconds, the host also publishes login-keyring lock state and mail
 readiness. Readiness checks only Secret Service item metadata: the mailbox
 password must be present and unlocked. When push alerts are enabled, readiness
-also checks the private topic file without exposing its contents. The status
+also checks all three private topic files without exposing their contents. The status
 publisher exposes no passwords, topics, usernames, or keyring access to
 containers. The topic file described above is mounted separately. Missing
 configuration, credentials, or an unavailable

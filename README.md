@@ -220,10 +220,10 @@ calendar months; mailbox checkpoints and undated entries are retained.
 The LaunchAgent scheduler below is macOS-specific. On Linux, Status can pause
 automatic mail runs but cannot directly start or stop host services.
 
-On Linux, place the ntfy topic in `config/ntfy-topic` as a single line and
-restrict the file to the application user. Push notifications are currently
+On Linux, place the three language-specific ntfy topics in private files as
+described below. Push notifications are currently
 disabled with `"enabled": false` in `config/push-alerts.json` during the
-language migration. The sender no longer reads its topic from Secret Service.
+language migration. The sender does not read topics from Secret Service.
 
 `python3 linux/start.py` installs this timer and prompts to unlock the keyring
 when necessary. Until the keyring is unlocked after a reboot, mail runs fail
@@ -339,10 +339,14 @@ and camera data are ignored by Git, so back up those folders separately.
 The LaunchAgent also runs `--notify`. It sends an [ntfy](https://ntfy.sh)
 push notification for species selected in the project configuration.
 
-1. Install the ntfy app and subscribe to a long random topic name. On the public
-   server, anyone who knows the topic can read it.
-2. Save the topic as a single line in `config/ntfy-topic`, readable only by the
-   application user. The sender does not read the topic from Keychain.
+1. Install the ntfy app. On the public server, anyone who knows a topic can
+   read and send its notifications.
+2. Save three independently generated long random topic names, one per line in
+   each of `config/ntfy-topic-en-gb`, `config/ntfy-topic-de`, and
+   `config/ntfy-topic-swabian`. Each must be a regular file owned by the
+   application user with mode `0600`. The files are ignored by Git; do not
+   print or commit their contents. Subscribe to the topic for your language.
+   The sender does not read topics from Keychain or Secret Service.
 
 3. Edit `config/push-alerts.json` to adjust the tracked project settings. Missing
    fields use the following built-in defaults:
@@ -364,7 +368,10 @@ push notification for species selected in the project configuration.
 The first run marks all existing images as seen and sends nothing. Later runs
 classify only unseen images captured within `max_age_minutes`, using the
 labelling models. They send at most one alert per site and species per
-cooldown. Failed sends are retried on the next run. Photos on public ntfy.sh
+cooldown. Failed destinations are retried on the next run; acknowledged
+destinations are recorded before the next send. If ntfy accepts a send but its
+acknowledgement is lost, a retry can still duplicate that notification.
+Photos on public ntfy.sh
 expire after 3 hours; later, the app shows the alert text only. State lives in
 `logs/state/push-alerts/state.json` and migrates from the old Mac path when
 needed. Seen photos older than two calendar months move to a separate
@@ -380,7 +387,7 @@ uv run --locked python wildl_id.py --notify
 #### Daily Summary
 
 Set `"daily_summary": true` in `config/push-alerts.json` to receive
-one daily digest on the same ntfy topic at 07:00 `Europe/Berlin`, including
+one daily digest on each language topic at 07:00 `Europe/Berlin`, including
 summer-time changes. The existing minute-by-minute LaunchAgent sends it;
 no reinstall is needed if the job already passes `--notify`.
 
@@ -413,8 +420,10 @@ Both notification species lists live in `config/push-alerts.json`:
 `config/relevant_species.json` unless `summary_species` overrides it.
 Each must be a non-empty list of species names. Use lower-case names matching
 the labels. Changes take effect on the next job run; no restart is needed.
-The ntfy topic stays in the private `config/ntfy-topic` file, not in this
-tracked settings file. Set `"enabled": false` to pause all push notifications.
+Topics stay in the private files above, not in this tracked settings file.
+Set `"enabled": false` to pause all push notifications. For rollback, pause
+delivery first and restore compatible sender, configuration, and subscription
+settings together. Do not reuse a topic known to have been exposed.
 
 ### Organise Images
 

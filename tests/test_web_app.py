@@ -100,7 +100,9 @@ class VisitorComposeTests(unittest.TestCase):
                 "/app/config/camera_locations.json",
                 "/app/config/game_species.json",
                 "/app/config/huntable_species.json",
-                "/app/config/ntfy-topic",
+                "/app/config/ntfy-topic-en-gb",
+                "/app/config/ntfy-topic-de",
+                "/app/config/ntfy-topic-swabian",
                 "/app/config/relevant_species.json",
                 "/app/config/species_emojis.json",
             }.issubset(visitor_mount_targets)
@@ -112,6 +114,14 @@ class VisitorComposeTests(unittest.TestCase):
             [(port["host_ip"], str(port["published"])) for port in visitor["ports"]],
             [("127.0.0.1", "8081")],
         )
+
+    def test_status_checks_every_language_topic(self):
+        def topic(language="en-GB"):
+            return ("", "not ready (notification topic missing)") if language == "de" else ("fake", "ready")
+
+        with patch.object(web_app, "notification_topic", side_effect=topic):
+            checks = dict(web_app.service_status_checks())
+        self.assertIn("not ready", checks["Notification topic"])
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose is required")
     def test_tunnel_reaches_visitor_but_not_admin_and_exposes_no_ports(self):
@@ -1490,6 +1500,40 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         for descendant in links_group.descendants()
                     )
                 )
+
+    async def test_notification_guidance_and_feed_follow_browser_language(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        calls = []
+
+        def recent(*args, **kwargs):
+            calls.append(kwargs.get("language"))
+            return []
+
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(
+                web_app, "notification_topic",
+                side_effect=lambda language="en-GB": (f"fake-topic-{language}", "ready"),
+            ),
+            patch.object(notification_log, "recent_notifications", side_effect=recent),
+        ):
+            async with self.http_client() as client:
+                user = User(client)
+                for language, heading in (
+                    ("en-GB", "Latest notifications"),
+                    ("de", "Neueste Benachrichtigungen"),
+                    ("swabian", "Neischte Benachrichtigunga"),
+                ):
+                    await client.post(f"/language/{language}")
+                    await user.open("/")
+                    await user.should_see(heading)
+                    menu = next(iter(user.find(marker="notification-setup-menu").elements))
+                    labels = [
+                        element.text for element in menu.descendants()
+                        if isinstance(element, ui.label)
+                    ]
+                    self.assertIn(f"fake-topic-{language}", labels)
+                    self.assertEqual(calls[-1], language)
 
     async def test_home_notification_setup_displays_configured_topic(self):
         topic_file = self.root / "ntfy-topic"

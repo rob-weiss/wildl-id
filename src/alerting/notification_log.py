@@ -1,6 +1,7 @@
 """History of sent ntfy notifications, shown on the web app's landing page."""
 
 import csv
+import fcntl
 import hashlib
 import json
 import os
@@ -10,6 +11,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from src import i18n
+from src.background import state_storage
 from src.labelling import species
 from src.labelling.label_data import format_datetime
 
@@ -128,8 +131,60 @@ def _display_message(title, message):
     return format_datetime(parsed)
 
 
-def record_notification(title, message, sent, path=None, *, image_path=None):
+def _event_path(path):
+    return path.with_name(f"{path.stem}.events.json")
+
+
+def _read_events(path):
+    try:
+        events = json.loads(_event_path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    if not isinstance(events, dict):
+        raise ValueError("notification event history has an invalid structure")
+    return events
+
+
+def _record_event(path, event_id, translations, title, message, sent, image_path):
+    if not isinstance(event_id, str) or not event_id:
+        raise ValueError("notification event identifier must be non-empty")
+    if (
+        not isinstance(translations, dict)
+        or set(translations) != set(i18n.LANGUAGES)
+        or any(
+            not isinstance(value, dict)
+            or set(value) != {"title", "message"}
+            or not all(isinstance(item, str) for item in value.values())
+            for value in translations.values()
+        )
+        or translations["en-GB"] != {"title": title, "message": message}
+    ):
+        raise ValueError("notification event translations are invalid")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = _event_path(path).with_suffix(".lock")
+    with lock_path.open("a", encoding="utf-8") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        events = _read_events(path)
+        if event_id in events:
+            return
+        _store_attachment(path, title, message, sent.isoformat(), image_path)
+        events[event_id] = {
+            "sent": sent.isoformat(), "title": title, "message": message,
+            "translations": translations,
+        }
+        state_storage.write_json_atomic(_event_path(path), events)
+
+
+def record_notification(
+    title, message, sent, path=None, *, image_path=None, event_id=None,
+    translations=None,
+):
     path = Path(path or LOG_PATH)
+    if event_id is not None:
+        _record_event(path, event_id, translations, title, message, sent, image_path)
+        return
+    if translations is not None:
+        raise ValueError("notification translations require an event identifier")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -147,14 +202,15 @@ def record_notification(title, message, sent, path=None, *, image_path=None):
         pass
 
 
-def recent_notifications(limit=5, path=None, *, hours=None, now=None):
+def recent_notifications(limit=5, path=None, *, hours=None, now=None, language="en-GB"):
     """Return the newest notifications first."""
     path = Path(path or LOG_PATH)
     try:
         with path.open(newline="", encoding="utf-8") as source:
             rows = list(csv.DictReader(source))
     except FileNotFoundError:
-        return []
+        rows = []
+    rows.extend(_read_events(path).values())
     now = now or datetime.now(UTC)
     if now.tzinfo is None:
         now = now.replace(tzinfo=ZoneInfo("Europe/Berlin"))
@@ -170,11 +226,15 @@ def recent_notifications(limit=5, path=None, *, hours=None, now=None):
             sent = sent.replace(tzinfo=ZoneInfo("Europe/Berlin"))
         if cutoff is not None and not cutoff <= sent.astimezone(UTC) <= now:
             continue
+        title, message = row["title"], row["message"]
+        if "translations" in row:
+            translated = row["translations"][i18n.language_or_default(language)]
+            title, message = translated["title"], translated["message"]
         notifications.append(
             {
                 "sent": sent,
-                "title": row["title"],
-                "message": _display_message(row["title"], row["message"]),
+                "title": title,
+                "message": _display_message(title, message),
                 **_attachment_details(row, path),
             }
         )

@@ -100,7 +100,7 @@ def collect_mail_readiness(config_path=None, alerts_config_path=None):
         else:
             if enabled:
                 try:
-                    topic_settings.read_topic(topic_settings.TOPIC_PATH)
+                    topic_settings.read_topics()
                 except (RuntimeError, UnicodeError, ValueError):
                     missing.append("ntfy topic missing or invalid")
     return {

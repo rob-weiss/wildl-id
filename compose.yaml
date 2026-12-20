@@ -71,8 +71,20 @@ services:
       - ./config/game_species.json:/app/config/game_species.json:ro
       - ./config/huntable_species.json:/app/config/huntable_species.json:ro
       - type: bind
-        source: ./config/ntfy-topic
-        target: /app/config/ntfy-topic
+        source: ./config/ntfy-topic-en-gb
+        target: /app/config/ntfy-topic-en-gb
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./config/ntfy-topic-de
+        target: /app/config/ntfy-topic-de
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./config/ntfy-topic-swabian
+        target: /app/config/ntfy-topic-swabian
         read_only: true
         bind:
           create_host_path: false

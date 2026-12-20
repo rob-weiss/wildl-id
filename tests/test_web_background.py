@@ -680,7 +680,10 @@ class BackgroundStatusTests(unittest.TestCase):
         with patch.object(publisher.subprocess, "run", side_effect=[
             SimpleNamespace(stdout='{"type":"b","data":false}'),
             SimpleNamespace(stdout='{"type":"aoao","data":[[],[]]}'),
-        ]), patch("src.alerting.topic_settings.TOPIC_PATH", topic):
+        ]), patch(
+            "src.alerting.topic_settings.TOPIC_PATHS",
+            {language: topic for language in ("en-GB", "de", "swabian")},
+        ):
             result = publisher.collect_mail_readiness(config, alerts_config)
         self.assertIn("mailbox password missing", result["mail_readiness"])
         self.assertIn("ntfy topic missing", result["mail_readiness"])
@@ -701,6 +704,29 @@ class BackgroundStatusTests(unittest.TestCase):
         ]):
             result = publisher.collect_mail_readiness(config, alerts_config)
         self.assertEqual(result["mail_readiness"], "ready (required credentials present)")
+
+    def test_enabled_notifications_require_all_private_language_topics(self):
+        publisher = import_module("src.background.service_status")
+        config = self.root / "mail.json"
+        config.write_text('{"username":"private-account"}')
+        alerts_config = self.root / "push.json"
+        alerts_config.write_text('{"enabled":true}')
+        paths = {language: self.root / f"topic-{language}" for language in (
+            "en-GB", "de", "swabian"
+        )}
+        for language in ("en-GB", "swabian"):
+            paths[language].write_text(f"fake-{language}")
+            paths[language].chmod(0o600)
+        responses = [
+            SimpleNamespace(stdout='{"type":"b","data":false}'),
+            SimpleNamespace(stdout='{"type":"aoao","data":[["/item"],[]]}'),
+        ]
+        with (
+            patch.object(publisher.subprocess, "run", side_effect=responses),
+            patch("src.alerting.topic_settings.TOPIC_PATHS", paths),
+        ):
+            result = publisher.collect_mail_readiness(config, alerts_config)
+        self.assertIn("ntfy topic missing", result["mail_readiness"])
 
     def test_invalid_config_and_metadata_do_not_report_ready(self):
         publisher = import_module("src.background.service_status")

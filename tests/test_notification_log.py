@@ -38,6 +38,57 @@ class NotificationLogTests(unittest.TestCase):
     def test_missing_log_has_no_notifications(self):
         self.assertEqual(notification_log.recent_notifications(5, self.path), [])
 
+    def test_multilingual_event_is_idempotent_and_preserves_legacy_history_and_image(self):
+        self.path.parent.mkdir(parents=True)
+        with self.path.open("w", newline="", encoding="utf-8") as target:
+            writer = csv.writer(target)
+            writer.writerow(("sent", "title", "message"))
+            writer.writerow(("2026-10-29T20:00:00+00:00", "Old", "Old message"))
+        legacy = self.path.read_bytes()
+        source = self.path.parent / "image.jpg"
+        source.write_bytes(b"image contents")
+        sent = datetime(2026, 10, 30, 20, tzinfo=UTC)
+        translations = {
+            "en-GB": {"title": "Fox", "message": "English"},
+            "de": {"title": "Fuchs", "message": "Deutsch"},
+            "swabian": {"title": "Fuchs", "message": "Schwäbisch"},
+        }
+        for _ in range(2):
+            notification_log.record_notification(
+                "Fox", "English", sent, self.path, image_path=source,
+                event_id="test-event", translations=translations,
+            )
+        source.unlink()
+        recent = notification_log.recent_notifications(None, self.path, language="de")
+        self.assertEqual([(row["title"], row["message"]) for row in recent], [
+            ("Fuchs", "Deutsch"), ("Old", "Old message")
+        ])
+        image = notification_log.notification_image_path(recent[0]["image_file"], self.path)
+        self.assertEqual(image.read_bytes(), b"image contents")
+        self.assertEqual(
+            notification_log.recent_notifications(1, self.path, language="swabian")[0]["message"],
+            "Schwäbisch",
+        )
+        self.assertEqual(self.path.read_bytes(), legacy)
+
+    def test_multilingual_event_write_failure_is_reported(self):
+        translations = {
+            language: {"title": "Title", "message": "Message"}
+            for language in ("en-GB", "de", "swabian")
+        }
+        with (
+            patch.object(
+                notification_log.state_storage, "write_json_atomic",
+                side_effect=OSError("disk full"),
+            ),
+            self.assertRaisesRegex(OSError, "disk full"),
+        ):
+            notification_log.record_notification(
+                "Title", "Message", datetime.now(UTC), self.path,
+                event_id="test-event", translations=translations,
+            )
+        self.assertEqual(notification_log.recent_notifications(None, self.path), [])
+
     def test_attachment_snapshot_survives_source_deletion_and_preserves_csv_schema(
         self,
     ):
