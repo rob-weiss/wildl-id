@@ -114,11 +114,15 @@ def add_brand_logo() -> None:
     add_brand_image("logo", "wildl-id logo", "w-64 max-w-full mx-auto")
 
 
-def add_navigation(current_path: str) -> None:
-    language = (
+def current_language() -> str:
+    return (
         i18n.language_or_default(context.client.request.cookies.get(LANGUAGE_COOKIE))
         if LANGUAGE_UI_ENABLED else i18n.DEFAULT_LANGUAGE
     )
+
+
+def add_navigation(current_path: str) -> None:
+    language = current_language()
     ui.colors(primary="#214a3a", positive=GREEN, warning=GOLD, negative=RED)
     ui.add_head_html('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">')
     ui.add_head_html(
@@ -185,10 +189,11 @@ def add_navigation(current_path: str) -> None:
             collapsed = not drawer.props.get("mini", False)
             drawer.props["mini"] = collapsed
             drawer.update()
-            toggle.props(
-                f'aria-label="{"Expand" if collapsed else "Collapse"} navigation" '
-                f"aria-expanded={str(not collapsed).lower()}"
+            label = TRANSLATIONS.translate(
+                language, "navigation.expand" if collapsed else "navigation.collapse"
             )
+            toggle.props["aria-label"] = label
+            toggle.props(f"aria-expanded={str(not collapsed).lower()}")
             toggle.props(f"icon={'chevron_right' if collapsed else 'chevron_left'}")
 
         # Fixed height keeps the navigation items in place when toggling.
@@ -209,10 +214,13 @@ def add_navigation(current_path: str) -> None:
                     icon="chevron_right",
                     on_click=toggle_navigation,
                 )
-                .props('flat round aria-label="Expand navigation" aria-expanded=false')
+                .props("flat round aria-expanded=false")
                 .mark("navigation-toggle")
             )
-            toggle.tooltip("Toggle navigation")
+            toggle.props["aria-label"] = TRANSLATIONS.translate(
+                language, "navigation.expand"
+            )
+            toggle.tooltip(TRANSLATIONS.translate(language, "navigation.toggle"))
         def add_navigation_items() -> None:
             for target, icon in (
                 ("/", "home"),
@@ -234,12 +242,10 @@ def add_navigation(current_path: str) -> None:
                 )
                 with (
                     ui.item()
-                    .props(
-                        f'href="{target}" clickable '
-                        f'aria-label="{html.escape(title, quote=True)}"'
-                    )
+                    .props(f'href="{target}" clickable')
                     .classes("min-h-12") as item
                 ):
+                    item.props["aria-label"] = title
                     if current_path == target:
                         item.props('active aria-current="page"')
                     with ui.item_section().props("avatar"):
@@ -253,10 +259,13 @@ def add_navigation(current_path: str) -> None:
 
     with (
         ui.button(icon="menu")
-        .props('flat round aria-label="Open navigation"')
+        .props("flat round")
         .classes("mobile-navigation")
         .mark("mobile-navigation-button")
-    ):
+    ) as mobile_button:
+        mobile_button.props["aria-label"] = TRANSLATIONS.translate(
+            language, "navigation.open"
+        )
         with ui.menu().props("auto-close").mark("mobile-navigation-menu"):
             with ui.list().classes("w-full"):
                 add_navigation_items()
@@ -362,22 +371,27 @@ def plot_display_name(path: Path) -> str:
     return Path(path).stem.replace("_", " ")
 
 
-def build_home_job_progress():
+def build_home_job_progress(language: str = i18n.DEFAULT_LANGUAGE):
     @ui.refreshable
     def job_progress() -> None:
         status = background.mail_job_status()
         if status.running_pid is None:
             return
         if status.progress is None:
-            ui.label("Downloading and labelling").classes("text-sm text-gray-700")
+            ui.label(TRANSLATIONS.translate(language, "home.progress.downloading")).classes(
+                "text-sm text-gray-700"
+            )
             ui.linear_progress(show_value=False).props("indeterminate").mark(
                 "home-job-progress"
             )
             return
         done, total, remaining = status.progress
-        ui.label(f"Labelling {done} / {total} images · about {remaining} left").classes(
-            "text-sm text-gray-700"
-        )
+        ui.label(
+            TRANSLATIONS.translate(
+                language, "home.progress.labelling",
+                done=done, total=total, remaining=remaining,
+            )
+        ).classes("text-sm text-gray-700")
         ui.linear_progress(value=done / total, show_value=False).mark(
             "home-job-progress"
         )
@@ -388,19 +402,23 @@ def build_home_job_progress():
 
 @ui.page("/", response_timeout=60)
 async def home_page() -> None:
+    language = current_language()
     add_navigation("/")
     with ui.column().classes("w-full max-w-3xl mx-auto p-4 sm:p-6 gap-6"):
         with ui.column().classes("w-full items-center gap-2 text-center"):
             add_brand_logo()
-            ui.label("Wildlife analysis").classes("text-2xl font-semibold")
-            ui.label(
-                "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics."
-            ).classes("text-base text-gray-700 max-w-xl")
+            ui.label(TRANSLATIONS.translate(language, "home.title")).classes(
+                "text-2xl font-semibold"
+            )
+            ui.label(TRANSLATIONS.translate(language, "home.description")).classes(
+                "text-base text-gray-700 max-w-xl"
+            )
         progress_refresh = await build_recent_gallery(
             DEFAULT_CSV,
             image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
-            after_heading=build_home_job_progress,
+            after_heading=lambda: build_home_job_progress(language),
             show_review=not VISITOR_MODE,
+            language=language,
         )
         ui.timer(5, progress_refresh, immediate=False)
         await build_best_seats(DEFAULT_CSV)
@@ -875,7 +893,7 @@ async def gallery_page(
     add_brand_logo()
     await build_gallery_page(
         DEFAULT_CSV, image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
-        location=location, search=q, hours=hours,
+        location=location, search=q, hours=hours, language=current_language(),
     )
 
 

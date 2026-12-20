@@ -311,6 +311,181 @@ class FakeFilteredPlotRunStore:
 
 
 class WebAppTests(unittest.IsolatedAsyncioTestCase):
+    async def test_recent_longest_visits_use_browser_language(self):
+        now = datetime.now(UTC) - timedelta(minutes=1)
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class"],
+            [
+                {"location_id": "camera1", "image_file": f"fox-{minute}.jpg",
+                 "timestamp_exif": (now - timedelta(minutes=minute)).isoformat(), "class": "fox"}
+                for minute in (0, 27)
+            ],
+        )
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(web_app, "NOTIFICATION_TOPIC_FILE", self.root / "no-topic"),
+            patch.object(notification_log, "recent_notifications", return_value=[]),
+            patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}),
+            patch.object(gallery.ui, "timer"),
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/")
+                await user.should_see("Längste Besuche")
+                table = next(iter(user.find(marker="longest-sightings-table").elements))
+                self.assertEqual(table.rows[0]["label"], "🦊 Fuchs")
+                self.assertEqual(table.rows[0]["duration"], "27 Minuten")
+                self.assertEqual(table.rows[0]["animal_detections"], "Unbekannt")
+                self.assertIn("Tierart", [column["label"] for column in table.columns])
+
+    async def test_translations_with_quotes_remain_intact_in_accessible_labels(self):
+        entries = json.loads(web_app.i18n.CATALOGUE_PATH.read_text(encoding="utf-8"))
+        entries["navigation.expand"]["de"] = 'Navigation "auf"'
+        entries["gallery.toggle_boxes"]["de"] = 'Rahmen "an/aus"'
+        entries["gallery.next_image"]["de"] = 'Nächstes "Bild"'
+        catalogue_path = self.root / "translations.json"
+        catalogue_path.write_text(json.dumps(entries), encoding="utf-8")
+        catalogue = web_app.i18n.load_catalogue(catalogue_path)
+        self.write_valid_review_data()
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(web_app, "TRANSLATIONS", catalogue),
+            patch.object(gallery.i18n, "default_catalogue", return_value=catalogue),
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/gallery")
+                for marker, label in (
+                    ("navigation-toggle", 'Navigation "auf"'),
+                    ("gallery-boxes", 'Rahmen "an/aus"'),
+                    ("gallery-image-next", 'Nächstes "Bild"'),
+                ):
+                    element = next(iter(user.find(marker=marker).elements))
+                    self.assertEqual(element.props["aria-label"], label)
+
+    async def test_gallery_image_dates_follow_browser_language_in_both_modes(self):
+        self.write_csv(
+            ["location_id", "image_file", "timestamp_exif", "class"],
+            [{"location_id": "camera1", "image_file": "fox.jpg",
+              "timestamp_exif": "2026-03-20T14:30:00", "class": "fox"}],
+        )
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}),
+            patch.object(gallery.ui, "timer"),
+        ):
+            for visitor in (False, True):
+                with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                    async with self.http_client() as english:
+                        async with httpx.AsyncClient(
+                            transport=httpx.ASGITransport(app=web_app.app),
+                            base_url="http://test",
+                        ) as german:
+                            await german.post("/language/de")
+                            english_user, german_user = User(english), User(german)
+                            await english_user.open("/gallery")
+                            await german_user.open("/gallery")
+                            for user, month, heading, next_label, boxes_label, species in (
+                                (english_user, "Mar", "Gallery", "Next image", "Toggle bounding boxes", "fox"),
+                                (german_user, "Mär", "Galerie", "Nächstes Bild", "Begrenzungsrahmen umschalten", "Fuchs"),
+                            ):
+                                self.assertTrue(user.find(kind=ui.label, content=heading).elements)
+                                self.assertEqual(
+                                    next(iter(user.find(marker="gallery-boxes").elements)).props["aria-label"],
+                                    boxes_label,
+                                )
+                                thumbnail = next(iter(user.find(marker="thumbnail-info").elements))
+                                self.assertIn(f"20. {month} 26 14:30", thumbnail.text)
+                                self.assertIn(f"🦊 {species}", thumbnail.text)
+                                frame = next(iter(user.find(marker="visit-frame").elements))
+                                self.assertIn(f"20. {month} 26 14:30", frame.props["aria-label"])
+                                user.find(kind=ui.interactive_image).click()
+                                caption = next(iter(user.find(marker="gallery-image-caption").elements))
+                                self.assertIn(f"20. {month} 26 14:30", caption.text)
+                                self.assertIn(f"🦊 {species}", caption.text)
+                                next_button = next(iter(user.find(marker="gallery-image-next").elements))
+                                self.assertEqual(next_button.props["aria-label"], next_label)
+
+    async def test_home_and_navigation_use_each_browsers_language(self):
+        self.write_valid_review_data()
+        self.job_status = background.MailJobStatus(
+            running_pid=4242, paused=False, progress=(24, 100, "02:26")
+        )
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(web_app, "NOTIFICATION_TOPIC_FILE", self.root / "no-topic"),
+            patch.object(notification_log, "recent_notifications", return_value=[]),
+            patch.object(gallery.ui, "timer") as timer,
+        ):
+            async with self.http_client() as english:
+                async with (
+                    httpx.AsyncClient(
+                        transport=httpx.ASGITransport(app=web_app.app),
+                        base_url="http://test",
+                    ) as german,
+                    httpx.AsyncClient(
+                        transport=httpx.ASGITransport(app=web_app.app),
+                        base_url="http://test",
+                    ) as swabian,
+                ):
+                    await german.post("/language/de")
+                    await swabian.post("/language/swabian")
+                    english_user, german_user, swabian_user = (
+                        User(english), User(german), User(swabian)
+                    )
+                    refreshes = []
+                    for user in (english_user, german_user, swabian_user):
+                        previous_calls = len(timer.call_args_list)
+                        await user.open("/")
+                        refreshes.append(next(
+                            call.args[1] for call in timer.call_args_list[previous_calls:]
+                            if call.args[0] == 5
+                            and call.args[1].__name__ != "refresh_if_changed"
+                        ))
+                    await english_user.should_see("Wildlife analysis")
+                    await german_user.should_see("Wildtieranalyse")
+                    await swabian_user.should_see("Wilde Tier entdecka")
+                    await german_user.should_see("Letzte 24 Stunden")
+                    await swabian_user.should_see("Letzte 24 Schtonda")
+                    await german_user.should_see(
+                        "24 / 100 Bilder beschriftet · noch etwa 02:26"
+                    )
+                    await swabian_user.should_see(
+                        "24 / 100 Bilder beschriftet · no etwa 02:26"
+                    )
+                    for user, collapsed, expanded in (
+                        (english_user, "Expand navigation", "Collapse navigation"),
+                        (german_user, "Navigation ausklappen", "Navigation einklappen"),
+                        (swabian_user, "Navigation aufklappa", "Navigation zuklappa"),
+                    ):
+                        toggle = next(iter(user.find(marker="navigation-toggle").elements))
+                        self.assertEqual(toggle.props["aria-label"], collapsed)
+                        user.find(marker="navigation-toggle").click()
+                        self.assertEqual(toggle.props["aria-label"], expanded)
+                    for user, label in (
+                        (english_user, "Open navigation"),
+                        (german_user, "Navigation öffnen"),
+                        (swabian_user, "Navigation aufmacha"),
+                    ):
+                        button = next(iter(user.find(marker="mobile-navigation-button").elements))
+                        self.assertEqual(button.props["aria-label"], label)
+                    self.job_status = background.MailJobStatus(
+                        running_pid=4242, paused=False, progress=(25, 100, "02:25")
+                    )
+                    for refresh in refreshes:
+                        refresh()
+                    await english_user.should_see(
+                        "Labelling 25 / 100 images · about 02:25 left"
+                    )
+                    await german_user.should_see(
+                        "25 / 100 Bilder beschriftet · noch etwa 02:25"
+                    )
+                    await swabian_user.should_see(
+                        "25 / 100 Bilder beschriftet · no etwa 02:25"
+                    )
+
     async def test_navigation_uses_the_browser_language(self):
         with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
             async with self.http_client() as english:

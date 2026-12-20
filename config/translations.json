@@ -4,6 +4,362 @@
     "de": "Sprache",
     "swabian": "Schprach"
   },
+  "navigation.expand": {
+    "en-GB": "Expand navigation",
+    "de": "Navigation ausklappen",
+    "swabian": "Navigation aufklappa"
+  },
+  "navigation.collapse": {
+    "en-GB": "Collapse navigation",
+    "de": "Navigation einklappen",
+    "swabian": "Navigation zuklappa"
+  },
+  "navigation.toggle": {
+    "en-GB": "Toggle navigation",
+    "de": "Navigation ein- oder ausklappen",
+    "swabian": "Navigation auf- oder zuklappa"
+  },
+  "navigation.open": {
+    "en-GB": "Open navigation",
+    "de": "Navigation \u00f6ffnen",
+    "swabian": "Navigation aufmacha"
+  },
+  "home.title": {
+    "en-GB": "Wildlife analysis",
+    "de": "Wildtieranalyse",
+    "swabian": "Wilde Tier entdecka"
+  },
+  "home.description": {
+    "en-GB": "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics.",
+    "de": "Entdecken Sie Wildtiersichtungen, Kamerabilder, Aktivit\u00e4tstrends, Vorhersagen, Karten und Ballistik.",
+    "swabian": "Entdeck Wildtiersichtunga, Kamerabilder, Aktivit\u00e4tstrends, Vorhersaga, Karta ond Ballistik."
+  },
+  "home.progress.downloading": {
+    "en-GB": "Downloading and labelling",
+    "de": "Bilder werden heruntergeladen und beschriftet",
+    "swabian": "Bilder werdet runterglada ond beschriftet"
+  },
+  "home.progress.labelling": {
+    "en-GB": "Labelling {done} / {total} images \u00b7 about {remaining} left",
+    "de": "{done} / {total} Bilder beschriftet \u00b7 noch etwa {remaining}",
+    "swabian": "{done} / {total} Bilder beschriftet \u00b7 no etwa {remaining}"
+  },
+  "gallery.recent.heading": {
+    "en-GB": "Last 24 hours",
+    "de": "Letzte 24 Stunden",
+    "swabian": "Letzte 24 Schtonda"
+  },
+  "gallery.recent.view_all": {
+    "en-GB": "View full gallery",
+    "de": "Gesamte Galerie ansehen",
+    "swabian": "Ganze Galerie angucka"
+  },
+  "gallery.recent.review": {
+    "en-GB": "Review labels",
+    "de": "Beschriftungen pr\u00fcfen",
+    "swabian": "Beschriftunga pr\u00fcfa"
+  },
+  "gallery.boxes": {
+    "en-GB": "Boxes",
+    "de": "Rahmen",
+    "swabian": "Rahma"
+  },
+  "gallery.toggle_boxes": {
+    "en-GB": "Toggle bounding boxes",
+    "de": "Begrenzungsrahmen umschalten",
+    "swabian": "Begrenzungsrahma umschalta"
+  },
+  "gallery.focus": {
+    "en-GB": "Focus",
+    "de": "Fokus",
+    "swabian": "Fokus"
+  },
+  "gallery.focus_subject": {
+    "en-GB": "Focus subject",
+    "de": "Motiv fokussieren",
+    "swabian": "Motiv fokussiere"
+  },
+  "gallery.previous_image": {
+    "en-GB": "Previous image",
+    "de": "Vorheriges Bild",
+    "swabian": "Vorherigs Bild"
+  },
+  "gallery.next_image": {
+    "en-GB": "Next image",
+    "de": "N\u00e4chstes Bild",
+    "swabian": "N\u00e4chschts Bild"
+  },
+  "gallery.close": {
+    "en-GB": "Close",
+    "de": "Schlie\u00dfen",
+    "swabian": "Zumacha"
+  },
+  "gallery.close_image": {
+    "en-GB": "Close image",
+    "de": "Bild schlie\u00dfen",
+    "swabian": "Bild zumacha"
+  },
+  "gallery.unlabelled": {
+    "en-GB": "Unlabelled",
+    "de": "Nicht beschriftet",
+    "swabian": "Net beschriftet"
+  },
+  "gallery.unknown": {
+    "en-GB": "Unknown",
+    "de": "Unbekannt",
+    "swabian": "Onbekannt"
+  },
+  "gallery.longest_visits": {
+    "en-GB": "Longest visits",
+    "de": "L\u00e4ngste Besuche",
+    "swabian": "L\u00e4ngschte Besuach"
+  },
+  "gallery.detections_explanation": {
+    "en-GB": "Animal detections count appearances across photos, not unique animals.",
+    "de": "Tiererkennungen z\u00e4hlen Vorkommen auf Fotos, nicht einzelne Tiere.",
+    "swabian": "Tiererkennunga z\u00e4hlet Vorkomma auf Fotos, net einzelne Tier."
+  },
+  "gallery.column.species": {
+    "en-GB": "Species",
+    "de": "Tierart",
+    "swabian": "Tierart"
+  },
+  "gallery.column.images": {
+    "en-GB": "Images",
+    "de": "Bilder",
+    "swabian": "Bilder"
+  },
+  "gallery.column.detections": {
+    "en-GB": "Animal detections",
+    "de": "Tiererkennungen",
+    "swabian": "Tiererkennunga"
+  },
+  "gallery.column.duration": {
+    "en-GB": "Observed span",
+    "de": "Beobachtungsdauer",
+    "swabian": "Beobachtungsdauer"
+  },
+  "gallery.column.site": {
+    "en-GB": "Site",
+    "de": "Standort",
+    "swabian": "Standort"
+  },
+  "gallery.column.first_seen": {
+    "en-GB": "First seen",
+    "de": "Zuerst gesehen",
+    "swabian": "Zerscht gseha"
+  },
+  "gallery.column.last_seen": {
+    "en-GB": "Last seen",
+    "de": "Zuletzt gesehen",
+    "swabian": "Zletscht gseha"
+  },
+  "duration.hours": {
+    "en-GB": {
+      "one": "{count} hour",
+      "other": "{count} hours"
+    },
+    "de": {
+      "one": "{count} Stunde",
+      "other": "{count} Stunden"
+    },
+    "swabian": {
+      "one": "{count} Schtond",
+      "other": "{count} Schtonda"
+    }
+  },
+  "duration.minutes": {
+    "en-GB": {
+      "one": "{count} minute",
+      "other": "{count} minutes"
+    },
+    "de": {
+      "one": "{count} Minute",
+      "other": "{count} Minuten"
+    },
+    "swabian": {
+      "one": "{count} Minut",
+      "other": "{count} Minuta"
+    }
+  },
+  "annotation.true": {
+    "en-GB": "True",
+    "de": "Best\u00e4tigt",
+    "swabian": "Best\u00e4tigt"
+  },
+  "annotation.predicted": {
+    "en-GB": "Predicted",
+    "de": "Vorhergesagt",
+    "swabian": "Vorhergsagt"
+  },
+  "species.roe deer": {
+    "en-GB": "roe deer",
+    "de": "Reh",
+    "swabian": "Rehle"
+  },
+  "species.red deer": {
+    "en-GB": "red deer",
+    "de": "Rothirsch"
+  },
+  "species.wild boar": {
+    "en-GB": "wild boar",
+    "de": "Wildschwein",
+    "swabian": "Wildsau"
+  },
+  "species.pigeon": {
+    "en-GB": "pigeon",
+    "de": "Taube"
+  },
+  "species.badger": {
+    "en-GB": "badger",
+    "de": "Dachs"
+  },
+  "species.dog": {
+    "en-GB": "dog",
+    "de": "Hund"
+  },
+  "species.duck": {
+    "en-GB": "duck",
+    "de": "Ente"
+  },
+  "species.fox": {
+    "en-GB": "fox",
+    "de": "Fuchs"
+  },
+  "species.hare": {
+    "en-GB": "hare",
+    "de": "Hase",
+    "swabian": "Has"
+  },
+  "species.squirrel": {
+    "en-GB": "squirrel",
+    "de": "Eichh\u00f6rnchen"
+  },
+  "species.raccoon": {
+    "en-GB": "raccoon",
+    "de": "Waschb\u00e4r"
+  },
+  "species.crow": {
+    "en-GB": "crow",
+    "de": "Kr\u00e4he"
+  },
+  "species.human": {
+    "en-GB": "human",
+    "de": "Mensch"
+  },
+  "species.none": {
+    "en-GB": "none",
+    "de": "Nichts"
+  },
+  "species.unknown": {
+    "en-GB": "unknown",
+    "de": "Unbekannt"
+  },
+  "species.cat": {
+    "en-GB": "cat",
+    "de": "Katze",
+    "swabian": "Katz"
+  },
+  "species.vehicle": {
+    "en-GB": "vehicle",
+    "de": "Fahrzeug"
+  },
+  "species.bird": {
+    "en-GB": "bird",
+    "de": "Vogel"
+  },
+  "species.marten": {
+    "en-GB": "marten",
+    "de": "Marder"
+  },
+  "species.bear": {
+    "en-GB": "bear",
+    "de": "B\u00e4r"
+  },
+  "species.beaver": {
+    "en-GB": "beaver",
+    "de": "Biber"
+  },
+  "species.bison": {
+    "en-GB": "bison",
+    "de": "Bison"
+  },
+  "species.chamois": {
+    "en-GB": "chamois",
+    "de": "G\u00e4mse"
+  },
+  "species.cow": {
+    "en-GB": "cow",
+    "de": "Kuh"
+  },
+  "species.fallow deer": {
+    "en-GB": "fallow deer",
+    "de": "Damhirsch"
+  },
+  "species.genet": {
+    "en-GB": "genet",
+    "de": "Ginsterkatze"
+  },
+  "species.goat": {
+    "en-GB": "goat",
+    "de": "Ziege"
+  },
+  "species.hedgehog": {
+    "en-GB": "hedgehog",
+    "de": "Igel"
+  },
+  "species.horse": {
+    "en-GB": "horse",
+    "de": "Pferd"
+  },
+  "species.ibex": {
+    "en-GB": "ibex",
+    "de": "Steinbock"
+  },
+  "species.lynx": {
+    "en-GB": "lynx",
+    "de": "Luchs"
+  },
+  "species.marmot": {
+    "en-GB": "marmot",
+    "de": "Murmeltier"
+  },
+  "species.moose": {
+    "en-GB": "moose",
+    "de": "Elch"
+  },
+  "species.mouflon": {
+    "en-GB": "mouflon",
+    "de": "Mufflon"
+  },
+  "species.mouse": {
+    "en-GB": "mouse",
+    "de": "Maus"
+  },
+  "species.nutria": {
+    "en-GB": "nutria",
+    "de": "Nutria"
+  },
+  "species.otter": {
+    "en-GB": "otter",
+    "de": "Otter"
+  },
+  "species.reindeer": {
+    "en-GB": "reindeer",
+    "de": "Rentier"
+  },
+  "species.sheep": {
+    "en-GB": "sheep",
+    "de": "Schaf"
+  },
+  "species.wolf": {
+    "en-GB": "wolf",
+    "de": "Wolf"
+  },
+  "species.wolverine": {
+    "en-GB": "wolverine",
+    "de": "Vielfra\u00df"
+  },
   "navigation.home": {
     "en-GB": "Home",
     "de": "Startseite"
@@ -14,7 +370,7 @@
   },
   "navigation.review": {
     "en-GB": "Review",
-    "de": "Überprüfung"
+    "de": "\u00dcberpr\u00fcfung"
   },
   "navigation.chat": {
     "en-GB": "Chat",
@@ -42,11 +398,11 @@
   },
   "navigation.description.home": {
     "en-GB": "Recent wildlife sightings and camera activity.",
-    "de": "Aktuelle Wildtiersichtungen und Kameraaktivität."
+    "de": "Aktuelle Wildtiersichtungen und Kameraaktivit\u00e4t."
   },
   "navigation.description.review": {
     "en-GB": "Check detections and correct species labels.",
-    "de": "Erkennungen prüfen und Tierarten korrigieren."
+    "de": "Erkennungen pr\u00fcfen und Tierarten korrigieren."
   },
   "navigation.description.gallery": {
     "en-GB": "Browse wildlife images and filter your sightings.",
@@ -58,15 +414,15 @@
   },
   "navigation.description.visualisations": {
     "en-GB": "Activity charts and summary statistics.",
-    "de": "Aktivitätsdiagramme und zusammenfassende Statistiken."
+    "de": "Aktivit\u00e4tsdiagramme und zusammenfassende Statistiken."
   },
   "navigation.description.predictions": {
     "en-GB": "Expected activity over the next 24 hours.",
-    "de": "Erwartete Aktivität in den nächsten 24 Stunden."
+    "de": "Erwartete Aktivit\u00e4t in den n\u00e4chsten 24 Stunden."
   },
   "navigation.description.map": {
     "en-GB": "Camera locations and wind for the next three hours.",
-    "de": "Kamerastandorte und Wind für die nächsten drei Stunden."
+    "de": "Kamerastandorte und Wind f\u00fcr die n\u00e4chsten drei Stunden."
   },
   "navigation.description.ballistics": {
     "en-GB": "Bullet trajectory, velocity, energy, and wind drift.",
@@ -86,7 +442,7 @@
   },
   "month.3": {
     "en-GB": "Mar",
-    "de": "Mär"
+    "de": "M\u00e4r"
   },
   "month.4": {
     "en-GB": "Apr",

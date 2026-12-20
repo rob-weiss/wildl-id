@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from nicegui import run, ui
 from PIL import Image
+from src import i18n
 from src.labelling import label_data
 from src.labelling.label_data import format_date, format_datetime
 from src.labelling.organize_images import (
@@ -992,15 +993,21 @@ def _manual_and_automatic(row):
     return manual, automatic
 
 
-def preferred_label(row):
+def preferred_label(row, language="en-GB"):
     manual, automatic = _manual_and_automatic(row)
     label = manual or automatic
-    return display_label(label) if label else "Unlabelled"
+    return (
+        display_label(label, language) if label
+        else i18n.default_catalogue().translate(language, "gallery.unlabelled")
+    )
 
 
-def annotation_labels(row):
+def annotation_labels(row, language="en-GB"):
     manual, automatic = _manual_and_automatic(row)
-    return format_annotation(manual, automatic) or "Unlabelled"
+    return (
+        format_annotation(manual, automatic, language)
+        or i18n.default_catalogue().translate(language, "gallery.unlabelled")
+    )
 
 
 def animal_count(row):
@@ -1054,31 +1061,32 @@ def format_temperature(row):
     return f"🌡️ {temperature:.0f} °C"
 
 
-def format_observed_span(seconds):
+def format_observed_span(seconds, language="en-GB"):
     total_minutes = max(0, int(seconds // 60))
     hours, minutes = divmod(total_minutes, 60)
     parts = []
+    catalogue = i18n.default_catalogue()
     if hours:
-        parts.append(f"{hours} hour{'s' if hours != 1 else ''}")
+        parts.append(catalogue.plural(language, "duration.hours", hours))
     if minutes:
-        parts.append(f"{minutes} minute{'s' if minutes != 1 else ''}")
-    return " ".join(parts) or "0 minutes"
+        parts.append(catalogue.plural(language, "duration.minutes", minutes))
+    return " ".join(parts) or catalogue.plural(language, "duration.minutes", 0)
 
 
-def image_details(row):
+def image_details(row, language="en-GB"):
     taken = row_datetime(row)
-    capture_time = format_datetime(taken) if taken else "unknown date"
+    capture_time = format_datetime(taken, language) if taken else "unknown date"
     details = f"📍 {row['location_id']} · {capture_time}"
     if temperature := format_temperature(row):
         details += f" · {temperature}"
     return details
 
 
-def image_caption(row, label=None):
+def image_caption(row, label=None, language="en-GB"):
     taken = row_datetime(row)
-    capture_time = format_datetime(taken) if taken else "unknown date"
+    capture_time = format_datetime(taken, language) if taken else "unknown date"
     first_line = (
-        f"{label or display_label(row_label(row))}\u00a0\u00a0\u00a0"
+        f"{label or display_label(row_label(row), language)}\u00a0\u00a0\u00a0"
         f"📍 {row['location_id']}"
     )
     second_line = capture_time
@@ -1107,10 +1115,15 @@ def focus_image(image, row, enabled):
     )
 
 
-def gallery_card(row, source, on_click, show_boxes=False, detailed=False, focus=False):
+def gallery_card(
+    row, source, on_click, show_boxes=False, detailed=False, focus=False, language="en-GB"
+):
     taken = row_datetime(row)
-    details = image_details(row)
-    label = preferred_label(row) if detailed else display_label(row_label(row))
+    details = image_details(row, language)
+    label = (
+        preferred_label(row, language) if detailed
+        else display_label(row_label(row), language)
+    )
     visit = row.get("_visit")
     colour = row.get("_visit_colour", "transparent")
     with (
@@ -1145,23 +1158,23 @@ def gallery_card(row, source, on_click, show_boxes=False, detailed=False, focus=
             )
             start = visit.started_at.astimezone(CAMERA_TIMEZONE)
             end = visit.ended_at.astimezone(CAMERA_TIMEZONE)
-            visit_time = format_datetime(start)
+            visit_time = format_datetime(start, language)
             if visit.observed_span_seconds > 0:
                 visit_time += (
-                    f" – {format_datetime(end)} · "
-                    f"{format_observed_span(visit.observed_span_seconds)}"
+                    f" – {format_datetime(end, language)} · "
+                    f"{format_observed_span(visit.observed_span_seconds, language)}"
                 )
             description = (
-                f"{display_label(visit.species)} · {visit.location_id} · "
+                f"{display_label(visit.species, language)} · {visit.location_id} · "
                 f"{visit_time} · {visit.image_count} images"
             )
             if taken := row_datetime(row):
                 if taken not in (start, end):
-                    description += f" · capture {format_datetime(taken)}"
+                    description += f" · capture {format_datetime(taken, language)}"
             if temperature := format_temperature(row):
                 description += f" · {temperature}"
         else:
-            description = f"{display_label(row_label(row))} · {details}"
+            description = f"{display_label(row_label(row), language)} · {details}"
         card.props["aria-label"] = description
         card.tooltip(description)
         # Quasar gives the first card child the card's outer radius; inside the 3px
@@ -1201,7 +1214,7 @@ def gallery_card(row, source, on_click, show_boxes=False, detailed=False, focus=
                     f'aria-label="{count} {"animal" if count == 1 else "animals"}"'
                 ).mark("animal-count")
         with ui.card_section().classes("p-2"):
-            ui.label(image_caption(row, label)).classes(
+            ui.label(image_caption(row, label, language)).classes(
                 "text-xs text-gray-600 whitespace-pre-line"
             ).mark("thumbnail-info")
 
@@ -1225,9 +1238,9 @@ class ImageToggle:
                 "" if compact else self.label, icon=self.icon, on_click=self.toggle
             )
             .props("round" if compact else "no-caps")
-            .props(f'aria-label="{self.tooltip}"')
             .mark(marker)
         )
+        button.props["aria-label"] = self.tooltip
         button.tooltip(self.tooltip)
         self.buttons.append(button)
         self._style(button)
@@ -1247,7 +1260,8 @@ class ImageToggle:
         ).props(f'aria-pressed="{str(self.visible).lower()}"')
 
 
-def build_image_viewer(items, boxes, focus, compact=False):
+def build_image_viewer(items, boxes, focus, compact=False, language="en-GB"):
+    translate = i18n.default_catalogue().translate
     visible_items = []
     current_index = None
     viewer_image = None
@@ -1271,35 +1285,44 @@ def build_image_viewer(items, boxes, focus, compact=False):
         with ui.row().classes("w-full items-center justify-between gap-2"):
             previous_button = (
                 ui.button(
-                    "" if compact else "Previous image",
+                    "" if compact else translate(language, "gallery.previous_image"),
                     icon="chevron_left",
                     on_click=lambda: move_image(-1),
                 )
                 .props("flat round" if compact else "outline no-caps")
-                .props('aria-label="Previous image"')
                 .mark(f"{marker}-previous")
             )
-            previous_button.tooltip("Previous image")
+            previous_button.props["aria-label"] = translate(
+                language, "gallery.previous_image"
+            )
+            previous_button.tooltip(translate(language, "gallery.previous_image"))
             next_button = (
                 ui.button(
-                    "" if compact else "Next image",
+                    "" if compact else translate(language, "gallery.next_image"),
                     icon="chevron_right",
                     on_click=lambda: move_image(1),
                 )
                 .props("flat round" if compact else "outline no-caps")
-                .props('aria-label="Next image"')
                 .mark(f"{marker}-next")
             )
-            next_button.tooltip("Next image")
+            next_button.props["aria-label"] = translate(language, "gallery.next_image")
+            next_button.tooltip(translate(language, "gallery.next_image"))
             boxes.button(f"{marker}-boxes", compact=compact)
             focus.button(f"{marker}-focus", compact=compact)
-            ui.button(
-                "" if compact else "Close",
-                icon="close",
-                on_click=close_image_viewer,
-            ).props("flat round" if compact else "flat no-caps").props(
-                'aria-label="Close image"' if compact else 'aria-label="Close"'
-            ).mark(f"{marker}-close").tooltip("Close image" if compact else "Close")
+            close_button = (
+                ui.button(
+                    "" if compact else translate(language, "gallery.close"),
+                    icon="close",
+                    on_click=close_image_viewer,
+                )
+                .props("flat round" if compact else "flat no-caps")
+                .mark(f"{marker}-close")
+            )
+            close_label = translate(
+                language, "gallery.close_image" if compact else "gallery.close"
+            )
+            close_button.props["aria-label"] = close_label
+            close_button.tooltip(close_label)
 
     def update_overlay():
         if viewer_image is None or current_index is None:
@@ -1391,10 +1414,10 @@ def build_image_viewer(items, boxes, focus, compact=False):
         set_image_fallback(viewer_image, source, row.get("_local_image_fallback"))
         focus_image(viewer_image, row, focus.visible)
         update_overlay()
-        labels = annotation_labels(row)
+        labels = annotation_labels(row, language)
         caption_text = f"{index + 1} / {len(visible_items)} · "
         caption_text += (
-            image_caption(row, labels)
+            image_caption(row, labels, language)
             .replace("\n", "\u00a0\u00a0\u00a0")
         )
         caption_text = caption_text.replace(" · 🌡️ ", "\u00a0\u00a0\u00a0🌡️ ")
@@ -1462,8 +1485,10 @@ def build_image_viewer(items, boxes, focus, compact=False):
 
 
 async def build_recent_gallery(
-    csv_path, images_dir=None, image_base_url=None, after_heading=None, show_review=True
+    csv_path, images_dir=None, image_base_url=None, after_heading=None, show_review=True,
+    language="en-GB",
 ):
+    translate = i18n.default_catalogue().translate
     enable_interactive_image_fallback()
     images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
     all_items = []
@@ -1473,23 +1498,31 @@ async def build_recent_gallery(
         species: display_label(species) for species in sorted(RECENT_SPECIES)
     }
     species_buttons = {}
-    boxes = ImageToggle(True)
-    focus = ImageToggle(False, "Focus", "center_focus_strong", "Focus subject")
+    boxes = ImageToggle(
+        True, translate(language, "gallery.boxes"), "crop_free",
+        translate(language, "gallery.toggle_boxes"),
+    )
+    focus = ImageToggle(
+        False, translate(language, "gallery.focus"), "center_focus_strong",
+        translate(language, "gallery.focus_subject"),
+    )
     with ui.column().classes("w-full gap-3"):
         with ui.row().classes(
             "w-full items-center justify-between flex-wrap"
         ).mark("recent-heading-row"):
-            ui.label("Last 24 hours").classes("text-xl font-semibold")
+            ui.label(translate(language, "gallery.recent.heading")).classes(
+                "text-xl font-semibold"
+            )
             with ui.row().classes("items-center gap-4 shrink-0").mark(
                 "recent-heading-links"
             ):
-                ui.link("View full gallery", "/gallery").classes("text-sm").mark(
-                    "recent-full-gallery"
-                )
+                ui.link(
+                    translate(language, "gallery.recent.view_all"), "/gallery"
+                ).classes("text-sm").mark("recent-full-gallery")
                 if show_review:
-                    ui.link("Review labels", "/review").classes("text-sm").mark(
-                        "recent-review-labels"
-                    )
+                    ui.link(
+                        translate(language, "gallery.recent.review"), "/review"
+                    ).classes("text-sm").mark("recent-review-labels")
         refresh_after_heading = after_heading() if after_heading else None
         with ui.row().classes("w-full items-center gap-2"):
             for species, title in {"all": "All", **species_names}.items():
@@ -1518,7 +1551,9 @@ async def build_recent_gallery(
         )
         longest_section.set_visibility(False)
     items = []
-    show_image, close_image_viewer = build_image_viewer(items, boxes, focus, compact=True)
+    show_image, close_image_viewer = build_image_viewer(
+        items, boxes, focus, compact=True, language=language
+    )
 
     def species_key(row):
         return normalize_text(row_label(row))
@@ -1591,6 +1626,7 @@ async def build_recent_gallery(
                     show_boxes=boxes.visible,
                     detailed=True,
                     focus=focus.visible,
+                    language=language,
                 )
 
     def render_longest_sightings(visits, counts):
@@ -1602,10 +1638,10 @@ async def build_recent_gallery(
             {
                 "visit_id": visit.visit_id,
                 "species": visit.species,
-                "label": display_label(visit.species),
+                "label": display_label(visit.species, language),
                 "image_count": visit.image_count,
                 "animal_detections": counts[visit.visit_id],
-                "duration": format_observed_span(visit.observed_span_seconds),
+                "duration": format_observed_span(visit.observed_span_seconds, language),
                 "location": visit.location_id,
                 "started": visit.started_at.astimezone(CAMERA_TIMEZONE).strftime(
                     "%H:%M"
@@ -1615,21 +1651,26 @@ async def build_recent_gallery(
             for visit in visits
         ]
         with longest_section:
-            ui.label("Longest visits").classes("text-xl font-semibold")
-            ui.label(
-                "Animal detections count appearances across photos, not unique animals."
-            ).classes("text-xs text-gray-600")
+            ui.label(translate(language, "gallery.longest_visits")).classes(
+                "text-xl font-semibold"
+            )
+            ui.label(translate(language, "gallery.detections_explanation")).classes(
+                "text-xs text-gray-600"
+            )
             ui.table(
                 columns=[
-                    {"name": field, "label": title, "field": field, "align": "left"}
-                    for field, title in (
-                        ("label", "Species"),
-                        ("image_count", "Images"),
-                        ("animal_detections", "Animal detections"),
-                        ("duration", "Observed span"),
-                        ("location", "Site"),
-                        ("started", "First seen"),
-                        ("ended", "Last seen"),
+                    {
+                        "name": field, "label": translate(language, key),
+                        "field": field, "align": "left",
+                    }
+                    for field, key in (
+                        ("label", "gallery.column.species"),
+                        ("image_count", "gallery.column.images"),
+                        ("animal_detections", "gallery.column.detections"),
+                        ("duration", "gallery.column.duration"),
+                        ("location", "gallery.column.site"),
+                        ("started", "gallery.column.first_seen"),
+                        ("ended", "gallery.column.last_seen"),
                     )
                 ],
                 rows=records,
@@ -1662,7 +1703,8 @@ async def build_recent_gallery(
             per_image = [detections.get(key, 0) for key in visit.image_keys]
             total = sum(per_image)
             counts[visit.visit_id] = (
-                str(total) if all(per_image) else f"≥{total}" if total else "Unknown"
+                str(total) if all(per_image) else f"≥{total}" if total
+                else translate(language, "gallery.unknown")
             )
         rows = recent_rows(with_visit_groups(merged))
         available = gallery_available_items(rows, local_images, images_dir, image_base_url)
@@ -1746,10 +1788,11 @@ async def build_recent_gallery(
 
 async def build_gallery_page(
     csv_path, images_dir=None, image_base_url=None, today=None, location=None,
-    search=None, hours=None,
+    search=None, hours=None, language="en-GB",
 ):
+    translate = i18n.default_catalogue().translate
     enable_interactive_image_fallback()
-    ui.label("Gallery").classes("text-xl font-semibold")
+    ui.label(translate(language, "navigation.gallery")).classes("text-xl font-semibold")
     images_dir = Path(images_dir) if images_dir is not None else IMAGES_DIR
 
     def load_gallery_data():
@@ -1813,9 +1856,17 @@ async def build_gallery_page(
         species: display_label(species) for species in sorted(RECENT_SPECIES)
     }
     species_buttons = {}
-    boxes = ImageToggle(True)
-    focus = ImageToggle(False, "Focus", "center_focus_strong", "Focus subject")
-    show_image, close_image_viewer = build_image_viewer(items, boxes, focus)
+    boxes = ImageToggle(
+        True, translate(language, "gallery.boxes"), "crop_free",
+        translate(language, "gallery.toggle_boxes"),
+    )
+    focus = ImageToggle(
+        False, translate(language, "gallery.focus"), "center_focus_strong",
+        translate(language, "gallery.focus_subject"),
+    )
+    show_image, close_image_viewer = build_image_viewer(
+        items, boxes, focus, language=language
+    )
 
     with ui.row().classes("w-full items-center gap-2"):
         prompt = (
@@ -1945,6 +1996,7 @@ async def build_gallery_page(
                     show_boxes=boxes.visible,
                     detailed=True,
                     focus=focus.visible,
+                    language=language,
                 )
 
     boxes.listeners.append(show_page)

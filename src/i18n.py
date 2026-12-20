@@ -29,6 +29,9 @@ class Catalogue:
     def __init__(self, entries):
         self._entries = entries
 
+    def __contains__(self, key: str) -> bool:
+        return key in self._entries
+
     def _value(self, language: str, key: str):
         entry = self._entries[key]
         language = language_or_default(language)

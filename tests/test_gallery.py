@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from web import gallery
@@ -74,10 +75,26 @@ class ViewerOverlayTests(unittest.TestCase):
 
 
 class VisitFrameTests(unittest.TestCase):
+    def test_species_and_annotation_displays_translate_without_changing_unknown_labels(self):
+        row = make_row("one.jpg", "fox", "2026-03-20T14:30:00", manual_label="wild boar")
+        self.assertEqual(gallery.preferred_label(row, "de"), "🐗 Wildschwein")
+        self.assertEqual(
+            gallery.annotation_labels(row, "de"),
+            "🏷️ Bestätigt: 🐗 Wildschwein | Vorhergesagt: 🦊 Fuchs",
+        )
+        self.assertEqual(gallery.preferred_label(row, "swabian"), "🐗 Wildsau")
+        row["manual_label"] = "unlisted animal"
+        self.assertEqual(gallery.preferred_label(row, "de"), "🐾 unlisted animal")
+        with patch.dict(gallery.LABEL_EMOJIS, {"unlisted animal": "🐾"}):
+            self.assertEqual(gallery.preferred_label(row, "de"), "🐾 unlisted animal")
+
     def test_observed_span_uses_hours_and_minutes_without_seconds(self):
         self.assertEqual(gallery.format_observed_span(87 * 60 + 59), "1 hour 27 minutes")
         self.assertEqual(gallery.format_observed_span(60), "1 minute")
         self.assertEqual(gallery.format_observed_span(0), "0 minutes")
+        self.assertEqual(gallery.format_observed_span(87 * 60, "de"), "1 Stunde 27 Minuten")
+        self.assertEqual(gallery.format_observed_span(60, "swabian"), "1 Minut")
+        self.assertEqual(gallery.format_observed_span(0, "de"), "0 Minuten")
 
     def test_calendar_filters_use_berlin_dates_for_utc_exif(self):
         row = make_row("new-year.jpg", "fox", "2023-12-31T23:30:00Z")

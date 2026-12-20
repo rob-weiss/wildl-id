@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from nicegui import app, events, run, ui
 from PIL import Image
+from src import i18n
 
 from .colours import GOLD, GREEN, RED
 from .label_data import needs_model_review
@@ -31,26 +32,35 @@ IMAGES_DIR = Path(__file__).resolve().parents[2] / "images"
 IRRELEVANT_KEEP_SPECIES = GAME_SPECIES | {"squirrel"}
 
 
-def display_label(label):
+def display_label(label, language="en-GB"):
     label = str(label).strip()
-    return f"{species_emoji(label)} {label}"
+    name = label
+    catalogue = i18n.default_catalogue()
+    key = f"species.{label.casefold()}"
+    if i18n.language_or_default(language) != "en-GB" and key in catalogue:
+        name = catalogue.translate(language, key)
+    return f"{species_emoji(label)} {name}"
 
 
-def format_annotation(true_label, predicted_label):
+def format_annotation(true_label, predicted_label, language="en-GB"):
     true_label = str(true_label or "").strip()
     predicted_label = str(predicted_label or "").strip()
     if true_label:
         if not predicted_label:
-            return f"🏷️ True: {display_label(true_label)}"
+            heading = i18n.default_catalogue().translate(language, "annotation.true")
+            return f"🏷️ {heading}: {display_label(true_label, language)}"
         if true_label.casefold() == predicted_label.casefold():
-            return display_label(true_label)
+            return display_label(true_label, language)
+        catalogue = i18n.default_catalogue()
+        true_heading = catalogue.translate(language, "annotation.true")
+        predicted_heading = catalogue.translate(language, "annotation.predicted")
         return (
-            f"🏷️ True: {display_label(true_label)} | "
-            f"Predicted: {display_label(predicted_label)}"
+            f"🏷️ {true_heading}: {display_label(true_label, language)} | "
+            f"{predicted_heading}: {display_label(predicted_label, language)}"
         )
     if not predicted_label:
         return ""
-    return f"🏷️ {display_label(predicted_label)}"
+    return f"🏷️ {display_label(predicted_label, language)}"
 
 
 def cloud_image_url(
