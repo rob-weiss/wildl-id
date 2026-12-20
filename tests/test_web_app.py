@@ -318,7 +318,7 @@ class FakeFilteredPlotRunStore:
         self.runs = []
         self.calls = []
 
-    async def generate(self, csv_path, prompt, plot_type):
+    async def generate(self, csv_path, prompt, plot_type, language="en-GB"):
         self.calls.append((csv_path, prompt, plot_type))
         run_directory = self.output_directory / f"run-{len(self.runs) + 1}"
         run_directory.mkdir(parents=True)
@@ -334,6 +334,7 @@ class FakeFilteredPlotRunStore:
             prompt=prompt,
             plot_type=plot_type,
             paths=[path],
+            language=language,
         )
         self.runs.append(plot_run)
         return plot_run
@@ -3294,8 +3295,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         image_path.write_text("<svg/>", encoding="utf-8")
         store = FakeFilteredPlotRunStore(self.root)
         store.runs = [
-            SimpleNamespace(prompt="foxes", paths=[image_path]),
-            SimpleNamespace(prompt="foxes", paths=[visit_path]),
+            SimpleNamespace(prompt="foxes", paths=[image_path], language="en-GB"),
+            SimpleNamespace(prompt="foxes", paths=[visit_path], language="en-GB"),
         ]
         self.patch_filtered_plot_store(store)
         self.patch_run_store(FakeVisualisationRunStore())
@@ -3308,6 +3309,27 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             await user.should_not_see(marker="download-visits")
             selector.set_value(str(visit_path))
             await user.should_see(marker="download-visits")
+
+    async def test_visualisations_only_show_runs_in_browser_language(self):
+        english = self.root / "english.svg"
+        german = self.root / "german.svg"
+        english.write_text("<svg/>", encoding="utf-8")
+        german.write_text("<svg/>", encoding="utf-8")
+        store = FakeFilteredPlotRunStore(self.root)
+        store.runs = [
+            SimpleNamespace(prompt="fox", paths=[english], language="en-GB"),
+            SimpleNamespace(prompt="fox", paths=[german], language="de"),
+        ]
+        self.patch_filtered_plot_store(store)
+        self.patch_run_store(FakeVisualisationRunStore())
+        with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/visualisations")
+                selector = next(iter(user.find("Filtered SVGs").elements))
+                self.assertIn(str(german), selector.options)
+                self.assertNotIn(str(english), selector.options)
 
     async def test_visit_frames_on_home_and_gallery_keep_exif_order(self):
         now = datetime.now().astimezone() - timedelta(minutes=1)

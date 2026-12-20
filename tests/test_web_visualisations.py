@@ -336,6 +336,31 @@ class FilteredPlotTests(unittest.TestCase):
         self.assertIn("Fox Activity", svg)
         self.assertIn("Wild boar Activity", svg)
 
+    def test_filtered_chart_uses_language_without_changing_species_identifiers(self):
+        frame = visualisations.filtered_activity_frame(self.csv_path, "foxes in 2024")
+        figure = visualisations._create_individual_timelines_figure(frame, language="de")
+        self.addCleanup(visualisations.plt.close, figure)
+        self.assertIn("Fuchs", figure.axes[0].get_title())
+        self.assertEqual(figure.axes[0].get_ylabel(), "Bilder")
+        self.assertEqual(set(frame["species"]), {"fox"})
+        paths = visualisations.generate_filtered_plot_svgs(
+            self.csv_path, "foxes in 2024", "individual-timelines",
+            self.output_directory, language="de",
+        )
+        svg = paths[0].read_text(encoding="utf-8")
+        self.assertIn("Fuchs", svg)
+        self.assertIn("Mär", svg)
+
+    def test_daily_yearly_chart_uses_swabian_labels_and_german_months(self):
+        frame = visualisations._add_solar_activity(
+            visualisations.filtered_activity_frame(self.csv_path, "foxes in 2024")
+        )
+        figure = visualisations._create_daily_yearly_figure(frame, language="swabian")
+        self.addCleanup(visualisations.plt.close, figure)
+        self.assertIn("Fuchs", figure._suptitle.get_text())
+        self.assertIn("Mär", figure._suptitle.get_text())
+        self.assertEqual(figure.axes[0].get_ylabel(), "Dicht")
+
     def test_plot_with_no_timestamped_matches_reports_empty_data(self):
         generate = getattr(visualisations, "generate_filtered_plot_svgs", None)
         self.assertTrue(callable(generate), "generate_filtered_plot_svgs is required")
@@ -355,7 +380,7 @@ class FilteredPlotRunStoreTests(unittest.IsolatedAsyncioTestCase):
         self.store = visualisations.FilteredPlotRunStore(self.output_root)
 
     @staticmethod
-    def write_plot(csv_path, prompt, plot_type, output_dir):
+    def write_plot(csv_path, prompt, plot_type, output_dir, language="en-GB"):
         path = output_dir / f"{plot_type}.svg"
         path.write_text("<svg/>", encoding="utf-8")
         return [path]
@@ -382,6 +407,20 @@ class FilteredPlotRunStoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(first.directory.exists())
         self.assertTrue(second.paths[0].is_file())
 
+    async def test_filtered_runs_keep_their_generation_language(self):
+        languages = []
+
+        def generate(csv_path, prompt, plot_type, output_dir, language):
+            languages.append(language)
+            return self.write_plot(csv_path, prompt, plot_type, output_dir)
+
+        with patch("web.visualisations.generate_filtered_plot_svgs", side_effect=generate):
+            run = await self.store.generate(
+                self.csv_path, "fox", "daily-yearly", language="de"
+            )
+        self.assertEqual(languages, ["de"])
+        self.assertEqual(run.language, "de")
+        self.assertTrue(run.paths[0].is_file())
 
 if __name__ == "__main__":
     unittest.main()

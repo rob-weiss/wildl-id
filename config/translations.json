@@ -1,4 +1,94 @@
 {
+  "chart.density": {
+    "en-GB": "Density",
+    "de": "Dichte",
+    "swabian": "Dicht"
+  },
+  "chart.hour_of_day": {
+    "en-GB": "Hour of Day (Europe/Berlin)",
+    "de": "Uhrzeit (Europe/Berlin)",
+    "swabian": "Uhrzeit (Europe/Berlin)"
+  },
+  "chart.date": {
+    "en-GB": "Date",
+    "de": "Datum",
+    "swabian": "Datum"
+  },
+  "chart.before_sunrise": {
+    "en-GB": "0.5 hours before Sunrise",
+    "de": "0,5 Stunden vor Sonnenaufgang",
+    "swabian": "0,5 Stund vor Sonnenaufgang"
+  },
+  "chart.after_sunrise": {
+    "en-GB": "1.5 hours after Sunrise",
+    "de": "1,5 Stunden nach Sonnenaufgang",
+    "swabian": "1,5 Stund noch Sonnenaufgang"
+  },
+  "chart.before_sunset": {
+    "en-GB": "1.5 hours before Sunset",
+    "de": "1,5 Stunden vor Sonnenuntergang",
+    "swabian": "1,5 Stund vor Sonnenuntergang"
+  },
+  "chart.after_sunset": {
+    "en-GB": "0.5 hours after Sunset",
+    "de": "0,5 Stunden nach Sonnenuntergang",
+    "swabian": "0,5 Stund noch Sonnenuntergang"
+  },
+  "chart.sunrise_time": {
+    "en-GB": "Sunrise Time",
+    "de": "Sonnenaufgang",
+    "swabian": "Sonnenaufgang"
+  },
+  "chart.sunset_time": {
+    "en-GB": "Sunset Time",
+    "de": "Sonnenuntergang",
+    "swabian": "Sonnenuntergang"
+  },
+  "chart.hours_from_sunset": {
+    "en-GB": "Hours from Sunset",
+    "de": "Stunden ab Sonnenuntergang",
+    "swabian": "Stund ab Sonnenuntergang"
+  },
+  "chart.sunset_hot_zone": {
+    "en-GB": "Sunset hot zone: {count} ({percent}%)",
+    "de": "Zeitfenster Sonnenuntergang: {count} ({percent} %)",
+    "swabian": "Zeitfenster Sonnenuntergang: {count} ({percent} %)"
+  },
+  "chart.sunrise_hot_zone": {
+    "en-GB": "Sunrise hot zone: {count} ({percent}%)",
+    "de": "Zeitfenster Sonnenaufgang: {count} ({percent} %)",
+    "swabian": "Zeitfenster Sonnenaufgang: {count} ({percent} %)"
+  },
+  "chart.yearly_activity": {
+    "en-GB": "{species} Activity Throughout Year and Day ({start} – {end}, n={count})",
+    "de": "{species}: Aktivität im Jahres- und Tagesverlauf ({start} – {end}, n={count})",
+    "swabian": "{species}: Aktivität im Jahres- und Tagesverlauf ({start} – {end}, n={count})"
+  },
+  "chart.moving_average": {
+    "en-GB": "7-observation moving avg",
+    "de": "Gleitender Mittelwert über 7 Beobachtungen",
+    "swabian": "Gleitender Mittelwert über 7 Beobachtunga"
+  },
+  "chart.species_activity": {
+    "en-GB": "{species} Activity (n={count})",
+    "de": "{species}: Aktivität (n={count})",
+    "swabian": "{species}: Aktivität (n={count})"
+  },
+  "chart.images": {
+    "en-GB": "Images",
+    "de": "Bilder",
+    "swabian": "Bilder"
+  },
+  "chart.visits": {
+    "en-GB": "Visits",
+    "de": "Besuche",
+    "swabian": "Besuch"
+  },
+  "chart.individual_timelines": {
+    "en-GB": "Individual Species Activity Timelines ({start} – {end})",
+    "de": "Aktivitätsverläufe einzelner Tierarten ({start} – {end})",
+    "swabian": "Aktivitätsverläuf einzelner Tierarta ({start} – {end})"
+  },
   "notification.latest": {
     "en-GB": "Latest notifications",
     "de": "Neueste Benachrichtigungen",

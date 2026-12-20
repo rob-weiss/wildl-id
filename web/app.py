@@ -1314,6 +1314,7 @@ def build_notification_status() -> None:
 
 @ui.page("/visualisations")
 def visualisations_page() -> None:
+    language = current_language()
     add_navigation("/visualisations")
     add_brand_logo()
     ui.label("Visualisations").classes("text-xl font-semibold")
@@ -1348,6 +1349,7 @@ def visualisations_page() -> None:
         available_plots = [
             (path, f"{plot_run.prompt or 'All images'} · {plot_display_name(path)}")
             for plot_run in filtered_plot_runs.runs
+            if plot_run.language == language
             for path in plot_run.paths
         ]
         if not available_plots:
@@ -1425,11 +1427,13 @@ def visualisations_page() -> None:
                 DEFAULT_CSV,
                 plot_filter.value or "",
                 plot_type.value,
+                language=language,
             )
             show_filtered_results(plot_run.paths[-1])
+            run_count = sum(run.language == language for run in filtered_plot_runs.runs)
             dynamic_status.set_text(
                 f"{len(plot_run.paths)} filtered SVG ready; "
-                f"{len(filtered_plot_runs.runs)} runs retained"
+                f"{run_count} runs retained"
             )
         except ValueError as error:
             dynamic_status.set_text(str(error))

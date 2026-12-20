@@ -15,7 +15,9 @@ import numpy as np
 import pandas as pd
 from matplotlib.ticker import FuncFormatter
 from nicegui import run
+from src import i18n
 from src.labelling.label_data import format_date, image_key
+from src.labelling.species import species_name
 from src.visits import VisitGrouping, export_visits, group_visits
 from src.visualisation import evaluate_labels
 from web.gallery import (
@@ -114,7 +116,8 @@ def matplotlib_date_values(values) -> np.ndarray:
     return np.asarray(mdates.date2num(dates.to_pydatetime()))
 
 
-def _create_daily_yearly_figure(frame: pd.DataFrame):
+def _create_daily_yearly_figure(frame: pd.DataFrame, language: str = "en-GB"):
+    translate = i18n.default_catalogue().translate
     species = frame["species"].iloc[0]
     start_date = frame["date"].min()
     end_date = frame["date"].max()
@@ -167,7 +170,7 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
             sunrise_hours,
             alpha=0.3,
             color="gold",
-            label="0.5 hours before Sunrise",
+            label=translate(language, "chart.before_sunrise"),
             zorder=5,
         )
         ax_main.fill_betweenx(
@@ -176,7 +179,7 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
             [value + 1.5 for value in sunrise_hours],
             alpha=0.2,
             color="gold",
-            label="1.5 hours after Sunrise",
+            label=translate(language, "chart.after_sunrise"),
             zorder=5,
         )
         ax_main.fill_betweenx(
@@ -185,7 +188,7 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
             sunset_hours,
             alpha=0.2,
             color="orange",
-            label="1.5 hours before Sunset",
+            label=translate(language, "chart.before_sunset"),
             zorder=5,
         )
         ax_main.fill_betweenx(
@@ -194,7 +197,7 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
             [value + 0.5 for value in sunset_hours],
             alpha=0.3,
             color="orange",
-            label="0.5 hours after Sunset",
+            label=translate(language, "chart.after_sunset"),
             zorder=5,
         )
         ax_main.plot(
@@ -202,7 +205,7 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
             solar_date_values,
             color="orange",
             linewidth=3,
-            label="Sunset Time",
+            label=translate(language, "chart.sunset_time"),
             zorder=10,
         )
         ax_main.plot(
@@ -210,7 +213,7 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
             solar_date_values,
             color="gold",
             linewidth=3,
-            label="Sunrise Time",
+            label=translate(language, "chart.sunrise_time"),
             zorder=10,
         )
 
@@ -226,8 +229,11 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
 
         kde = stats.gaussian_kde(frame["hour_decimal"])
         x_range = np.linspace(0, 24, 200)
-        ax_top.plot(x_range, kde(x_range), "r-", linewidth=2, label="Density")
-    ax_top.set_ylabel("Density")
+        ax_top.plot(
+            x_range, kde(x_range), "r-", linewidth=2,
+            label=translate(language, "chart.density"),
+        )
+    ax_top.set_ylabel(translate(language, "chart.density"))
     ax_top.tick_params(labelbottom=False)
     ax_top.grid(True, alpha=0.3, axis="y")
     ax_top.set_xlim(0, 24)
@@ -247,26 +253,28 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
         kde = stats.gaussian_kde(date_values)
         y_range = np.linspace(date_values.min(), date_values.max(), 100)
         ax_right.plot(kde(y_range), y_range, "r-", linewidth=2)
-    ax_right.set_xlabel("Density")
+    ax_right.set_xlabel(translate(language, "chart.density"))
     ax_right.tick_params(labelleft=False)
     ax_right.grid(True, alpha=0.3, axis="x")
 
-    ax_main.set_xlabel("Hour of Day (Europe/Berlin)")
-    ax_main.set_ylabel("Date")
+    ax_main.set_xlabel(translate(language, "chart.hour_of_day"))
+    ax_main.set_ylabel(translate(language, "chart.date"))
     ax_main.set_xlim(0, 24)
     ax_main.set_xticks(range(0, 25, 2), [f"{hour:02d}:00" for hour in range(0, 25, 2)])
     ax_main.yaxis_date()
     date_locator = mdates.AutoDateLocator(minticks=4, maxticks=8)
     ax_main.yaxis.set_major_locator(date_locator)
     ax_main.yaxis.set_major_formatter(
-        FuncFormatter(lambda value, _: format_date(mdates.num2date(value)))
+        FuncFormatter(lambda value, _: format_date(mdates.num2date(value), language))
     )
     ax_main.grid(True, alpha=0.3)
     ax_main.legend(loc="upper right", fontsize=8)
     ax_main.invert_yaxis()
 
     colorbar = figure.colorbar(scatter, cax=ax_colorbar)
-    colorbar.set_label("Hours from Sunset", rotation=270, labelpad=20)
+    colorbar.set_label(
+        translate(language, "chart.hours_from_sunset"), rotation=270, labelpad=20
+    )
     sunset_hot_zone = frame["hours_from_sunset"].between(-1.5, 0.5).sum()
     sunrise_hot_zone = frame["hours_from_sunrise"].between(-0.5, 1.5).sum()
     sunset_hot_zone_pct = 100 * sunset_hot_zone / len(frame)
@@ -274,8 +282,15 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
     ax_main.text(
         0.02,
         0.98,
-        f"Sunset hot zone: {sunset_hot_zone} ({sunset_hot_zone_pct:.1f}%)\n"
-        f"Sunrise hot zone: {sunrise_hot_zone} ({sunrise_hot_zone_pct:.1f}%)",
+        translate(
+            language, "chart.sunset_hot_zone", count=sunset_hot_zone,
+            percent=f"{sunset_hot_zone_pct:.1f}",
+        )
+        + "\n"
+        + translate(
+            language, "chart.sunrise_hot_zone", count=sunrise_hot_zone,
+            percent=f"{sunrise_hot_zone_pct:.1f}",
+        ),
         transform=ax_main.transAxes,
         verticalalignment="top",
         bbox={"boxstyle": "round", "facecolor": "wheat", "alpha": 0.8},
@@ -283,15 +298,20 @@ def _create_daily_yearly_figure(frame: pd.DataFrame):
         fontweight="bold",
     )
     figure.suptitle(
-        f"{species.capitalize()} Activity Throughout Year and Day "
-        f"({format_date(start_date)} – {format_date(end_date)}, n={len(frame)})",
+        translate(
+            language, "chart.yearly_activity",
+            species=species_name(species, language).capitalize(),
+            start=format_date(start_date, language), end=format_date(end_date, language),
+            count=len(frame),
+        ),
         fontsize=14,
         fontweight="bold",
     )
     return figure
 
 
-def _create_individual_timelines_figure(frame: pd.DataFrame):
+def _create_individual_timelines_figure(frame: pd.DataFrame, language: str = "en-GB"):
+    translate = i18n.default_catalogue().translate
     species_names = sorted(frame["species"].unique())
     columns = 2
     rows = math.ceil(len(species_names) / columns)
@@ -329,28 +349,35 @@ def _create_individual_timelines_figure(frame: pd.DataFrame):
             daily["moving_avg"],
             color="darkred",
             linewidth=2,
-            label="7-observation moving avg",
+            label=translate(language, "chart.moving_average"),
         )
         species_count = (frame["species"] == species).sum()
-        axis.set_title(f"{species.capitalize()} Activity (n={species_count})")
-        axis.set_ylabel(frame.attrs.get("count_unit", "images").capitalize())
+        axis.set_title(translate(
+            language, "chart.species_activity",
+            species=species_name(species, language).capitalize(), count=species_count,
+        ))
+        axis.set_ylabel(
+            translate(language, f"chart.{frame.attrs.get('count_unit', 'images')}")
+        )
         axis.grid(True, alpha=0.3)
         axis.legend(loc="upper right", fontsize=8)
         axis.tick_params(axis="x", rotation=45)
         axis.xaxis.set_major_locator(mdates.AutoDateLocator())
         axis.xaxis.set_major_formatter(
-            FuncFormatter(lambda value, _: format_date(mdates.num2date(value)))
+            FuncFormatter(lambda value, _: format_date(mdates.num2date(value), language))
         )
 
     for axis in axes.flat[len(species_names) :]:
         axis.set_visible(False)
     for axis in axes[-1, :]:
-        axis.set_xlabel("Date")
+        axis.set_xlabel(translate(language, "chart.date"))
     start_date = frame["timestamp"].min().date()
     end_date = frame["timestamp"].max().date()
     figure.suptitle(
-        "Individual Species Activity Timelines "
-        f"({format_date(start_date)} – {format_date(end_date)})",
+        translate(
+            language, "chart.individual_timelines",
+            start=format_date(start_date, language), end=format_date(end_date, language),
+        ),
         fontsize=16,
         fontweight="bold",
     )
@@ -369,7 +396,8 @@ def _save_svg(figure, path: Path) -> None:
 
 
 def generate_filtered_plot_svgs(
-    csv_path: Path, prompt: str, plot_type: str, output_dir: Path
+    csv_path: Path, prompt: str, plot_type: str, output_dir: Path,
+    language: str = "en-GB",
 ) -> list[Path]:
     """Generate filter-scoped SVG files in a dedicated output directory."""
     if plot_type not in FILTERED_PLOT_TYPES:
@@ -390,7 +418,7 @@ def generate_filtered_plot_svgs(
         paths = []
         for index, species in enumerate(sorted(frame["species"].unique())):
             species_frame = frame[frame["species"] == species]
-            figure = _create_daily_yearly_figure(species_frame)
+            figure = _create_daily_yearly_figure(species_frame, language)
             path = output_dir / _species_filename(species, index)
             try:
                 _save_svg(figure, path)
@@ -398,7 +426,7 @@ def generate_filtered_plot_svgs(
                 plt.close(figure)
             paths.append(path)
     else:
-        figure = _create_individual_timelines_figure(frame)
+        figure = _create_individual_timelines_figure(frame, language)
         path = output_dir / (
             "09_independent_visit_timelines.svg"
             if independent_visits
@@ -426,8 +454,10 @@ class FilteredPlotRunStore:
         return self._is_running
 
     async def generate(
-        self, csv_path: Path, prompt: str, plot_type: str
+        self, csv_path: Path, prompt: str, plot_type: str,
+        language: str = i18n.DEFAULT_LANGUAGE,
     ) -> "FilteredPlotRun":
+        language = i18n.language_or_default(language)
         if self._lock.locked():
             raise RuntimeError("A filtered plot run is already running")
 
@@ -445,11 +475,14 @@ class FilteredPlotRunStore:
                     prompt,
                     plot_type,
                     run_directory,
+                    language=language,
                 )
                 if not generated or not all(path.is_file() for path in generated):
                     raise RuntimeError("Filtered plot SVGs were not generated")
 
-                plot_run = FilteredPlotRun(run_directory, prompt, plot_type, generated)
+                plot_run = FilteredPlotRun(
+                    run_directory, prompt, plot_type, generated, language
+                )
                 self.runs.append(plot_run)
                 run_directory = None
                 return plot_run
@@ -475,6 +508,7 @@ class FilteredPlotRun:
     prompt: str
     plot_type: str
     paths: list[Path]
+    language: str = i18n.DEFAULT_LANGUAGE
 
 
 class VisualisationRunStore:
