@@ -1028,6 +1028,8 @@ async def ballistics_page() -> None:
 def status_page() -> None:
     if VISITOR_MODE:
         raise HTTPException(status_code=404)
+    language = current_language()
+    translate = TRANSLATIONS.translate
     add_navigation("/status")
     add_brand_logo()
     ui.add_head_html("""
@@ -1058,30 +1060,32 @@ def status_page() -> None:
     expanded_findings: dict[str, bool] = {}
     with ui.column().classes("w-full max-w-6xl mx-auto p-4 gap-4"):
         with ui.column().classes("gap-1"):
-            ui.label("Background jobs").classes("text-2xl font-semibold")
-            ui.label("Monitor services, data checks and notifications.").classes(
+            ui.label(translate(language, "status.heading")).classes("text-2xl font-semibold")
+            ui.label(translate(language, "status.description")).classes(
                 "text-sm text-gray-600"
             )
-        status_summary()
+        status_summary(language)
         with ui.card().classes("status-panel w-full gap-3"):
-            ui.label("Mail download and labelling").classes("text-lg font-semibold")
+            ui.label(translate(language, "status.mail_job")).classes("text-lg font-semibold")
             with ui.row().classes("w-full items-center gap-3"):
                 ui.switch(
-                    "Automatic runs every minute",
+                    translate(language, "status.automatic_minute"),
                     value=not background.mail_job_status().paused,
                     on_change=lambda event: job_control.set_paused(not event.value),
                 ).mark("automatic-runs")
                 run_button = ui.button(
-                    "Run now", icon="play_arrow", on_click=start_mail_job
+                    translate(language, "status.run_now"),
+                    icon="play_arrow",
+                    on_click=lambda: start_mail_job(language),
                 ).props("no-caps").mark("run-now")
                 relabel_button = ui.button(
-                    "Label all pending with latest model",
+                    translate(language, "status.label_pending"),
                     icon="model_training",
-                    on_click=start_labelling_job,
+                    on_click=lambda: start_labelling_job(language),
                 ).props("outline no-caps").mark("relabel-now")
-            mail_job_details()
-        service_details(expanded_findings)
-        build_notification_status()
+            mail_job_details(language)
+        service_details(expanded_findings, language)
+        build_notification_status(language)
 
     def refresh_mail_controls() -> None:
         idle = all(background.job_state(job) == "idle" for job in ("mail-job", "labelling"))
@@ -1095,22 +1099,43 @@ def status_page() -> None:
     ui.timer(5, status_summary.refresh)
 
 
-def start_mail_job() -> None:
-    ui.notify(background.run_now())
+def translated_job_result(message: str, language: str) -> str:
+    if language == i18n.DEFAULT_LANGUAGE:
+        return message
+    for job, title in background.JOB_TITLES.items():
+        if not message.startswith(title + " "):
+            continue
+        suffix = message.removeprefix(title + " ")
+        key = {
+            "is already running": "action_running",
+            "is already requested": "action_requested_already",
+            "requested": "action_requested",
+            "started": "action_started",
+            "is not installed on this machine": "action_not_installed",
+        }.get(suffix)
+        if key:
+            job_key = "mail" if job == "mail-job" else job.replace("-", "_")
+            label = TRANSLATIONS.translate(language, f"status.action_{job_key}")
+            return TRANSLATIONS.translate(language, f"status.{key}", job=label)
+    return message
+
+
+def start_mail_job(language: str = i18n.DEFAULT_LANGUAGE) -> None:
+    ui.notify(translated_job_result(background.run_now(), language))
     mail_job_details.refresh()
 
 
-def start_labelling_job() -> None:
-    ui.notify(background.run_labelling_now())
+def start_labelling_job(language: str = i18n.DEFAULT_LANGUAGE) -> None:
+    ui.notify(translated_job_result(background.run_labelling_now(), language))
     mail_job_details.refresh()
 
 
-def request_host_job(job: str) -> None:
-    ui.notify(background.request_job(job))
+def request_host_job(job: str, language: str = i18n.DEFAULT_LANGUAGE) -> None:
+    ui.notify(translated_job_result(background.request_job(job), language))
     service_details.refresh()
 
 
-def job_controls(job: str, label: str) -> str:
+def job_controls(job: str, label: str, language: str = i18n.DEFAULT_LANGUAGE) -> str:
     """Show a job's automatic-run switch and Run now button; return its state."""
     state = background.job_state(job)
     pause_file = job_control.pause_path(job)
@@ -1121,50 +1146,80 @@ def job_controls(job: str, label: str) -> str:
             on_change=lambda event: job_control.set_paused(not event.value, pause_file),
         ).mark(f"automatic-{job}")
         button = ui.button(
-            "Run now", icon="play_arrow", on_click=lambda: request_host_job(job)
+            TRANSLATIONS.translate(language, "status.run_now"),
+            icon="play_arrow", on_click=lambda: request_host_job(job, language),
         ).props("no-caps").mark(f"run-{job}")
         button.set_enabled(state == "idle")
     return state
 
 
+def translated_status_event(event: str, language: str) -> str:
+    if language == i18n.DEFAULT_LANGUAGE:
+        return event
+    for pattern, key, fields in (
+        (r"Downloaded (\d+) images; skipped (\d+) duplicates",
+         "event_downloaded", ("images", "duplicates")),
+        (r"Moving (\d+) images to (.+)",
+         "event_moving", ("count", "destination")),
+        (r"Automatically labelling (\d+) of (\d+) pending images \(newest first\)",
+         "event_labelling", ("count", "total")),
+    ):
+        if match := re.fullmatch(pattern, event):
+            return TRANSLATIONS.translate(
+                language, f"status.{key}", **dict(zip(fields, match.groups()))
+            )
+    fixed = {
+        "No new images require automatic labelling.": "event_no_images",
+        "Current model backfill completed.": "event_backfill_complete",
+    }
+    key = fixed.get(event)
+    return TRANSLATIONS.translate(language, f"status.{key}") if key else event
+
+
 @ui.refreshable
-def mail_job_details() -> None:
+def mail_job_details(language: str = i18n.DEFAULT_LANGUAGE) -> None:
+    translate = TRANSLATIONS.translate
     status = background.mail_job_status()
     if status.shared_job_pid is not None:
-        state = f"Another image job holds the lock (pid {status.shared_job_pid})"
+        state = translate(language, "status.shared_lock", pid=status.shared_job_pid)
     elif status.running_pid is None:
-        state = "Idle"
+        state = translate(language, "status.idle")
     else:
-        state = f"Running (pid {status.running_pid})"
+        state = translate(language, "status.running_pid", pid=status.running_pid)
     if status.paused:
-        state += " · automatic runs paused"
+        state += translate(language, "status.paused_suffix")
     requested = any(
         background.job_state(job) == "requested" for job in ("mail-job", "labelling")
     )
     with ui.element("div").classes("w-full"):
-        status_row("Current job", state)
+        status_row(translate(language, "status.current_job"), state)
         if requested:
-            status_row("Manual run", "Run requested")
+            status_row(translate(language, "status.manual_run"), translate(language, "status.requested"))
         if status.service_state:
             status_row(
-                "Last service result", status.service_state,
+                translate(language, "status.last_service_result"),
+                translated_status(status.service_state, language),
                 warning=status_needs_attention(status.service_state),
             )
         if status.last_activity:
             activity = status.last_activity.astimezone(LOCAL_TIMEZONE)
-            status_row("Last activity", format_datetime(activity))
+            status_row(translate(language, "status.last_activity"), format_datetime(activity, language))
         if status.progress:
             done, total, remaining = status.progress
             with ui.column().classes("w-full gap-1 mt-2"):
-                ui.label(f"Labelling {done} / {total} images · about {remaining} left").classes(
+                ui.label(translate(
+                    language, "status.progress", done=done, total=total, remaining=remaining
+                )).classes(
                     "text-sm"
                 )
                 ui.linear_progress(value=done / total, show_value=False)
         if status.events:
             with ui.column().classes("w-full gap-1 mt-3"):
-                ui.label("Latest run").classes("text-sm font-semibold")
+                ui.label(translate(language, "status.latest_run")).classes("text-sm font-semibold")
                 for event in status.events:
-                    ui.label(event).classes("text-sm text-gray-700")
+                    ui.label(translated_status_event(event, language)).classes(
+                        "text-sm text-gray-700"
+                    )
 
 
 def status_row(label: str, value: str, *, warning: bool = False) -> None:
@@ -1182,6 +1237,95 @@ def status_needs_attention(value: str) -> bool:
         "failed", "unavailable", "not ", "inactive", "activating", "deactivating",
         "disabled", "unknown", "locked", "stale",
     )) or "last result: exit-code" in value or "unavailable" in value
+
+
+def translated_status(value: str, language: str) -> str:
+    if language == i18n.DEFAULT_LANGUAGE:
+        return value
+    keys = {
+        "ready (required credentials present)": "ready_credentials",
+        "ready": "value_ready",
+        "running": "value_running",
+        "idle": "value_idle",
+        "active (running)": "value_active_running",
+        "active (waiting)": "value_active_waiting",
+        "complete": "value_complete",
+        "unavailable": "value_unavailable",
+        "not installed": "value_not_installed",
+        "unlocked": "value_unlocked",
+        "locked": "value_locked",
+        "Disabled": "disabled",
+        "Not configured": "not_configured",
+    }
+    key = keys.get(value)
+    if key:
+        return TRANSLATIONS.translate(language, f"status.{key}")
+    if match := re.fullmatch(r"running \(pid (\d+)\)", value):
+        return TRANSLATIONS.translate(language, "status.running_pid", pid=match[1])
+    months = {
+        TRANSLATIONS.translate("en-GB", f"month.{number}"):
+        TRANSLATIONS.translate(language, f"month.{number}")
+        for number in range(1, 13)
+    }
+    value = re.sub(
+        r"(\d{1,2}\. )([A-Za-z]{3})( \d{2}(?: \d{2}:\d{2})?)",
+        lambda match: match[1] + months.get(match[2], match[2]) + match[3],
+        value,
+    )
+    if "; finished " in value:
+        before, after = value.split("; finished ", 1)
+        return (
+            translated_status(before, language) + "; "
+            + translated_status("finished " + after, language)
+        )
+    if value.startswith("idle; "):
+        return (
+            translated_status("idle", language) + "; "
+            + translated_status(value.removeprefix("idle; "), language)
+        )
+    if match := re.fullmatch(r"last result: success \(exit (\d+)\)", value):
+        return TRANSLATIONS.translate(language, "status.last_success", code=match[1])
+    if match := re.fullmatch(r"connected \((\d+) connections?\)", value):
+        return TRANSLATIONS.plural(language, "status.connected_count", int(match[1]))
+    if match := re.fullmatch(r"ready \((.+)\)", value):
+        return f"{TRANSLATIONS.translate(language, 'status.value_ready')} ({match[1]})"
+    for prefix, translation in (
+        ("finished ", "finished_prefix"),
+        ("failed: ", "failed_prefix"),
+        ("failed; ", "failed_semicolon"),
+    ):
+        if value.startswith(prefix):
+            return TRANSLATIONS.translate(
+                language, f"status.{translation}", detail=value.removeprefix(prefix)
+            )
+    return value
+
+
+def translated_status_label(label: str, language: str) -> str:
+    keys = {
+        "Mail readiness": "mail_readiness",
+        "Keyring": "keyring",
+        "Chat model": "chat_model",
+        "Chat bridge": "chat_bridge",
+        "Tunnel startup": "tunnel_startup",
+        "Tunnel credential": "tunnel_credential",
+        "Tunnel connector": "tunnel_connector",
+        "Tunnel connection": "tunnel_connection",
+        "Notification configuration": "notification_configuration",
+        "Notification topic": "notification_topic",
+        "Mail job scheduler": "mail_scheduler",
+        "Web app": "web_app",
+        "Mail download and labelling": "mail_job",
+        "Labelling": "labelling",
+        "Image publishing": "image_publishing",
+        "Data consistency": "consistency",
+        "Data consistency check": "consistency_check",
+        "Data consistency findings": "consistency_findings",
+        "Notification status": "notifications",
+        "Notification sends": "notification_sends",
+    }
+    key = keys.get(label)
+    return TRANSLATIONS.translate(language, f"status.{key}") if key else label
 
 
 def service_status_checks() -> list[tuple[str, str]]:
@@ -1208,7 +1352,8 @@ def service_status_checks() -> list[tuple[str, str]]:
 
 
 @ui.refreshable
-def status_summary() -> None:
+def status_summary(language: str = i18n.DEFAULT_LANGUAGE) -> None:
+    translate = TRANSLATIONS.translate
     checks = service_status_checks()
     mail = background.mail_job_status()
     if mail.service_state:
@@ -1243,11 +1388,11 @@ def status_summary() -> None:
         for _, state in checks
     )
     if failed:
-        message, color, icon = "Failures need attention", "red", "error"
+        message, color, icon = translate(language, "status.summary_failed"), "red", "error"
     elif affected:
-        message, color, icon = "Some checks need attention", "yellow", "warning"
+        message, color, icon = translate(language, "status.summary_warning"), "yellow", "warning"
     else:
-        message, color, icon = "Everything is working", "green", "check_circle"
+        message, color, icon = translate(language, "status.summary_healthy"), "green", "check_circle"
     with ui.card().classes(
         f"w-full gap-2 bg-{color}-100 text-{color}-900"
     ).props('role="status" aria-live="polite"').mark("status-summary"):
@@ -1255,64 +1400,93 @@ def status_summary() -> None:
             ui.icon(icon).classes("text-2xl")
             ui.label(message).classes("text-lg font-semibold")
         if affected:
-            ui.label("Needs attention: " + ", ".join(affected)).classes("text-sm")
-            ui.label("See details below.").classes("text-sm")
+            labels = ", ".join(translated_status_label(value, language) for value in affected)
+            ui.label(translate(language, "status.needs_attention", items=labels)).classes("text-sm")
+            ui.label(translate(language, "status.see_details")).classes("text-sm")
 
 
 @ui.refreshable
-def service_details(expanded_findings: dict[str, bool]) -> None:
+def service_details(
+    expanded_findings: dict[str, bool], language: str = i18n.DEFAULT_LANGUAGE
+) -> None:
+    translate = TRANSLATIONS.translate
     image_status = background.image_publish_status()
     with ui.element("div").classes("status-grid"):
         service_classes = "status-panel w-full gap-1"
         if image_status is None:
             service_classes += " status-grid-wide"
         with ui.card().classes(service_classes):
-            ui.label("Services").classes("text-lg font-semibold")
+            ui.label(translate(language, "status.services")).classes("text-lg font-semibold")
             for title, state in service_status_checks():
-                status_row(title, state, warning=status_needs_attention(state))
+                status_row(
+                    translated_status_label(title, language), translated_status(state, language),
+                    warning=status_needs_attention(state),
+                )
         if image_status:
             with ui.card().classes("status-panel w-full gap-1"):
-                ui.label("Image publishing").classes("text-lg font-semibold")
-                if job_controls("image-publish", "Automatic daily publishing") == "requested":
-                    status_row("Manual run", "Run requested")
+                ui.label(translate(language, "status.image_publishing")).classes(
+                    "text-lg font-semibold"
+                )
+                if job_controls(
+                    "image-publish", translate(language, "status.daily_publish"), language
+                ) == "requested":
+                    status_row(
+                        translate(language, "status.manual_run"),
+                        translate(language, "status.requested"),
+                    )
                 scheduler, next_run, result = image_status
-                status_row("Scheduler", scheduler, warning=status_needs_attention(scheduler))
-                status_row("Next publish", next_run, warning=status_needs_attention(next_run))
-                status_row("Last result", result, warning=status_needs_attention(result))
+                for label, state in (
+                    ("scheduler", scheduler), ("next_publish", next_run), ("last_result", result)
+                ):
+                    status_row(
+                        translate(language, f"status.{label}"),
+                        translated_status(state, language),
+                        warning=status_needs_attention(state),
+                    )
         if schedule := background.consistency_schedule():
             with ui.card().classes("status-panel status-grid-wide w-full gap-2"):
-                ui.label("Data consistency").classes("text-lg font-semibold")
-                if job_controls("data-consistency", "Automatic daily check") == "requested":
-                    status_row("Manual run", "Run requested")
+                ui.label(translate(language, "status.consistency")).classes("text-lg font-semibold")
+                if job_controls(
+                    "data-consistency", translate(language, "status.daily_check"), language
+                ) == "requested":
+                    status_row(
+                        translate(language, "status.manual_run"),
+                        translate(language, "status.requested"),
+                    )
                 scheduler, next_run, job = schedule
                 result = background.consistency_result()
-                status_row("Scheduler", scheduler, warning=status_needs_attention(scheduler))
-                status_row("Next check", next_run, warning=status_needs_attention(next_run))
-                status_row("Job", job, warning=status_needs_attention(job))
+                for label, state in (
+                    ("scheduler", scheduler), ("next_check", next_run), ("job", job)
+                ):
+                    status_row(
+                        translate(language, f"status.{label}"),
+                        translated_status(state, language),
+                        warning=status_needs_attention(state),
+                    )
                 status_row(
-                    "Check result", result["status"], warning=result["status"] != "complete",
+                    translate(language, "status.check_result"),
+                    translated_status(result["status"], language), warning=result["status"] != "complete",
                 )
                 if checked := result.get("checked"):
                     status_row(
-                        "Checked", format_datetime(datetime.fromtimestamp(checked, LOCAL_TIMEZONE)),
+                        translate(language, "status.checked"),
+                        format_datetime(datetime.fromtimestamp(checked, LOCAL_TIMEZONE), language),
                     )
                 if result.get("findings_status"):
                     previous = datetime.fromtimestamp(result["findings_checked"], LOCAL_TIMEZONE)
                     status_row(
-                        "Findings", f"{result['findings_status']}: {format_datetime(previous)}",
+                        translate(language, "status.findings"),
+                        f"{translated_status(result['findings_status'], language)}: {format_datetime(previous, language)}",
                     )
                 if findings := result.get("findings"):
-                    ui.label("Findings").classes("font-semibold mt-2")
+                    ui.label(translate(language, "status.findings")).classes("font-semibold mt-2")
                     with ui.element("div").classes("status-findings"):
-                        for key, title in (
-                            ("duplicate_annotations", "Exact duplicate annotations"),
-                            ("differing_annotations", "Differing annotations (review candidates)"),
-                            ("missing_originals", "Missing local originals"),
-                            ("local_only", "Local-only paths"),
-                            ("cloud_only", "Cloud-only paths"),
+                        for key in (
+                            "duplicate_annotations", "differing_annotations",
+                            "missing_originals", "local_only", "cloud_only",
                         ):
                             finding = findings[key]
-                            heading = f"{title}: {finding['count']}"
+                            heading = f"{translate(language, f'status.{key}')}: {finding['count']}"
                             classes = "status-finding"
                             if finding["count"]:
                                 classes += " status-finding-attention"
@@ -1329,41 +1503,40 @@ def service_details(expanded_findings: dict[str, bool]) -> None:
                                         ui.label(example).classes("status-value text-xs text-gray-700")
                             else:
                                 ui.label(heading).classes(f"{classes} text-sm p-3")
-                    ui.label(
-                        "One-sided paths can reflect pending uploads or retained cloud images."
-                    ).classes("text-xs text-gray-600")
+                    ui.label(translate(language, "status.one_sided")).classes("text-xs text-gray-600")
 
 
-def build_notification_status() -> None:
+def build_notification_status(language: str = i18n.DEFAULT_LANGUAGE) -> None:
+    translate = TRANSLATIONS.translate
     @ui.refreshable
     def notification_status() -> None:
         status = notification_log.latest_status()
         with ui.card().classes("status-panel w-full gap-1"):
-            ui.label("Notification status").classes("text-lg font-semibold")
-            recent = notification_log.recent_notifications(None, hours=24)
-            status_row("Last 24 hours", f"{len(recent)} sent")
+            ui.label(translate(language, "status.notifications")).classes("text-lg font-semibold")
+            recent = notification_log.recent_notifications(None, hours=24, language=language)
+            status_row(translate(language, "status.last_24h"), translate(language, "status.sent", count=len(recent)))
             if status is None:
-                ui.label("No runs recorded yet").classes("text-sm text-gray-600")
+                ui.label(translate(language, "status.no_runs")).classes("text-sm text-gray-600")
                 return
             status_row(
-                "Configuration",
-                "Configured" if status["enabled"] else (
-                    "Disabled" if notification_config_status() == "disabled"
-                    else "Not configured"
+                translate(language, "status.configuration"),
+                translate(language, "status.configured") if status["enabled"] else (
+                    translate(language, "status.disabled") if notification_config_status() == "disabled"
+                    else translate(language, "status.not_configured")
                 ),
                 warning=not status["enabled"],
             )
             checked = status["checked"].astimezone(LOCAL_TIMEZONE)
-            status_row("Last run", format_datetime(checked))
-            status_row("Last run sent", f"{status['sent']} sent")
+            status_row(translate(language, "status.last_run"), format_datetime(checked, language))
+            status_row(translate(language, "status.last_run_sent"), translate(language, "status.sent", count=status["sent"]))
             failures = status["failures"]
             if failures:
                 count = len(failures)
-                status_row("Failures", f"{count} failure{'s' if count != 1 else ''}", warning=True)
+                status_row(translate(language, "status.failures"), TRANSLATIONS.plural(language, "status.failure_count", count), warning=True)
                 for failure in failures:
                     ui.label(failure).classes("text-sm text-gray-700")
             else:
-                status_row("Failures", "No failures")
+                status_row(translate(language, "status.failures"), translate(language, "status.no_failures"))
 
     notification_status()
     ui.timer(60, notification_status.refresh, immediate=False)

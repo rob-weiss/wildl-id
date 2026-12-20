@@ -1,4 +1,522 @@
 {
+  "status.heading": {
+    "en-GB": "Background jobs",
+    "de": "Hintergrundaufgaben",
+    "swabian": "Hintergrundaufgaba"
+  },
+  "status.description": {
+    "en-GB": "Monitor services, data checks and notifications.",
+    "de": "Dienste, Datenprüfungen und Benachrichtigungen überwachen.",
+    "swabian": "Dienscht, Dateprüfunga und Benachrichtigunga überwacha."
+  },
+  "status.mail_job": {
+    "en-GB": "Mail download and labelling",
+    "de": "E-Mail-Download und Beschriftung",
+    "swabian": "E-Mail-Download und Beschriftung"
+  },
+  "status.automatic_minute": {
+    "en-GB": "Automatic runs every minute",
+    "de": "Automatische Ausführung jede Minute",
+    "swabian": "Automatisch jede Minut ausführa"
+  },
+  "status.run_now": {
+    "en-GB": "Run now",
+    "de": "Jetzt ausführen",
+    "swabian": "Jetz ausführa"
+  },
+  "status.label_pending": {
+    "en-GB": "Label all pending with latest model",
+    "de": "Alle ausstehenden Bilder mit dem neuesten Modell beschriften",
+    "swabian": "Alle ausstehende Bilder mit em neischte Modell beschrifta"
+  },
+  "status.current_job": {
+    "en-GB": "Current job",
+    "de": "Aktuelle Aufgabe",
+    "swabian": "Aktuelle Aufgab"
+  },
+  "status.manual_run": {
+    "en-GB": "Manual run",
+    "de": "Manueller Lauf",
+    "swabian": "Manueller Lauf"
+  },
+  "status.requested": {
+    "en-GB": "Run requested",
+    "de": "Lauf angefordert",
+    "swabian": "Lauf agfordert"
+  },
+  "status.last_service_result": {
+    "en-GB": "Last service result",
+    "de": "Letztes Dienstergebnis",
+    "swabian": "Letschts Dienstergebnis"
+  },
+  "status.last_activity": {
+    "en-GB": "Last activity",
+    "de": "Letzte Aktivität",
+    "swabian": "Letscht Aktivität"
+  },
+  "status.progress": {
+    "en-GB": "Labelling {done} / {total} images · about {remaining} left",
+    "de": "Beschrifte {done} / {total} Bilder · etwa {remaining} verbleibend",
+    "swabian": "Beschrifte {done} / {total} Bilder · ungefähr {remaining} übrig"
+  },
+  "status.latest_run": {
+    "en-GB": "Latest run",
+    "de": "Letzter Lauf",
+    "swabian": "Letschter Lauf"
+  },
+  "status.idle": {
+    "en-GB": "Idle",
+    "de": "Leerlauf",
+    "swabian": "Leerlauf"
+  },
+  "status.running_pid": {
+    "en-GB": "Running (pid {pid})",
+    "de": "Läuft (PID {pid})",
+    "swabian": "Läuft (PID {pid})"
+  },
+  "status.shared_lock": {
+    "en-GB": "Another image job holds the lock (pid {pid})",
+    "de": "Eine andere Bildaufgabe hält die Sperre (PID {pid})",
+    "swabian": "Eine andere Bildaufgabe hält die Sperre (PID {pid})"
+  },
+  "status.paused_suffix": {
+    "en-GB": " · automatic runs paused",
+    "de": " · automatische Läufe pausiert",
+    "swabian": " · automatische Läuf pausiert"
+  },
+  "status.summary_failed": {
+    "en-GB": "Failures need attention",
+    "de": "Fehler erfordern Aufmerksamkeit",
+    "swabian": "Fehler brauchat Aufmerksamkeit"
+  },
+  "status.summary_warning": {
+    "en-GB": "Some checks need attention",
+    "de": "Einige Prüfungen erfordern Aufmerksamkeit",
+    "swabian": "Einige Prüfunga brauchat Aufmerksamkeit"
+  },
+  "status.summary_healthy": {
+    "en-GB": "Everything is working",
+    "de": "Alles funktioniert",
+    "swabian": "Alles funktioniert"
+  },
+  "status.needs_attention": {
+    "en-GB": "Needs attention: {items}",
+    "de": "Aufmerksamkeit erforderlich: {items}",
+    "swabian": "Aufmerksamkeit nötig: {items}"
+  },
+  "status.see_details": {
+    "en-GB": "See details below.",
+    "de": "Details siehe unten.",
+    "swabian": "Details siehsch unta."
+  },
+  "status.services": {
+    "en-GB": "Services",
+    "de": "Dienste",
+    "swabian": "Dienscht"
+  },
+  "status.image_publishing": {
+    "en-GB": "Image publishing",
+    "de": "Bildveröffentlichung",
+    "swabian": "Bildveröffentlichung"
+  },
+  "status.daily_publish": {
+    "en-GB": "Automatic daily publishing",
+    "de": "Automatische tägliche Veröffentlichung",
+    "swabian": "Automatische tägliche Veröffentlichung"
+  },
+  "status.scheduler": {
+    "en-GB": "Scheduler",
+    "de": "Zeitplanung",
+    "swabian": "Zeitplanung"
+  },
+  "status.next_publish": {
+    "en-GB": "Next publish",
+    "de": "Nächste Veröffentlichung",
+    "swabian": "Nächschte Veröffentlichung"
+  },
+  "status.last_result": {
+    "en-GB": "Last result",
+    "de": "Letztes Ergebnis",
+    "swabian": "Letschts Ergebnis"
+  },
+  "status.consistency": {
+    "en-GB": "Data consistency",
+    "de": "Datenkonsistenz",
+    "swabian": "Datekonsistenz"
+  },
+  "status.daily_check": {
+    "en-GB": "Automatic daily check",
+    "de": "Automatische tägliche Prüfung",
+    "swabian": "Automatische tägliche Prüfung"
+  },
+  "status.next_check": {
+    "en-GB": "Next check",
+    "de": "Nächste Prüfung",
+    "swabian": "Nächschte Prüfung"
+  },
+  "status.job": {
+    "en-GB": "Job",
+    "de": "Aufgabe",
+    "swabian": "Aufgab"
+  },
+  "status.check_result": {
+    "en-GB": "Check result",
+    "de": "Prüfergebnis",
+    "swabian": "Prüfergebnis"
+  },
+  "status.checked": {
+    "en-GB": "Checked",
+    "de": "Geprüft",
+    "swabian": "Gprüft"
+  },
+  "status.findings": {
+    "en-GB": "Findings",
+    "de": "Befunde",
+    "swabian": "Befund"
+  },
+  "status.duplicate_annotations": {
+    "en-GB": "Exact duplicate annotations",
+    "de": "Exakt doppelte Beschriftungen",
+    "swabian": "Exakt doppelte Beschriftunga"
+  },
+  "status.differing_annotations": {
+    "en-GB": "Differing annotations (review candidates)",
+    "de": "Abweichende Beschriftungen (zur Überprüfung)",
+    "swabian": "Abweichende Beschriftunga (zum Überprüfa)"
+  },
+  "status.missing_originals": {
+    "en-GB": "Missing local originals",
+    "de": "Fehlende lokale Originale",
+    "swabian": "Fehlende lokale Originale"
+  },
+  "status.local_only": {
+    "en-GB": "Local-only paths",
+    "de": "Nur lokal vorhandene Pfade",
+    "swabian": "Bloß lokal vorhandene Pfad"
+  },
+  "status.cloud_only": {
+    "en-GB": "Cloud-only paths",
+    "de": "Nur in der Cloud vorhandene Pfade",
+    "swabian": "Bloß in der Cloud vorhandene Pfad"
+  },
+  "status.one_sided": {
+    "en-GB": "One-sided paths can reflect pending uploads or retained cloud images.",
+    "de": "Einseitige Pfade können auf ausstehende Uploads oder aufbewahrte Cloud-Bilder hinweisen.",
+    "swabian": "Einseitige Pfade können auf ausstehende Uploads oder aufbewahrte Cloud-Bilder hinweisen."
+  },
+  "status.notifications": {
+    "en-GB": "Notification status",
+    "de": "Benachrichtigungsstatus",
+    "swabian": "Benachrichtigungsstatus"
+  },
+  "status.last_24h": {
+    "en-GB": "Last 24 hours",
+    "de": "Letzte 24 Stunden",
+    "swabian": "Letschte 24 Stund"
+  },
+  "status.sent": {
+    "en-GB": "{count} sent",
+    "de": "{count} gesendet",
+    "swabian": "{count} gschickt"
+  },
+  "status.no_runs": {
+    "en-GB": "No runs recorded yet",
+    "de": "Noch keine Läufe aufgezeichnet",
+    "swabian": "No koi Läuf aufgzeichnet"
+  },
+  "status.configuration": {
+    "en-GB": "Configuration",
+    "de": "Konfiguration",
+    "swabian": "Konfiguration"
+  },
+  "status.configured": {
+    "en-GB": "Configured",
+    "de": "Eingerichtet",
+    "swabian": "Eigricht"
+  },
+  "status.disabled": {
+    "en-GB": "Disabled",
+    "de": "Deaktiviert",
+    "swabian": "Deaktiviert"
+  },
+  "status.not_configured": {
+    "en-GB": "Not configured",
+    "de": "Nicht eingerichtet",
+    "swabian": "Net eigricht"
+  },
+  "status.last_run": {
+    "en-GB": "Last run",
+    "de": "Letzter Lauf",
+    "swabian": "Letschter Lauf"
+  },
+  "status.last_run_sent": {
+    "en-GB": "Last run sent",
+    "de": "Beim letzten Lauf gesendet",
+    "swabian": "Beim letschte Lauf gschickt"
+  },
+  "status.failures": {
+    "en-GB": "Failures",
+    "de": "Fehler",
+    "swabian": "Fehler"
+  },
+  "status.failure_count": {
+    "en-GB": {
+      "one": "{count} failure",
+      "other": "{count} failures"
+    },
+    "de": {
+      "one": "{count} Fehler",
+      "other": "{count} Fehler"
+    },
+    "swabian": {
+      "one": "{count} Fehler",
+      "other": "{count} Fehler"
+    }
+  },
+  "status.no_failures": {
+    "en-GB": "No failures",
+    "de": "Keine Fehler",
+    "swabian": "Koi Fehler"
+  },
+  "status.mail_readiness": {
+    "en-GB": "Mail readiness",
+    "de": "E-Mail-Bereitschaft",
+    "swabian": "E-Mail-Bereitschaft"
+  },
+  "status.ready_credentials": {
+    "en-GB": "ready (required credentials present)",
+    "de": "bereit (erforderliche Zugangsdaten vorhanden)",
+    "swabian": "bereit (erforderliche Zugangsdaten vorhanden)"
+  },
+  "status.keyring": {
+    "en-GB": "Keyring",
+    "de": "Schlüsselbund",
+    "swabian": "Schlüsselbund"
+  },
+  "status.chat_model": {
+    "en-GB": "Chat model",
+    "de": "Chat-Modell",
+    "swabian": "Chat-Modell"
+  },
+  "status.chat_bridge": {
+    "en-GB": "Chat bridge",
+    "de": "Chat-Brücke",
+    "swabian": "Chat-Brück"
+  },
+  "status.tunnel_startup": {
+    "en-GB": "Tunnel startup",
+    "de": "Tunnelstart",
+    "swabian": "Tunnelstart"
+  },
+  "status.tunnel_credential": {
+    "en-GB": "Tunnel credential",
+    "de": "Tunnel-Zugangsdaten",
+    "swabian": "Tunnel-Zugangsdaten"
+  },
+  "status.tunnel_connector": {
+    "en-GB": "Tunnel connector",
+    "de": "Tunnel-Verbindung",
+    "swabian": "Tunnel-Verbindung"
+  },
+  "status.tunnel_connection": {
+    "en-GB": "Tunnel connection",
+    "de": "Tunnelstatus",
+    "swabian": "Tunnelstatus"
+  },
+  "status.notification_configuration": {
+    "en-GB": "Notification configuration",
+    "de": "Benachrichtigungskonfiguration",
+    "swabian": "Benachrichtigungskonfiguration"
+  },
+  "status.notification_topic": {
+    "en-GB": "Notification topic",
+    "de": "Benachrichtigungsthema",
+    "swabian": "Benachrichtigungsthema"
+  },
+  "status.mail_scheduler": {
+    "en-GB": "Mail job scheduler",
+    "de": "Zeitplanung für E-Mail-Aufgaben",
+    "swabian": "Zeitplanung für E-Mail-Aufgaba"
+  },
+  "status.web_app": {
+    "en-GB": "Web app",
+    "de": "Web-App",
+    "swabian": "Web-App"
+  },
+  "status.labelling": {
+    "en-GB": "Labelling",
+    "de": "Beschriftung",
+    "swabian": "Beschriftung"
+  },
+  "status.consistency_check": {
+    "en-GB": "Data consistency check",
+    "de": "Datenkonsistenzprüfung",
+    "swabian": "Datekonsistenzprüfung"
+  },
+  "status.consistency_findings": {
+    "en-GB": "Data consistency findings",
+    "de": "Befunde der Datenkonsistenzprüfung",
+    "swabian": "Befund der Datekonsistenzprüfung"
+  },
+  "status.notification_sends": {
+    "en-GB": "Notification sends",
+    "de": "Benachrichtigungsversand",
+    "swabian": "Benachrichtigungsversand"
+  },
+  "status.value_ready": {
+    "en-GB": "ready",
+    "de": "bereit",
+    "swabian": "bereit"
+  },
+  "status.value_running": {
+    "en-GB": "running",
+    "de": "läuft",
+    "swabian": "läuft"
+  },
+  "status.value_idle": {
+    "en-GB": "idle",
+    "de": "Leerlauf",
+    "swabian": "Leerlauf"
+  },
+  "status.value_active_running": {
+    "en-GB": "active (running)",
+    "de": "aktiv (läuft)",
+    "swabian": "aktiv (läuft)"
+  },
+  "status.value_active_waiting": {
+    "en-GB": "active (waiting)",
+    "de": "aktiv (wartet)",
+    "swabian": "aktiv (wartet)"
+  },
+  "status.value_complete": {
+    "en-GB": "complete",
+    "de": "abgeschlossen",
+    "swabian": "abgschlossa"
+  },
+  "status.value_unavailable": {
+    "en-GB": "unavailable",
+    "de": "nicht verfügbar",
+    "swabian": "net verfügbar"
+  },
+  "status.value_not_installed": {
+    "en-GB": "not installed",
+    "de": "nicht installiert",
+    "swabian": "net installiert"
+  },
+  "status.value_unlocked": {
+    "en-GB": "unlocked",
+    "de": "entsperrt",
+    "swabian": "entsperrt"
+  },
+  "status.value_locked": {
+    "en-GB": "locked",
+    "de": "gesperrt",
+    "swabian": "gsperrt"
+  },
+  "status.finished_prefix": {
+    "en-GB": "finished {detail}",
+    "de": "abgeschlossen {detail}",
+    "swabian": "abgschlossa {detail}"
+  },
+  "status.failed_prefix": {
+    "en-GB": "failed: {detail}",
+    "de": "fehlgeschlagen: {detail}",
+    "swabian": "fehlgschlaga: {detail}"
+  },
+  "status.failed_semicolon": {
+    "en-GB": "failed; {detail}",
+    "de": "fehlgeschlagen; {detail}",
+    "swabian": "fehlgschlaga; {detail}"
+  },
+  "status.last_success": {
+    "en-GB": "last result: success (exit {code})",
+    "de": "Letztes Ergebnis: erfolgreich (Exit {code})",
+    "swabian": "Letschts Ergebnis: erfolgreich (Exit {code})"
+  },
+  "status.connected_count": {
+    "en-GB": {
+      "one": "connected ({count} connection)",
+      "other": "connected ({count} connections)"
+    },
+    "de": {
+      "one": "verbunden ({count} Verbindung)",
+      "other": "verbunden ({count} Verbindungen)"
+    },
+    "swabian": {
+      "one": "verbunda ({count} Verbindung)",
+      "other": "verbunda ({count} Verbindunga)"
+    }
+  },
+  "status.action_mail": {
+    "en-GB": "Mail job",
+    "de": "E-Mail-Aufgabe",
+    "swabian": "E-Mail-Aufgab"
+  },
+  "status.action_labelling": {
+    "en-GB": "Labelling",
+    "de": "Beschriftung",
+    "swabian": "Beschriftung"
+  },
+  "status.action_image_publish": {
+    "en-GB": "Image publishing",
+    "de": "Bildveröffentlichung",
+    "swabian": "Bildveröffentlichung"
+  },
+  "status.action_data_consistency": {
+    "en-GB": "Consistency check",
+    "de": "Konsistenzprüfung",
+    "swabian": "Konsistenzprüfung"
+  },
+  "status.action_running": {
+    "en-GB": "{job} is already running",
+    "de": "{job} läuft bereits",
+    "swabian": "{job} läuft scho"
+  },
+  "status.action_requested_already": {
+    "en-GB": "{job} is already requested",
+    "de": "{job} ist bereits angefordert",
+    "swabian": "{job} isch scho agfordert"
+  },
+  "status.action_requested": {
+    "en-GB": "{job} requested",
+    "de": "{job} angefordert",
+    "swabian": "{job} agfordert"
+  },
+  "status.action_started": {
+    "en-GB": "{job} started",
+    "de": "{job} gestartet",
+    "swabian": "{job} gstartet"
+  },
+  "status.action_not_installed": {
+    "en-GB": "{job} is not installed on this machine",
+    "de": "{job} ist auf diesem Gerät nicht installiert",
+    "swabian": "{job} isch auf dem Gerät net installiert"
+  },
+  "status.event_downloaded": {
+    "en-GB": "Downloaded {images} images; skipped {duplicates} duplicates",
+    "de": "{images} Bilder heruntergeladen; {duplicates} Duplikate übersprungen",
+    "swabian": "{images} Bilder runterglada; {duplicates} Duplikat übersprunga"
+  },
+  "status.event_moving": {
+    "en-GB": "Moving {count} images to {destination}",
+    "de": "{count} Bilder werden nach {destination} verschoben",
+    "swabian": "{count} Bilder werdet nach {destination} verschoba"
+  },
+  "status.event_labelling": {
+    "en-GB": "Automatically labelling {count} of {total} pending images (newest first)",
+    "de": "{count} von {total} ausstehenden Bildern werden automatisch beschriftet (neueste zuerst)",
+    "swabian": "{count} von {total} ausstehende Bilder werdet automatisch beschriftet (neischte zerscht)"
+  },
+  "status.event_no_images": {
+    "en-GB": "No new images require automatic labelling.",
+    "de": "Keine neuen Bilder müssen automatisch beschriftet werden.",
+    "swabian": "Koine neue Bilder müsset automatisch beschriftet werda."
+  },
+  "status.event_backfill_complete": {
+    "en-GB": "Current model backfill completed.",
+    "de": "Nachbeschriftung mit dem aktuellen Modell abgeschlossen.",
+    "swabian": "Nachbeschriftung mit em aktuelle Modell abgschlossa."
+  },
   "visualisations.activity_charts": {
     "en-GB": "Activity charts",
     "de": "Aktivitätsdiagramme",

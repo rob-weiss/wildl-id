@@ -1641,6 +1641,75 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("bg-red-100", summary.classes)
                 await user.should_see("Mail download and labelling")
 
+    async def test_status_page_uses_browser_language_for_controls_and_readiness(self):
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(
+                web_app, "service_status_checks",
+                return_value=[("Mail readiness", "ready (required credentials present)")],
+            ),
+            patch.object(web_app.notification_log, "latest_status", return_value=None),
+            patch.object(background, "consistency_schedule", return_value=None),
+            patch.object(background, "image_publish_status", return_value=None),
+            patch.object(background, "job_service_status", return_value=None),
+            patch.object(background, "job_state", return_value="idle"),
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/status")
+                for text in (
+                    "Hintergrundaufgaben", "E-Mail-Download und Beschriftung",
+                    "Jetzt ausführen", "Dienste", "E-Mail-Bereitschaft",
+                    "bereit (erforderliche Zugangsdaten vorhanden)",
+                    "Benachrichtigungsstatus", "Noch keine Läufe aufgezeichnet",
+                ):
+                    await user.should_see(text)
+
+    def test_status_values_preserve_diagnostics_and_translate_months(self):
+        self.assertEqual(
+            web_app.translated_status("finished 🕒 20. Dec 26 05:01", "de"),
+            "abgeschlossen 🕒 20. Dez 26 05:01",
+        )
+        self.assertEqual(
+            web_app.translated_status("running (pid 42)", "swabian"),
+            "Läuft (PID 42)",
+        )
+        self.assertEqual(
+            web_app.translated_status("failed: sensor offline", "de"),
+            "fehlgeschlagen: sensor offline",
+        )
+        self.assertEqual(
+            web_app.translated_status(
+                "last result: success (exit 0); finished 🕒 20. Dec 26 03:00", "de"
+            ),
+            "Letztes Ergebnis: erfolgreich (Exit 0); abgeschlossen 🕒 20. Dez 26 03:00",
+        )
+        self.assertEqual(
+            web_app.translated_status("connected (4 connections)", "de"),
+            "verbunden (4 Verbindungen)",
+        )
+
+    def test_status_job_action_notifies_in_selected_language(self):
+        with (
+            patch.object(web_app.background, "run_now", return_value="Mail job requested"),
+            patch.object(web_app.ui, "notify") as notify,
+            patch.object(web_app.mail_job_details, "refresh"),
+        ):
+            web_app.start_mail_job("de")
+        notify.assert_called_once_with("E-Mail-Aufgabe angefordert")
+
+    def test_status_translates_known_events_but_keeps_unknown_diagnostics(self):
+        self.assertEqual(
+            web_app.translated_status_event("Downloaded 2 images; skipped 1 duplicates", "de"),
+            "2 Bilder heruntergeladen; 1 Duplikate übersprungen",
+        )
+        self.assertEqual(
+            web_app.translated_status_event("✗ unknown hardware error", "de"),
+            "✗ unknown hardware error",
+        )
+
     async def test_status_summary_warns_about_unavailable_checks_and_findings(self):
         with (
             patch.object(web_app, "notification_config_status", return_value="ready"),
