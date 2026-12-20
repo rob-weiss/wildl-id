@@ -668,6 +668,31 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     await german_user.should_see("Sprache")
                     await english_user.should_see("Gallery")
 
+    async def test_language_selector_is_in_desktop_and_mobile_navigation(self):
+        for visitor in (False, True):
+            with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                async with self.app_user("/chat") as user:
+                    drawer = next(iter(user.find(kind=ui.left_drawer).elements))
+                    mobile = next(iter(user.find(marker="mobile-navigation-menu").elements))
+                    footer = next(iter(user.find(kind=ui.footer).elements))
+                    selectors = user.find(marker="language-selector").elements
+                    self.assertEqual(len(selectors), 2)
+                    for container in (drawer, mobile):
+                        selector = next(
+                            element for element in selectors if element in container.descendants()
+                        )
+                        options = {
+                            item.text for item in selector.descendants()
+                            if isinstance(item, ui.item_label)
+                        }
+                        self.assertEqual(options, {"English", "Deutsch", "Schwäbisch"})
+                        flags = [
+                            item for item in selector.descendants()
+                            if isinstance(item, ui.html) and "<svg" in item.content
+                        ]
+                        self.assertGreaterEqual(len(flags), 3)
+                    self.assertFalse(any(item in footer.descendants() for item in selectors))
+
     async def test_swabian_navigation_uses_dialect_where_words_differ(self):
         async with self.http_client() as client:
             await client.post("/language/swabian")

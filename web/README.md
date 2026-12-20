@@ -21,8 +21,9 @@ The footer scrolls with the page rather than covering its content.
 
 ## Interface languages
 
-The footer language selector stores the choice in a browser cookie. British
-English, German and Swabian are available independently in each browser.
+The language selector at the bottom of the navigation stores the choice in a
+browser cookie. English, German and Swabian are available independently in
+each browser.
 Chat and filter controls remain in English. Dates keep their existing order,
 punctuation and time zone; month abbreviations follow the selected language.
 

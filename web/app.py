@@ -50,6 +50,30 @@ NOTIFICATION_TOPIC_FILE = topic_settings.TOPIC_PATHS["en-GB"]
 TRANSLATIONS = i18n.default_catalogue()
 LANGUAGE_COOKIE = "wildl_language"
 LANGUAGE_UI_ENABLED = True
+LANGUAGE_FLAGS = {
+    "en-GB": (
+        '<svg viewBox="0 0 60 30" xmlns="http://www.w3.org/2000/svg">'
+        '<path fill="#012169" d="M0 0h60v30H0z"/>'
+        '<path stroke="#fff" stroke-width="6" d="M0 0l60 30M60 0L0 30"/>'
+        '<path stroke="#c8102e" stroke-width="2" d="M0 0l60 30M60 0L0 30"/>'
+        '<path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/>'
+        '<path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/>'
+        '</svg>'
+    ),
+    "de": (
+        '<svg viewBox="0 0 60 30" xmlns="http://www.w3.org/2000/svg">'
+        '<path fill="#000" d="M0 0h60v10H0z"/>'
+        '<path fill="#d00" d="M0 10h60v10H0z"/>'
+        '<path fill="#ffce00" d="M0 20h60v10H0z"/>'
+        '</svg>'
+    ),
+    "swabian": (
+        '<svg viewBox="0 0 60 30" xmlns="http://www.w3.org/2000/svg">'
+        '<path fill="#000" d="M0 0h60v15H0z"/>'
+        '<path fill="#d00" d="M0 15h60v15H0z"/>'
+        '</svg>'
+    ),
+}
 
 
 @app.post("/language/{language}")
@@ -173,6 +197,12 @@ def add_navigation(current_path: str) -> None:
             flex-direction: column;
             justify-content: center;
         }
+        .navigation-drawer { display: flex; flex-direction: column; }
+        .navigation-language .q-btn__content { justify-content: flex-start; }
+        .q-drawer--mini .navigation-language .q-btn__content { justify-content: center; }
+        .q-drawer--mini .navigation-language-label { display: none; }
+        .language-flag { width: 26px; height: 13px; flex: none; line-height: 0; }
+        .language-flag svg { width: 100%; height: 100%; }
         /* Stops seams between map tiles at fractional display scaling. */
         .leaflet-container img.leaflet-tile { outline: 1px solid transparent; }
         </style>"""
@@ -182,7 +212,7 @@ def add_navigation(current_path: str) -> None:
     with (
         ui.left_drawer(value=True, bordered=True)
         .props("mini mini-width=64 width=240 behavior=desktop")
-        .classes("bg-gray-50 p-0 gap-2") as drawer
+        .classes("navigation-drawer bg-gray-50 p-0 gap-2") as drawer
     ):
 
         def toggle_navigation() -> None:
@@ -221,6 +251,7 @@ def add_navigation(current_path: str) -> None:
                 language, "navigation.expand"
             )
             toggle.tooltip(TRANSLATIONS.translate(language, "navigation.toggle"))
+
         def add_navigation_items() -> None:
             for target, icon in (
                 ("/", "home"),
@@ -254,8 +285,48 @@ def add_navigation(current_path: str) -> None:
                         ui.item_label(title)
                     ui.tooltip(f"{title}: {description}")
 
-        with ui.list().classes("w-full"):
+        async def change_language(selected: str) -> None:
+            if selected not in i18n.LANGUAGES:
+                raise ValueError("Unsupported language")
+            await ui.run_javascript(
+                "(async () => {"
+                f"const response = await fetch('/language/' + {json.dumps(selected)}, "
+                "{method: 'POST'});"
+                "if (!response.ok) throw new Error('Language change failed');"
+                "window.location.reload();"
+                "})()"
+            )
+
+        def add_language_selector() -> None:
+            names = {"en-GB": "English", "de": "Deutsch", "swabian": "Schwäbisch"}
+            with ui.button().props("flat no-caps").classes(
+                "navigation-language w-full px-3"
+            ).mark("language-selector") as button:
+                button.props["aria-label"] = (
+                    f"{TRANSLATIONS.translate(language, 'language.label')}: {names[language]}"
+                )
+                ui.html(LANGUAGE_FLAGS[language], sanitize=False).classes(
+                    "language-flag"
+                ).props("aria-hidden=true")
+                ui.label(TRANSLATIONS.translate(language, "language.label")).classes(
+                    "navigation-language-label ml-2"
+                )
+                with ui.menu().props("auto-close"):
+                    for code, name in names.items():
+                        with ui.item(
+                            on_click=lambda code=code: change_language(code)
+                        ).props("clickable"):
+                            with ui.item_section().props("avatar"):
+                                ui.html(LANGUAGE_FLAGS[code], sanitize=False).classes(
+                                    "language-flag"
+                                ).props("aria-hidden=true")
+                            with ui.item_section():
+                                ui.item_label(name)
+
+        with ui.list().classes("w-full grow"):
             add_navigation_items()
+        if LANGUAGE_UI_ENABLED:
+            add_language_selector()
 
     with (
         ui.button(icon="menu")
@@ -266,9 +337,11 @@ def add_navigation(current_path: str) -> None:
         mobile_button.props["aria-label"] = TRANSLATIONS.translate(
             language, "navigation.open"
         )
-        with ui.menu().props("auto-close").mark("mobile-navigation-menu"):
+        with ui.menu().mark("mobile-navigation-menu"):
             with ui.list().classes("w-full"):
                 add_navigation_items()
+            if LANGUAGE_UI_ENABLED:
+                add_language_selector()
 
     with ui.footer(fixed=False, bordered=True).classes("bg-transparent px-6 py-3"):
         with ui.row().classes("w-full justify-center gap-6 text-sm"):
@@ -287,26 +360,6 @@ def add_navigation(current_path: str) -> None:
             ui.link(
                 "GitHub", "https://github.com/rob-weiss/wildl-id", new_tab=True
             ).props("rel='noopener noreferrer'")
-            if LANGUAGE_UI_ENABLED:
-                async def change_language(event) -> None:
-                    selected = event.value
-                    if selected not in i18n.LANGUAGES:
-                        raise ValueError("Unsupported language")
-                    await ui.run_javascript(
-                        "(async () => {"
-                        f"const response = await fetch('/language/' + {json.dumps(selected)}, "
-                        "{method: 'POST'});"
-                        "if (!response.ok) throw new Error('Language change failed');"
-                        "window.location.reload();"
-                        "})()"
-                    )
-
-                ui.select(
-                    {"en-GB": "British English", "de": "Deutsch", "swabian": "Schwäbisch"},
-                    value=language,
-                    label=TRANSLATIONS.translate(language, "language.label"),
-                    on_change=change_language,
-                ).mark("language-selector")
 
 
 @app.get("/health")
