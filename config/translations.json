@@ -21,7 +21,7 @@
   },
   "navigation.open": {
     "en-GB": "Open navigation",
-    "de": "Navigation \u00f6ffnen",
+    "de": "Navigation öffnen",
     "swabian": "Navigation aufmacha"
   },
   "home.title": {
@@ -31,8 +31,8 @@
   },
   "home.description": {
     "en-GB": "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics.",
-    "de": "Entdecken Sie Wildtiersichtungen, Kamerabilder, Aktivit\u00e4tstrends, Vorhersagen, Karten und Ballistik.",
-    "swabian": "Entdeck Wildtiersichtunga, Kamerabilder, Aktivit\u00e4tstrends, Vorhersaga, Karta ond Ballistik."
+    "de": "Entdecken Sie Wildtiersichtungen, Kamerabilder, Aktivitätstrends, Vorhersagen, Karten und Ballistik.",
+    "swabian": "Entdeck Wildtiersichtunga, Kamerabilder, Aktivitätstrends, Vorhersaga, Karta ond Ballistik."
   },
   "home.progress.downloading": {
     "en-GB": "Downloading and labelling",
@@ -40,9 +40,9 @@
     "swabian": "Bilder werdet runterglada ond beschriftet"
   },
   "home.progress.labelling": {
-    "en-GB": "Labelling {done} / {total} images \u00b7 about {remaining} left",
-    "de": "{done} / {total} Bilder beschriftet \u00b7 noch etwa {remaining}",
-    "swabian": "{done} / {total} Bilder beschriftet \u00b7 no etwa {remaining}"
+    "en-GB": "Labelling {done} / {total} images · about {remaining} left",
+    "de": "{done} / {total} Bilder beschriftet · noch etwa {remaining}",
+    "swabian": "{done} / {total} Bilder beschriftet · no etwa {remaining}"
   },
   "gallery.recent.heading": {
     "en-GB": "Last 24 hours",
@@ -56,8 +56,8 @@
   },
   "gallery.recent.review": {
     "en-GB": "Review labels",
-    "de": "Beschriftungen pr\u00fcfen",
-    "swabian": "Beschriftunga pr\u00fcfa"
+    "de": "Beschriftungen prüfen",
+    "swabian": "Beschriftunga prüfa"
   },
   "gallery.boxes": {
     "en-GB": "Boxes",
@@ -86,18 +86,150 @@
   },
   "gallery.next_image": {
     "en-GB": "Next image",
-    "de": "N\u00e4chstes Bild",
-    "swabian": "N\u00e4chschts Bild"
+    "de": "Nächstes Bild",
+    "swabian": "Nächschts Bild"
   },
   "gallery.close": {
     "en-GB": "Close",
-    "de": "Schlie\u00dfen",
+    "de": "Schließen",
     "swabian": "Zumacha"
   },
   "gallery.close_image": {
     "en-GB": "Close image",
-    "de": "Bild schlie\u00dfen",
+    "de": "Bild schließen",
     "swabian": "Bild zumacha"
+  },
+  "hunting.title": {
+    "en-GB": "Hunting seasons",
+    "de": "Jagdzeiten",
+    "swabian": "Jagdzeita"
+  },
+  "hunting.roe_bucks": {
+    "en-GB": "Roe deer · bucks / yearling females",
+    "de": "Rehwild · Böcke / Schmalrehe"
+  },
+  "hunting.roe_does": {
+    "en-GB": "Roe deer · kids / does",
+    "de": "Rehwild · Kitze / Ricken"
+  },
+  "hunting.boar": {
+    "en-GB": "Wild boar",
+    "de": "Wildschwein",
+    "swabian": "Wildsau"
+  },
+  "hunting.badger_adults": {
+    "en-GB": "Badger · adults",
+    "de": "Dachs · Alttiere"
+  },
+  "hunting.badger_young": {
+    "en-GB": "Badger · young",
+    "de": "Dachs · Jungtiere"
+  },
+  "hunting.marten": {
+    "en-GB": "Marten · stone / pine",
+    "de": "Marder · Stein- / Baummarder"
+  },
+  "hunting.fox_adults": {
+    "en-GB": "Fox · adults",
+    "de": "Fuchs · Alttiere"
+  },
+  "hunting.fox_young": {
+    "en-GB": "Fox · young",
+    "de": "Fuchs · Jungtiere"
+  },
+  "hunting.hare": {
+    "en-GB": "Hare",
+    "de": "Hase",
+    "swabian": "Has"
+  },
+  "hunting.pigeon": {
+    "en-GB": "Pigeon",
+    "de": "Taube"
+  },
+  "hunting.crow": {
+    "en-GB": "Crow",
+    "de": "Krähe"
+  },
+  "hunting.raccoon": {
+    "en-GB": "Raccoon",
+    "de": "Waschbär"
+  },
+  "hunting.year_round": {
+    "en-GB": "Year-round",
+    "de": "Ganzjährig"
+  },
+  "hunting.extension": {
+    "en-GB": "{start} – {end} in qualifying managed areas only",
+    "de": "{start} – {end} nur in Gebieten mit den erforderlichen Bewirtschaftungsregelungen"
+  },
+  "hunting.today": {
+    "en-GB": "Today: {date}",
+    "de": "Heute: {date}",
+    "swabian": "Heit: {date}"
+  },
+  "hunting.outside_period": {
+    "en-GB": "Current seasons unavailable outside the chart period.",
+    "de": "Aktuelle Jagdzeiten außerhalb des Diagrammzeitraums nicht verfügbar."
+  },
+  "hunting.opening": {
+    "en-GB": {
+      "one": "{species} opens in {count} day",
+      "other": "{species} opens in {count} days"
+    },
+    "de": {
+      "one": "Jagdzeit für {species} beginnt in {count} Tag",
+      "other": "Jagdzeit für {species} beginnt in {count} Tagen"
+    }
+  },
+  "hunting.ending": {
+    "en-GB": {
+      "one": "{species} has {count} day left",
+      "other": "{species} has {count} days left"
+    },
+    "de": {
+      "one": "Jagdzeit für {species}: noch {count} Tag",
+      "other": "Jagdzeit für {species}: noch {count} Tage"
+    }
+  },
+  "hunting.last_day": {
+    "en-GB": " (last day today)",
+    "de": " (heute letzter Tag)"
+  },
+  "hunting.opening_soon": {
+    "en-GB": "Opening soon: {items}.",
+    "de": "Bald beginnend: {items}."
+  },
+  "hunting.ending_soon": {
+    "en-GB": "Ending soon: {items}.",
+    "de": "Bald endend: {items}."
+  },
+  "hunting.no_changes": {
+    "en-GB": "No species opening or ending within 28 days.",
+    "de": "Für keine Tierart beginnt oder endet die Jagdzeit innerhalb von 28 Tagen."
+  },
+  "hunting.legend": {
+    "en-GB": "Baden-Württemberg · {start} – {end} · Green: season · Gold: conditional extension · Red: today",
+    "de": "Baden-Württemberg · {start} – {end} · Grün: Jagdzeit · Gold: bedingte Verlängerung · Rot: heute"
+  },
+  "hunting.source_heading": {
+    "en-GB": "ⓘ Source and important information",
+    "de": "ⓘ Quelle und wichtige Hinweise"
+  },
+  "hunting.source_period": {
+    "en-GB": "Baden-Württemberg hunting year {start} – {end}; source dated {published}. Green shows the stated season; gold shows {extension_start} – {extension_end} for foxes only in areas with a management association or management concept/plan under the JWMG.",
+    "de": "Jagdjahr Baden-Württemberg {start} – {end}; Quelle vom {published}. Grün zeigt die angegebene Jagdzeit; Gold zeigt {extension_start} – {extension_end} für Füchse nur in Gebieten mit Hegegemeinschaft oder Hegekonzeption/-plan nach dem JWMG."
+  },
+  "hunting.exceptions": {
+    "en-GB": "Wild boar may be hunted year-round until further notice under the African swine fever prevention exception. Raccoon is subject to the year-round non-native species exception. Marten dates apply to stone and pine martens; the app’s label may include other mustelids. Crow dates apply outside nature reserves and natural monuments. Protection of parent animals needed to rear dependent young still applies.",
+    "de": "Wildschweine dürfen aufgrund der Ausnahme zur Vorbeugung der Afrikanischen Schweinepest bis auf Weiteres ganzjährig bejagt werden. Für Waschbären gilt die ganzjährige Ausnahme für nicht heimische Arten. Die Marderzeiten gelten für Stein- und Baummarder; die Beschriftung der App kann weitere Marderartige umfassen. Die Krähenzeiten gelten außerhalb von Naturschutzgebieten und Naturdenkmalen. Der Schutz von Elterntieren, die zur Aufzucht abhängiger Jungtiere benötigt werden, gilt weiterhin."
+  },
+  "hunting.disclaimer": {
+    "en-GB": "This is a summary, not legal advice. Check current law and local restrictions before hunting.",
+    "de": "Dies ist eine Zusammenfassung, keine Rechtsberatung. Prüfen Sie vor der Jagd die aktuelle Rechtslage und örtliche Beschränkungen."
+  },
+  "hunting.document": {
+    "en-GB": "Open the hunting seasons document (PDF)",
+    "de": "Jagdzeitendokument öffnen (PDF)"
   },
   "gallery.unlabelled": {
     "en-GB": "Unlabelled",
@@ -111,13 +243,13 @@
   },
   "gallery.longest_visits": {
     "en-GB": "Longest visits",
-    "de": "L\u00e4ngste Besuche",
-    "swabian": "L\u00e4ngschte Besuach"
+    "de": "Längste Besuche",
+    "swabian": "Längschte Besuach"
   },
   "gallery.detections_explanation": {
     "en-GB": "Animal detections count appearances across photos, not unique animals.",
-    "de": "Tiererkennungen z\u00e4hlen Vorkommen auf Fotos, nicht einzelne Tiere.",
-    "swabian": "Tiererkennunga z\u00e4hlet Vorkomma auf Fotos, net einzelne Tier."
+    "de": "Tiererkennungen zählen Vorkommen auf Fotos, nicht einzelne Tiere.",
+    "swabian": "Tiererkennunga zählet Vorkomma auf Fotos, net einzelne Tier."
   },
   "gallery.column.species": {
     "en-GB": "Species",
@@ -184,8 +316,8 @@
   },
   "annotation.true": {
     "en-GB": "True",
-    "de": "Best\u00e4tigt",
-    "swabian": "Best\u00e4tigt"
+    "de": "Bestätigt",
+    "swabian": "Bestätigt"
   },
   "annotation.predicted": {
     "en-GB": "Predicted",
@@ -233,15 +365,15 @@
   },
   "species.squirrel": {
     "en-GB": "squirrel",
-    "de": "Eichh\u00f6rnchen"
+    "de": "Eichhörnchen"
   },
   "species.raccoon": {
     "en-GB": "raccoon",
-    "de": "Waschb\u00e4r"
+    "de": "Waschbär"
   },
   "species.crow": {
     "en-GB": "crow",
-    "de": "Kr\u00e4he"
+    "de": "Krähe"
   },
   "species.human": {
     "en-GB": "human",
@@ -274,7 +406,7 @@
   },
   "species.bear": {
     "en-GB": "bear",
-    "de": "B\u00e4r"
+    "de": "Bär"
   },
   "species.beaver": {
     "en-GB": "beaver",
@@ -286,7 +418,7 @@
   },
   "species.chamois": {
     "en-GB": "chamois",
-    "de": "G\u00e4mse"
+    "de": "Gämse"
   },
   "species.cow": {
     "en-GB": "cow",
@@ -358,7 +490,7 @@
   },
   "species.wolverine": {
     "en-GB": "wolverine",
-    "de": "Vielfra\u00df"
+    "de": "Vielfraß"
   },
   "navigation.home": {
     "en-GB": "Home",
@@ -370,7 +502,7 @@
   },
   "navigation.review": {
     "en-GB": "Review",
-    "de": "\u00dcberpr\u00fcfung"
+    "de": "Überprüfung"
   },
   "navigation.chat": {
     "en-GB": "Chat",
@@ -398,11 +530,11 @@
   },
   "navigation.description.home": {
     "en-GB": "Recent wildlife sightings and camera activity.",
-    "de": "Aktuelle Wildtiersichtungen und Kameraaktivit\u00e4t."
+    "de": "Aktuelle Wildtiersichtungen und Kameraaktivität."
   },
   "navigation.description.review": {
     "en-GB": "Check detections and correct species labels.",
-    "de": "Erkennungen pr\u00fcfen und Tierarten korrigieren."
+    "de": "Erkennungen prüfen und Tierarten korrigieren."
   },
   "navigation.description.gallery": {
     "en-GB": "Browse wildlife images and filter your sightings.",
@@ -414,15 +546,15 @@
   },
   "navigation.description.visualisations": {
     "en-GB": "Activity charts and summary statistics.",
-    "de": "Aktivit\u00e4tsdiagramme und zusammenfassende Statistiken."
+    "de": "Aktivitätsdiagramme und zusammenfassende Statistiken."
   },
   "navigation.description.predictions": {
     "en-GB": "Expected activity over the next 24 hours.",
-    "de": "Erwartete Aktivit\u00e4t in den n\u00e4chsten 24 Stunden."
+    "de": "Erwartete Aktivität in den nächsten 24 Stunden."
   },
   "navigation.description.map": {
     "en-GB": "Camera locations and wind for the next three hours.",
-    "de": "Kamerastandorte und Wind f\u00fcr die n\u00e4chsten drei Stunden."
+    "de": "Kamerastandorte und Wind für die nächsten drei Stunden."
   },
   "navigation.description.ballistics": {
     "en-GB": "Bullet trajectory, velocity, energy, and wind drift.",
@@ -442,7 +574,7 @@
   },
   "month.3": {
     "en-GB": "Mar",
-    "de": "M\u00e4r"
+    "de": "Mär"
   },
   "month.4": {
     "en-GB": "Apr",

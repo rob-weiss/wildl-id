@@ -422,64 +422,73 @@ async def home_page() -> None:
         )
         ui.timer(5, progress_refresh, immediate=False)
         await build_best_seats(DEFAULT_CSV)
-        build_hunting_seasons()
+        build_hunting_seasons(language)
         build_recent_notifications()
 
 
-def build_hunting_seasons() -> None:
+def build_hunting_seasons(language: str = i18n.DEFAULT_LANGUAGE) -> None:
+    translate = TRANSLATIONS.translate
+    plural = TRANSLATIONS.plural
     start = date(2026, 4, 1)
     end = date(2027, 4, 1)
     total_days = (end - start).days
     seasons = (
         (
-            "roe deer", "Roe deer · bucks / yearling females", "1 May – 31 Jan",
+            "roe deer", "hunting.roe_bucks", "1 May – 31 Jan",
             date(2026, 5, 1), date(2027, 2, 1),
         ),
         (
-            "roe deer", "Roe deer · kids / does", "1 Sep – 31 Jan",
+            "roe deer", "hunting.roe_does", "1 Sep – 31 Jan",
             date(2026, 9, 1), date(2027, 2, 1),
         ),
-        ("wild boar", "Wild boar", "Year-round", start, end),
+        ("wild boar", "hunting.boar", "Year-round", start, end),
         (
-            "badger", "Badger · adults", "1 Aug – 31 Dec",
+            "badger", "hunting.badger_adults", "1 Aug – 31 Dec",
             date(2026, 8, 1), date(2027, 1, 1),
         ),
         (
-            "badger", "Badger · young", "1 Jun – 31 Dec",
+            "badger", "hunting.badger_young", "1 Jun – 31 Dec",
             date(2026, 6, 1), date(2027, 1, 1),
         ),
         (
-            "marten", "Marten · stone / pine", "1 Oct – 15 Feb",
+            "marten", "hunting.marten", "1 Oct – 15 Feb",
             date(2026, 10, 1), date(2027, 2, 16),
         ),
         (
-            "fox", "Fox · adults", "1 Jul – 15 Feb",
+            "fox", "hunting.fox_adults", "1 Jul – 15 Feb",
             date(2026, 7, 1), date(2027, 2, 16),
         ),
         (
-            "fox", "Fox · young", "16 Apr – 15 Feb",
+            "fox", "hunting.fox_young", "16 Apr – 15 Feb",
             date(2026, 4, 16), date(2027, 2, 16),
         ),
         (
-            "hare", "Hare", "1 Oct – 31 Dec",
+            "hare", "hunting.hare", "1 Oct – 31 Dec",
             date(2026, 10, 1), date(2027, 1, 1),
         ),
         (
-            "pigeon", "Pigeon", "1 Oct – 10 Feb",
+            "pigeon", "hunting.pigeon", "1 Oct – 10 Feb",
             date(2026, 10, 1), date(2027, 2, 11),
         ),
         (
-            "crow", "Crow", "1 Aug – 15 Jan",
+            "crow", "hunting.crow", "1 Aug – 15 Jan",
             date(2026, 8, 1), date(2027, 1, 16),
         ),
-        ("raccoon", "Raccoon", "Year-round", start, end),
+        ("raccoon", "hunting.raccoon", "Year-round", start, end),
     )
     rows = []
-    for species, label, dates, season_start, season_end in seasons:
+    for species, label_key, dates, season_start, season_end in seasons:
         if species not in HUNTABLE_SPECIES:
             continue
+        label = html.escape(translate(language, label_key), quote=True)
         if dates != "Year-round":
-            dates = f"{format_date(season_start)} – {format_date(season_end - timedelta(days=1))}"
+            dates = (
+                f"{format_date(season_start, language)} – "
+                f"{format_date(season_end - timedelta(days=1), language)}"
+            )
+        else:
+            dates = translate(language, "hunting.year_round")
+        dates = html.escape(dates, quote=True)
         left = (season_start - start).days / total_days * 100
         width = (season_end - season_start).days / total_days * 100
         extension = ""
@@ -488,8 +497,13 @@ def build_hunting_seasons() -> None:
             extension_width = (
                 (date(2027, 3, 1) - date(2027, 2, 16)).days / total_days * 100
             )
+            extension_title = translate(
+                language, "hunting.extension",
+                start=format_date(date(2027, 2, 16), language),
+                end=format_date(date(2027, 2, 28), language),
+            )
             extension = (
-                f'<span title="16. Feb 27 – 28. Feb 27 in qualifying managed areas only" '
+                f'<span title="{html.escape(extension_title, quote=True)}" '
                 f'style="position:absolute;left:{extension_left:.3f}%;width:{extension_width:.3f}%;'
                 f'height:12px;background:{GOLD};border-radius:0 4px 4px 0"></span>'
             )
@@ -512,15 +526,19 @@ def build_hunting_seasons() -> None:
         ("Feb", date(2027, 2, 1)), ("Mar", date(2027, 3, 1)),
     )
     month_labels = "".join(
-        f'<span style="position:absolute;left:{(month - start).days / total_days * 100:.3f}%">{name}</span>'
-        for name, month in months
+        f'<span style="position:absolute;left:{(month - start).days / total_days * 100:.3f}%">'
+        f'{html.escape(translate(language, f"month.{month.month}"))}</span>'
+        for _, month in months
     )
 
     def today_marker(today: date) -> str:
         if not start <= today < end:
             return ""
         position = (today - start).days / total_days * 100
-        label = f"Today: {format_date(today)}"
+        label = html.escape(
+            translate(language, "hunting.today", date=format_date(today, language)),
+            quote=True,
+        )
         return (
             '<div style="position:absolute;left:190px;right:0;top:0;bottom:32px;'
             'pointer-events:none;z-index:1">'
@@ -530,7 +548,7 @@ def build_hunting_seasons() -> None:
 
     def summary_icons(today: date) -> str:
         if not start <= today < end:
-            return "Current seasons unavailable outside the chart period."
+            return html.escape(translate(language, "hunting.outside_period"))
         active = []
         seen = set()
         for species, _, _, season_start, season_end in seasons:
@@ -541,7 +559,8 @@ def build_hunting_seasons() -> None:
             ):
                 seen.add(species)
                 active.append(
-                    f'<span title="{species}" style="font-size: 2rem; line-height: 1">'
+                    f'<span title="{html.escape(translate(language, f"species.{species}"), quote=True)}" '
+                    'style="font-size: 2rem; line-height: 1">'
                     f'{html.escape(species_emoji(species))}</span>'
                 )
         return " ".join(active)
@@ -582,38 +601,45 @@ def build_hunting_seasons() -> None:
             openings.items(), key=lambda item: (item[1], item[0])
         ):
             days = (season_start - today).days
+            species_name = translate(language, f"species.{species}").capitalize()
             opening_items.append(
-                f"{html.escape(species_emoji(species))} "
-                f"{html.escape(species.capitalize())} opens in {days} "
-                f"{'day' if days == 1 else 'days'}"
+                f"{species_emoji(species)} "
+                + plural(
+                    language, "hunting.opening", days, species=species_name
+                )
             )
         ending_items = []
         for species, last_days in active.items():
             last_day = max(last_days)
             days_left = (last_day - today).days + 1
             if days_left <= 28:
+                species_name = translate(language, f"species.{species}").capitalize()
+                suffix = translate(language, "hunting.last_day") if days_left == 1 else ""
                 ending_items.append(
                     (
                         last_day,
                         species,
-                        f"{html.escape(species_emoji(species))} "
-                        f"{html.escape(species.capitalize())} has {days_left} "
-                        f"{'day' if days_left == 1 else 'days'} left"
-                        f"{' (last day today)' if days_left == 1 else ''}",
+                        f"{species_emoji(species)} "
+                        + plural(
+                            language, "hunting.ending", days_left, species=species_name
+                        ) + suffix,
                     )
                 )
 
         lines = []
         if opening_items:
-            lines.append(f"Opening soon: {', '.join(opening_items)}.")
+            lines.append(translate(
+                language, "hunting.opening_soon", items=", ".join(opening_items)
+            ))
         if ending_items:
             ending_items.sort(key=lambda item: (item[0], item[1]))
-            lines.append(
-                f"Ending soon: {', '.join(item[2] for item in ending_items)}."
-            )
+            lines.append(translate(
+                language, "hunting.ending_soon",
+                items=", ".join(item[2] for item in ending_items),
+            ))
         if not lines:
-            lines.append("No species opening or ending within 28 days.")
-        return "".join(f"<div>{line}</div>" for line in lines)
+            lines.append(translate(language, "hunting.no_changes"))
+        return "".join(f"<div>{html.escape(line)}</div>" for line in lines)
 
     current_day = datetime.now(LOCAL_TIMEZONE).date()
     marker = today_marker(current_day)
@@ -632,7 +658,9 @@ def build_hunting_seasons() -> None:
             with ui.element("div").classes(
                 "flex items-center justify-between gap-3"
             ).mark("hunting-summary-heading"):
-                ui.label("Hunting seasons").classes("text-xl font-semibold")
+                ui.label(translate(language, "hunting.title")).classes(
+                    "text-xl font-semibold"
+                )
                 ui.icon("expand_more").props('aria-hidden="true"').classes(
                     "hunting-seasons-toggle text-2xl rounded-full border "
                     "border-gray-400 text-gray-700"
@@ -647,9 +675,21 @@ def build_hunting_seasons() -> None:
                 .classes("hunting-summary-forecast mt-1 text-sm text-gray-600")
                 .mark("hunting-summary-forecast")
             )
+        legend = translate(
+            language, "hunting.legend",
+            start=format_date(start, language),
+            end=format_date(end - timedelta(days=1), language),
+        )
+        source_period = translate(
+            language, "hunting.source_period",
+            start=format_date(start, language),
+            end=format_date(end - timedelta(days=1), language),
+            published=format_date(date(2026, 4, 14), language),
+            extension_start=format_date(date(2027, 2, 16), language),
+            extension_end=format_date(date(2027, 2, 28), language),
+        )
         chart = ui.html(
-            '<p style="color:#53675d;margin:12px 0">Baden-Württemberg · '
-            '1. Apr 26 – 31. Mar 27 · Green: season · Gold: conditional extension · Red: today</p>'
+            f'<p style="color:#53675d;margin:12px 0">{html.escape(legend)}</p>'
             '<div style="overflow-x:auto;width:100%">'
             '<div style="min-width:680px;position:relative">'
             + marker
@@ -659,18 +699,12 @@ def build_hunting_seasons() -> None:
             + month_labels
             + '</div></div></div></div>'
             '<details style="margin-top:12px;padding:12px;background:#edf3ed;border-radius:8px">'
-            '<summary style="cursor:pointer;font-weight:600">ⓘ Source and important information</summary>'
-            '<p>Baden-Württemberg hunting year 1. Apr 26 – 31. Mar 27; source dated 14. Apr 26. '
-            'Green shows the stated season; gold shows 16. Feb 27 – 28. Feb 27 for foxes only in areas '
-            'with a management association or management concept/plan under the JWMG.</p>'
-            '<p>Wild boar may be hunted year-round until further notice under the African swine fever '
-            'prevention exception. Raccoon is subject to the year-round non-native species exception. '
-            'Marten dates apply to stone and pine martens; the app’s label may include other mustelids. '
-            'Crow dates apply outside nature reserves and natural monuments. '
-            'Protection of parent animals needed to rear dependent young still applies.</p>'
-            '<p>This is a summary, not legal advice. Check current law and local restrictions before hunting. '
+            f'<summary style="cursor:pointer;font-weight:600">{html.escape(translate(language, "hunting.source_heading"))}</summary>'
+            f'<p>{html.escape(source_period)}</p>'
+            f'<p>{html.escape(translate(language, "hunting.exceptions"))}</p>'
+            f'<p>{html.escape(translate(language, "hunting.disclaimer"))} '
             '<a href="https://www.landesjagdverband.de/fileadmin/Medien/LJV/Bilder/3__Jagdpraxis/Jagdzeiten/20260414_Jagdzeiten_2026.pdf" '
-            'target="_blank" rel="noopener noreferrer">Open the hunting seasons document (PDF)</a>.</p>'
+            f'target="_blank" rel="noopener noreferrer">{html.escape(translate(language, "hunting.document"))}</a>.</p>'
             '</details>',
         ).classes("w-full").mark("hunting-seasons-chart")
 

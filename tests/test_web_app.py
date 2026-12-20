@@ -311,6 +311,58 @@ class FakeFilteredPlotRunStore:
 
 
 class WebAppTests(unittest.IsolatedAsyncioTestCase):
+    async def test_hunting_seasons_translate_dates_and_safety_information(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(web_app, "NOTIFICATION_TOPIC_FILE", self.root / "no-topic"),
+            patch.object(notification_log, "recent_notifications", return_value=[]),
+        ):
+            for visitor in (False, True):
+                with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                    async with self.http_client() as client:
+                        user = User(client)
+                        for language, heading in (("de", "Jagdzeiten"), ("swabian", "Jagdzeita")):
+                            await client.post(f"/language/{language}")
+                            await user.open("/")
+                            await user.should_see(heading)
+                            chart = next(iter(user.find(marker="hunting-seasons-chart").elements))
+                            for text in (
+                                "Rehwild · Böcke / Schmalrehe",
+                                "1. Mai 26 – 31. Jan 27",
+                                "Ganzjährig",
+                                "1. Apr 26 – 31. Mär 27",
+                                "Quelle und wichtige Hinweise",
+                                "Dies ist eine Zusammenfassung, keine Rechtsberatung.",
+                            ):
+                                self.assertIn(text, chart.content)
+
+    async def test_hunting_forecast_refreshes_in_the_browser_language(self):
+        self.write_csv(["location_id", "image_file", "class"], [])
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(web_app, "NOTIFICATION_TOPIC_FILE", self.root / "no-topic"),
+            patch.object(notification_log, "recent_notifications", return_value=[]),
+            patch.object(web_app, "datetime", wraps=datetime) as clock,
+            patch.object(ui, "timer") as timer,
+        ):
+            clock.now.return_value = datetime(2026, 9, 29, 23, 59)
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/")
+                forecast = next(iter(user.find(marker="hunting-summary-forecast").elements))
+                self.assertIn("Jagdzeit für Marder beginnt in 2 Tagen", forecast.content)
+                clock.now.return_value = datetime(2026, 9, 30)
+                refresh = next(
+                    call.args[1] for call in timer.call_args_list
+                    if call.args[1].__name__ == "refresh_today"
+                )
+                refresh()
+                self.assertIn("Jagdzeit für Marder beginnt in 1 Tag", forecast.content)
+                chart = next(iter(user.find(marker="hunting-seasons-chart").elements))
+                self.assertIn('aria-label="Heute: 30. Sep 26"', chart.content)
+
     async def test_recent_longest_visits_use_browser_language(self):
         now = datetime.now(UTC) - timedelta(minutes=1)
         self.write_csv(
