@@ -12,6 +12,8 @@ from pathlib import Path
 from unicodedata import normalize
 from zoneinfo import ZoneInfo
 
+from src import i18n
+
 REPO_DIR = Path(__file__).resolve().parents[2]
 EXIF_TIMEZONE = timezone(timedelta(hours=1))
 DISPLAY_TIMEZONE = ZoneInfo("Europe/Berlin")
@@ -21,16 +23,15 @@ HUMAN_COLUMNS = LEGACY_HUMAN_COLUMNS
 REVIEWED_HUMAN_COLUMNS = (*HUMAN_COLUMNS, REVIEWED_MODEL_COLUMN)
 
 
-def format_date(value: date) -> str:
-    month = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
-             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[value.month - 1]
+def format_date(value: date, language: str = "en-GB") -> str:
+    month = i18n.default_catalogue().translate(language, f"month.{value.month}")
     return f"{value.day}. {month} {value:%y}"
 
 
-def format_datetime(value: datetime) -> str:
+def format_datetime(value: datetime, language: str = "en-GB") -> str:
     if value.tzinfo is not None and value.utcoffset() is not None:
         value = value.astimezone(DISPLAY_TIMEZONE)
-    return f"🕒 {format_date(value)} {value:%H:%M}"
+    return f"🕒 {format_date(value, language)} {value:%H:%M}"
 
 
 METADATA_COLUMNS = (

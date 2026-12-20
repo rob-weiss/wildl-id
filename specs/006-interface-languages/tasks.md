@@ -26,8 +26,8 @@ reload and navigate; each retains the right interface language and date layout.
 
 - [x] T009 [US1] Test language persistence, independent clients and invalid language handling in `tests/test_web_app.py`.
 - [ ] T010 [US1] Complete per-browser allowlisted Language handling from `data-model.md` and enable the selector in `web/app.py` after translations are complete.
-- [ ] T011 [US1] Test translated month abbreviations with unchanged date layouts in `tests/test_label_data.py`.
-- [ ] T012 [US1] Add locale-aware month names without changing stored timestamps in `src/labelling/label_data.py`.
+- [x] T011 [US1] Test translated month abbreviations with unchanged date layouts in `tests/test_label_data.py`.
+- [x] T012 [US1] Add locale-aware month names without changing stored timestamps in `src/labelling/label_data.py`.
 - [ ] T013 [US1] Translate navigation, home, status and accessibility text in `web/app.py` and `config/translations.json`.
 - [ ] T014 [US1] Translate gallery display and review controls while retaining English filters in `web/gallery.py` and `src/labelling/review_app.py`.
 - [ ] T015 [US1] Translate predictions and visualisation UI and chart text in `web/predictions.py` and `web/visualisations.py`.

@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 LOCAL_TIMEZONE = ZoneInfo("Europe/Berlin")
 ASSETS_DIRECTORY = Path(__file__).resolve().parent.parent / "docs" / "assets"
 NOTIFICATION_TOPIC_FILE = Path(__file__).resolve().parent.parent / "config" / "ntfy-topic"
-TRANSLATIONS = i18n.load_catalogue()
+TRANSLATIONS = i18n.default_catalogue()
 LANGUAGE_COOKIE = "wildl_language"
 LANGUAGE_UI_ENABLED = False
 
@@ -214,65 +214,30 @@ def add_navigation(current_path: str) -> None:
             )
             toggle.tooltip("Toggle navigation")
         def add_navigation_items() -> None:
-            for title, target, icon, description in (
-                ("Home", "/", "home", "Recent wildlife sightings and camera activity."),
-                (
-                    "Review",
-                    "/review",
-                    "fact_check",
-                    "Check detections and correct species labels.",
-                ),
-                (
-                    "Gallery",
-                    "/gallery",
-                    "photo_library",
-                    "Browse wildlife images and filter your sightings.",
-                ),
-                (
-                    "Chat",
-                    "/chat",
-                    "chat",
-                    "Ask about wildlife sightings.",
-                ),
-                (
-                    "Visualisations",
-                    "/visualisations",
-                    "bar_chart",
-                    "Activity charts and summary statistics.",
-                ),
-                (
-                    "Predictions",
-                    "/predictions",
-                    "show_chart",
-                    "Expected activity over the next 24 hours.",
-                ),
-                (
-                    "Camera map",
-                    "/map",
-                    "map",
-                    "Camera locations and wind for the next three hours.",
-                ),
-                (
-                    "Ballistics",
-                    "/ballistics",
-                    "track_changes",
-                    "Bullet trajectory, velocity, energy, and wind drift.",
-                ),
-                (
-                    "Status",
-                    "/status",
-                    "monitor_heart",
-                    "Background downloads, labelling, and services.",
-                ),
+            for target, icon in (
+                ("/", "home"),
+                ("/review", "fact_check"),
+                ("/gallery", "photo_library"),
+                ("/chat", "chat"),
+                ("/visualisations", "bar_chart"),
+                ("/predictions", "show_chart"),
+                ("/map", "map"),
+                ("/ballistics", "track_changes"),
+                ("/status", "monitor_heart"),
             ):
                 if VISITOR_MODE and target in {"/review", "/status"}:
                     continue
-                if target in {"/", "/gallery"}:
-                    key = "navigation.home" if target == "/" else "navigation.gallery"
-                    title = TRANSLATIONS.translate(language, key)
+                key = target.removeprefix("/") or "home"
+                title = TRANSLATIONS.translate(language, f"navigation.{key}")
+                description = TRANSLATIONS.translate(
+                    language, f"navigation.description.{key}"
+                )
                 with (
                     ui.item()
-                    .props(f'href="{target}" clickable aria-label="{title}"')
+                    .props(
+                        f'href="{target}" clickable '
+                        f'aria-label="{html.escape(title, quote=True)}"'
+                    )
                     .classes("min-h-12") as item
                 ):
                     if current_path == target:

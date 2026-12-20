@@ -11,5 +11,117 @@
   "navigation.gallery": {
     "en-GB": "Gallery",
     "de": "Galerie"
+  },
+  "navigation.review": {
+    "en-GB": "Review",
+    "de": "Überprüfung"
+  },
+  "navigation.chat": {
+    "en-GB": "Chat",
+    "de": "Chat"
+  },
+  "navigation.visualisations": {
+    "en-GB": "Visualisations",
+    "de": "Visualisierungen"
+  },
+  "navigation.predictions": {
+    "en-GB": "Predictions",
+    "de": "Vorhersagen"
+  },
+  "navigation.map": {
+    "en-GB": "Camera map",
+    "de": "Kamerakarte"
+  },
+  "navigation.ballistics": {
+    "en-GB": "Ballistics",
+    "de": "Ballistik"
+  },
+  "navigation.status": {
+    "en-GB": "Status",
+    "de": "Status"
+  },
+  "navigation.description.home": {
+    "en-GB": "Recent wildlife sightings and camera activity.",
+    "de": "Aktuelle Wildtiersichtungen und Kameraaktivität."
+  },
+  "navigation.description.review": {
+    "en-GB": "Check detections and correct species labels.",
+    "de": "Erkennungen prüfen und Tierarten korrigieren."
+  },
+  "navigation.description.gallery": {
+    "en-GB": "Browse wildlife images and filter your sightings.",
+    "de": "Wildtierbilder durchsuchen und Sichtungen filtern."
+  },
+  "navigation.description.chat": {
+    "en-GB": "Ask about wildlife sightings.",
+    "de": "Fragen zu Wildtiersichtungen stellen."
+  },
+  "navigation.description.visualisations": {
+    "en-GB": "Activity charts and summary statistics.",
+    "de": "Aktivitätsdiagramme und zusammenfassende Statistiken."
+  },
+  "navigation.description.predictions": {
+    "en-GB": "Expected activity over the next 24 hours.",
+    "de": "Erwartete Aktivität in den nächsten 24 Stunden."
+  },
+  "navigation.description.map": {
+    "en-GB": "Camera locations and wind for the next three hours.",
+    "de": "Kamerastandorte und Wind für die nächsten drei Stunden."
+  },
+  "navigation.description.ballistics": {
+    "en-GB": "Bullet trajectory, velocity, energy, and wind drift.",
+    "de": "Geschossbahn, Geschwindigkeit, Energie und Windabweichung."
+  },
+  "navigation.description.status": {
+    "en-GB": "Background downloads, labelling, and services.",
+    "de": "Downloads, Beschriftung und Dienste im Hintergrund."
+  },
+  "month.1": {
+    "en-GB": "Jan",
+    "de": "Jan"
+  },
+  "month.2": {
+    "en-GB": "Feb",
+    "de": "Feb"
+  },
+  "month.3": {
+    "en-GB": "Mar",
+    "de": "Mär"
+  },
+  "month.4": {
+    "en-GB": "Apr",
+    "de": "Apr"
+  },
+  "month.5": {
+    "en-GB": "May",
+    "de": "Mai"
+  },
+  "month.6": {
+    "en-GB": "Jun",
+    "de": "Jun"
+  },
+  "month.7": {
+    "en-GB": "Jul",
+    "de": "Jul"
+  },
+  "month.8": {
+    "en-GB": "Aug",
+    "de": "Aug"
+  },
+  "month.9": {
+    "en-GB": "Sep",
+    "de": "Sep"
+  },
+  "month.10": {
+    "en-GB": "Oct",
+    "de": "Okt"
+  },
+  "month.11": {
+    "en-GB": "Nov",
+    "de": "Nov"
+  },
+  "month.12": {
+    "en-GB": "Dec",
+    "de": "Dez"
   }
 }

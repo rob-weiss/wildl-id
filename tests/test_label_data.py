@@ -2,6 +2,7 @@ import csv
 import sys
 import tempfile
 import unittest
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -26,6 +27,23 @@ class LabelDataTests(unittest.TestCase):
             writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
             writer.writeheader()
             writer.writerows(rows)
+
+    def test_date_month_names_change_without_changing_layout(self):
+        english = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+        german = "Jan Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez".split()
+        for month, (en, de) in enumerate(zip(english, german), start=1):
+            with self.subTest(month=month):
+                value = date(2026, month, 20)
+                self.assertEqual(label_data.format_date(value), f"20. {en} 26")
+                self.assertEqual(label_data.format_date(value, "de"), f"20. {de} 26")
+                self.assertEqual(label_data.format_date(value, "swabian"), f"20. {de} 26")
+
+    def test_localised_datetime_keeps_berlin_timezone_and_time_format(self):
+        value = datetime(2026, 12, 20, 9, 10, tzinfo=UTC)
+        self.assertEqual(label_data.format_datetime(value), "🕒 20. Dec 26 10:10")
+        self.assertEqual(
+            label_data.format_datetime(value, "de"), "🕒 20. Dez 26 10:10"
+        )
 
     def test_metadata_and_prediction_schemas_omit_legacy_timestamp(self):
         self.assertNotIn("timestamp", label_data.METADATA_COLUMNS)

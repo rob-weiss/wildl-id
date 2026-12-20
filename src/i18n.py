@@ -2,6 +2,7 @@
 
 import json
 import string
+from functools import lru_cache
 from pathlib import Path
 
 LANGUAGES = ("en-GB", "de", "swabian")
@@ -75,3 +76,8 @@ def load_catalogue(path: Path = CATALOGUE_PATH) -> Catalogue:
                 elif fields != expected:
                     raise ValueError(f"Translation {key!r} has mismatched placeholders")
     return Catalogue(entries)
+
+
+@lru_cache(maxsize=1)
+def default_catalogue() -> Catalogue:
+    return load_catalogue()
