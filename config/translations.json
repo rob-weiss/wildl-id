@@ -4,6 +4,26 @@
     "de": "Galeriedaten nicht verfügbar",
     "swabian": "Galeriedate net verfügbar"
   },
+  "gallery.recent.unavailable": {
+    "en-GB": "Recent images unavailable",
+    "de": "Aktuelle Bilder nicht verfügbar",
+    "swabian": "Aktuelle Bilder net verfügbar"
+  },
+  "gallery.recent.no_sightings": {
+    "en-GB": "No sightings in the last 24 hours",
+    "de": "Keine Sichtungen in den letzten 24 Stunden",
+    "swabian": "Koine Sichtunga in de letschte 24 Stunda"
+  },
+  "gallery.recent.no_species": {
+    "en-GB": "No sightings for selected species",
+    "de": "Keine Sichtungen für die ausgewählten Arten",
+    "swabian": "Koine Sichtunga für die ausgwählte Arta"
+  },
+  "gallery.recent.missing": {
+    "en-GB": "{count} not available locally or in the cloud",
+    "de": "{count} weder lokal noch in der Cloud verfügbar",
+    "swabian": "{count} weder lokal no in dr Cloud verfügbar"
+  },
   "gallery.animal_count": {
     "en-GB": {
       "one": "{count} animal",

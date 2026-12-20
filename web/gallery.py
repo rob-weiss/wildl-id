@@ -1598,12 +1598,11 @@ async def build_recent_gallery(
             if not selected_species or species_key(row) in selected_species
         ]
         if missing_count:
-            message = f"{missing_count} not available locally or in the cloud"
+            message = translate(language, "gallery.recent.missing", count=missing_count)
         elif not items:
-            message = (
-                "No sightings for selected species"
-                if selected_species
-                else "No sightings in the last 24 hours"
+            message = translate(
+                language,
+                "gallery.recent.no_species" if selected_species else "gallery.recent.no_sightings",
             )
         else:
             message = ""
@@ -1743,7 +1742,7 @@ async def build_recent_gallery(
             visits, counts, rows, available = await run.io_bound(load_recent_data)
         except OSError, ValueError, csv.Error:
             logger.exception("Could not load recent gallery data")
-            status.set_text("Recent images unavailable")
+            status.set_text(translate(language, "gallery.recent.unavailable"))
             status.set_visibility(True)
             all_items.clear()
             items.clear()

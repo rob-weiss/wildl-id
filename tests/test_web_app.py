@@ -4939,6 +4939,22 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("No sightings in the last 24 hours")
                 await user.should_not_see("Recent images unavailable")
 
+    async def test_german_home_recent_gallery_recovers_in_selected_language(self):
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(web_app, "notification_topic", return_value=("example", "ready")),
+            patch.object(notification_log, "recent_notifications", return_value=[]),
+            patch.object(gallery.ui, "timer") as timer,
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/")
+                await user.should_see("Aktuelle Bilder nicht verfügbar")
+                self.write_csv(["location_id", "image_file", "class"], [])
+                await timer.call_args_list[0].args[1]()
+                await user.should_see("Keine Sichtungen in den letzten 24 Stunden")
+
     async def test_home_recent_gallery_paginates_and_opens_images(self):
         now = (datetime.now() - timedelta(minutes=1)).isoformat()
         self.write_csv(
