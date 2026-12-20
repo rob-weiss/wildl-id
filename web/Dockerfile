@@ -16,7 +16,7 @@ COPY src/labelling/review_app.py src/labelling/review_labels.py src/labelling/la
 COPY src/labelling/review_zoom.js ./src/labelling/
 COPY src/labelling/vendor/panzoom.es.js src/labelling/vendor/PANZOOM-LICENSE.txt ./src/labelling/vendor/
 COPY src/visualisation/evaluate_labels.py ./src/visualisation/
-COPY src/alerting/notification_log.py src/alerting/push_alerts.py ./src/alerting/
+COPY src/alerting/notification_log.py src/alerting/push_alerts.py src/alerting/topic_settings.py ./src/alerting/
 COPY src/background/job_control.py src/background/state_storage.py ./src/background/
 COPY src/forecasting/astronomy.py src/forecasting/weather.py src/forecasting/activity.py ./src/forecasting/
 COPY src/visits.py ./src/

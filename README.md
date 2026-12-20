@@ -220,14 +220,10 @@ calendar months; mailbox checkpoints and undated entries are retained.
 The LaunchAgent scheduler below is macOS-specific. On Linux, Status can pause
 automatic mail runs but cannot directly start or stop host services.
 
-On Linux, store the ntfy topic in the same keyring (enter it at the prompt):
-
-```bash
-secret-tool store --label="wildl-id ntfy topic" service wildl-id-ntfy account topic
-```
-
-On Linux, a missing ntfy topic or an unavailable or locked keyring is reported
-as a Secret Service error. On macOS, the error names macOS Keychain.
+On Linux, place the ntfy topic in `config/ntfy-topic` as a single line and
+restrict the file to the application user. Push notifications are currently
+disabled with `"enabled": false` in `config/push-alerts.json` during the
+language migration. The sender no longer reads its topic from Secret Service.
 
 `python3 linux/start.py` installs this timer and prompts to unlock the keyring
 when necessary. Until the keyring is unlocked after a reboot, mail runs fail
@@ -345,17 +341,15 @@ push notification for species selected in the project configuration.
 
 1. Install the ntfy app and subscribe to a long random topic name. On the public
    server, anyone who knows the topic can read it.
-2. Save the topic in Keychain:
-
-   ```bash
-   security add-generic-password -U -s "wildl-id-ntfy" -a "topic" -w
-   ```
+2. Save the topic as a single line in `config/ntfy-topic`, readable only by the
+   application user. The sender does not read the topic from Keychain.
 
 3. Edit `config/push-alerts.json` to adjust the tracked project settings. Missing
    fields use the following built-in defaults:
 
    ```json
    {
+     "enabled": true,
      "server": "https://ntfy.sh",
      "species": ["wild boar", "raccoon"],
      "min_confidence": 0.5,
@@ -419,7 +413,8 @@ Both notification species lists live in `config/push-alerts.json`:
 `config/relevant_species.json` unless `summary_species` overrides it.
 Each must be a non-empty list of species names. Use lower-case names matching
 the labels. Changes take effect on the next job run; no restart is needed.
-The ntfy topic stays in Keychain, not in this config file.
+The ntfy topic stays in the private `config/ntfy-topic` file, not in this
+tracked settings file. Set `"enabled": false` to pause all push notifications.
 
 ### Organise Images
 

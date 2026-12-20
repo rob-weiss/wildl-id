@@ -404,10 +404,11 @@ identified separately from the scheduled mail job. Missing or stale snapshots
 are reported explicitly; the container cannot control host services directly.
 Every 15 seconds, the host also publishes login-keyring lock state and mail
 readiness. Readiness checks only Secret Service item metadata: the mailbox
-password must be present and unlocked, and the ntfy topic is required when
-push alerts are configured. The status publisher exposes no passwords, topics,
-usernames, or keyring access to containers. The optional topic file described
-above is mounted separately. Missing configuration, credentials, or an unavailable
+password must be present and unlocked. When push alerts are enabled, readiness
+also checks the private topic file without exposing its contents. The status
+publisher exposes no passwords, topics, usernames, or keyring access to
+containers. The topic file described above is mounted separately. Missing
+configuration, credentials, or an unavailable
 keyring report "not ready". This does not test remote authentication or delivery;
 the last mail result remains separate. Docker's web health check remains an
 independent HTTP liveness check, so a locked host keyring does not mark a working

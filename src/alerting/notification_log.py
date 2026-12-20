@@ -237,6 +237,10 @@ def latest_status(path=None):
 def _status_failure(failure):
     if not isinstance(failure, str):
         return "Alert failed"
+    if "ntfy topic file is missing or unreadable" in failure:
+        return "ntfy topic file missing or unreadable"
+    if "ntfy topic file is invalid" in failure:
+        return "ntfy topic file invalid"
     if "ntfy topic is missing from macOS Keychain" in failure:
         return "Keychain topic missing"
     if "ntfy topic is missing from Secret Service" in failure:

@@ -750,12 +750,12 @@ def notification_topic() -> tuple[str, str]:
 
 def notification_config_status() -> str:
     try:
-        push_alerts._read_config(push_alerts.CONFIG_PATH)
+        config = push_alerts._read_config(push_alerts.CONFIG_PATH)
     except FileNotFoundError:
         return "not ready (notification configuration missing)"
     except (OSError, UnicodeError, ValueError, TypeError):
         return "not ready (notification configuration invalid)"
-    return "ready"
+    return "ready" if config["enabled"] else "disabled"
 
 
 def build_recent_notifications() -> None:
@@ -1101,7 +1101,8 @@ def status_summary() -> None:
     notification = notification_log.latest_status()
     notification_failed = notification is not None and bool(notification["failures"])
     if notification is not None and not notification["enabled"]:
-        checks.append(("Notification status", "Not configured"))
+        state = "Disabled" if notification_config_status() == "disabled" else "Not configured"
+        checks.append(("Notification status", state))
 
     affected = list(dict.fromkeys(
         title for title, state in checks if status_needs_attention(state)
@@ -1218,7 +1219,11 @@ def build_notification_status() -> None:
                 ui.label("No runs recorded yet").classes("text-sm text-gray-600")
                 return
             status_row(
-                "Configuration", "Configured" if status["enabled"] else "Not configured",
+                "Configuration",
+                "Configured" if status["enabled"] else (
+                    "Disabled" if notification_config_status() == "disabled"
+                    else "Not configured"
+                ),
                 warning=not status["enabled"],
             )
             checked = status["checked"].astimezone(LOCAL_TIMEZONE)

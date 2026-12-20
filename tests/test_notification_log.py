@@ -248,6 +248,14 @@ class NotificationLogTests(unittest.TestCase):
         checked = datetime(2026, 11, 1, 12, 30, tzinfo=UTC)
         for failure, expected in (
             (
+                "RuntimeError: ntfy topic file is missing or unreadable",
+                "ntfy topic file missing or unreadable",
+            ),
+            (
+                "Daily summary: ValueError: ntfy topic file is invalid",
+                "ntfy topic file invalid",
+            ),
+            (
                 "RuntimeError: ntfy topic is missing from Secret Service or keyring unavailable or locked",
                 "Secret Service topic missing or keyring locked/unavailable",
             ),

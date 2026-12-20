@@ -631,7 +631,7 @@ class BackgroundStatusTests(unittest.TestCase):
         config = self.root / "mail.json"
         config.write_text('{"username":"private-account"}')
         alerts_config = self.root / "push.json"
-        alerts_config.write_text("{}")
+        alerts_config.write_text('{"enabled":false}')
         calls = []
 
         def run(command, **kwargs):
@@ -649,6 +649,16 @@ class BackgroundStatusTests(unittest.TestCase):
         self.assertEqual(result["mail_readiness"], "ready (required credentials present)")
         self.assertNotIn("private", json.dumps(result))
         self.assertTrue(all("GetSecret" not in command for command in calls))
+        self.assertFalse(any("wildl-id-ntfy" in command for command in calls))
+
+    def test_service_status_imports_with_system_python(self):
+        result = subprocess.run(
+            ["python3", "-c", "import src.background.service_status"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_locked_keyring_does_not_search_or_prompt(self):
         publisher = import_module("src.background.service_status")
@@ -666,11 +676,11 @@ class BackgroundStatusTests(unittest.TestCase):
         config.write_text('{"username":"private-account"}')
         alerts_config = self.root / "push.json"
         alerts_config.write_text("{}")
+        topic = self.root / "missing-topic"
         with patch.object(publisher.subprocess, "run", side_effect=[
             SimpleNamespace(stdout='{"type":"b","data":false}'),
             SimpleNamespace(stdout='{"type":"aoao","data":[[],[]]}'),
-            SimpleNamespace(stdout='{"type":"aoao","data":[[],[]]}'),
-        ]):
+        ]), patch("src.alerting.topic_settings.TOPIC_PATH", topic):
             result = publisher.collect_mail_readiness(config, alerts_config)
         self.assertIn("mailbox password missing", result["mail_readiness"])
         self.assertIn("ntfy topic missing", result["mail_readiness"])
@@ -683,11 +693,13 @@ class BackgroundStatusTests(unittest.TestCase):
         publisher = import_module("src.background.service_status")
         config = self.root / "mail.json"
         config.write_text('{"username":"private-account"}')
+        alerts_config = self.root / "push.json"
+        alerts_config.write_text('{"enabled":false}')
         with patch.object(publisher.subprocess, "run", side_effect=[
             SimpleNamespace(stdout='{"type":"b","data":false}'),
             SimpleNamespace(stdout='{"type":"aoao","data":[["/item"],[]]}'),
         ]):
-            result = publisher.collect_mail_readiness(config, self.root / "absent.json")
+            result = publisher.collect_mail_readiness(config, alerts_config)
         self.assertEqual(result["mail_readiness"], "ready (required credentials present)")
 
     def test_invalid_config_and_metadata_do_not_report_ready(self):

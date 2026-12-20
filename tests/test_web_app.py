@@ -32,6 +32,15 @@ review_module = import_module("src.labelling.review_app")
 notification_log = import_module("src.alerting.notification_log")
 
 
+class NotificationConfigurationTests(unittest.TestCase):
+    def test_disabled_notifications_are_reported_as_disabled(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "alerts.json"
+            config.write_text('{"enabled":false}', encoding="utf-8")
+            with patch.object(web_app.push_alerts, "CONFIG_PATH", config):
+                self.assertEqual(web_app.notification_config_status(), "disabled")
+
+
 class VisitorComposeTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose is required")
     def test_visitor_is_separate_and_has_no_writable_bind_mounts(self):
@@ -1449,6 +1458,22 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("2 sent")
                 await user.should_see("1 failure")
                 await user.should_see("Keychain topic missing")
+
+    async def test_status_page_distinguishes_paused_notifications(self):
+        config = self.root / "push.json"
+        config.write_text('{"enabled":false}', encoding="utf-8")
+        log_path = self.root / "logs" / "push_alerts.csv"
+        notification_log.record_status(
+            False, 0, (), datetime(2026, 11, 1, 12, 30, tzinfo=UTC),
+            log_path.with_name("push_alerts_status.json"),
+        )
+        with (
+            patch.object(web_app.push_alerts, "CONFIG_PATH", config),
+            patch.object(notification_log, "LOG_PATH", log_path),
+        ):
+            async with self.app_user("/status") as user:
+                await user.should_see("Disabled")
+                await user.should_not_see("Not configured")
 
     async def test_status_switch_pauses_and_resumes_automatic_runs(self):
         with patch.object(web_app.job_control, "set_paused") as set_paused:

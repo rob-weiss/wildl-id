@@ -2,8 +2,6 @@
 
 import json
 import os
-import subprocess
-import sys
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
@@ -27,9 +25,10 @@ try:
         pluralize_species,
         species_emoji,
     )
-    from . import notification_log
+    from . import notification_log, topic_settings
 except ImportError:
     from alerting import notification_log
+    from alerting import topic_settings
     from background import state_storage
     from labelling import label_data
     from labelling.label_data import format_datetime
@@ -45,9 +44,9 @@ LEGACY_STATE_PATH = Path.home() / "Library/Application Support/wildl-id/push-ale
 LEGACY_SUMMARY_STATE_PATH = LEGACY_STATE_PATH.with_name("daily-summary.json")
 STATE_PATH = Path(__file__).resolve().parents[2] / "logs/state/push-alerts/state.json"
 SUMMARY_STATE_PATH = STATE_PATH.with_name("daily-summary.json")
-KEYCHAIN_SERVICE = "wildl-id-ntfy"
-KEYCHAIN_ACCOUNT = "topic"
+TOPIC_PATH = topic_settings.TOPIC_PATH
 DEFAULTS = {
+    "enabled": True,
     "server": "https://ntfy.sh",
     "species": ["wild boar", "raccoon"],
     "summary_species": sorted(RECENT_SPECIES),
@@ -81,43 +80,8 @@ class AlertResult:
     failures: tuple[str, ...]
 
 
-def _read_keychain_secret(service, account):
-    if sys.platform.startswith("linux"):
-        command = ["secret-tool", "lookup", "service", service, "account", account]
-    else:
-        command = [
-            "/usr/bin/security",
-            "find-generic-password",
-            "-w",
-            "-s",
-            service,
-            "-a",
-            account,
-        ]
-    try:
-        result = subprocess.run(
-            command,
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-    except OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired:
-        return ""
-    return result.stdout.rstrip("\r\n")
-
-
-def _read_ntfy_topic(keychain_reader: Callable[[str, str], str] | None) -> str:
-    topic = (keychain_reader or _read_keychain_secret)(
-        KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT
-    )
-    if not topic:
-        if sys.platform.startswith("linux"):
-            raise RuntimeError(
-                "ntfy topic is missing from Secret Service or keyring unavailable or locked"
-            )
-        raise RuntimeError("ntfy topic is missing from macOS Keychain")
-    return topic
+def _read_ntfy_topic() -> str:
+    return topic_settings.read_topic(TOPIC_PATH)
 
 
 def _read_config(path):
@@ -125,6 +89,7 @@ def _read_config(path):
     if not isinstance(loaded, dict):
         raise ValueError("push alert configuration must be a JSON object")
     config = {**DEFAULTS, **loaded}
+    topic_settings.notifications_enabled(config)
     server = config["server"]
     if not isinstance(server, str) or urlsplit(server).scheme != "https":
         raise ValueError("push alert server must be an https URL")
@@ -321,7 +286,6 @@ def _send_species_alerts(
     state_path: Path | None = None,
     images_dir: Path | None = None,
     *,
-    keychain_reader: Callable[[str, str], str] | None = None,
     analyser_factory: Callable[[float], Callable] | None = None,
     publisher: Callable[[str, str, Alert], None] | None = None,
     now: datetime | None = None,
@@ -333,7 +297,9 @@ def _send_species_alerts(
         return AlertResult(False, 0, ())
     try:
         config = _read_config(config_path)
-        topic = _read_ntfy_topic(keychain_reader)
+        if not config["enabled"]:
+            return AlertResult(False, 0, ())
+        topic = _read_ntfy_topic()
         images = image_paths(Path(images_dir or IMAGES_DIR))
         if use_default_state:
             state_storage.migrate_legacy_state(LEGACY_STATE_PATH, state_path)
@@ -414,7 +380,6 @@ def send_daily_summary(
     state_path=None,
     csv_path=None,
     *,
-    keychain_reader=None,
     publisher=None,
     now=None,
 ):
@@ -423,7 +388,7 @@ def send_daily_summary(
         return AlertResult(False, 0, ())
     try:
         config = _read_config(config_path)
-        if not config["daily_summary"]:
+        if not config["enabled"] or not config["daily_summary"]:
             return AlertResult(False, 0, ())
         local_now = (now or datetime.now(UTC)).astimezone(LOCAL_TIME)
         scheduled = local_now.replace(hour=7, minute=0, second=0, microsecond=0)
@@ -501,7 +466,7 @@ def send_daily_summary(
             lines.append(f"{label}: {details}")
         if not total:
             lines.append("No relevant species sightings in this period.")
-        topic = _read_ntfy_topic(keychain_reader)
+        topic = _read_ntfy_topic()
         params = urlencode({"title": "Wildl-ID daily summary", "priority": "default"})
         message = "\n".join(lines)
         request = Request(
@@ -533,20 +498,18 @@ def send_push_alerts(
     state_path: Path | None = None,
     images_dir: Path | None = None,
     *,
-    keychain_reader: Callable[[str, str], str] | None = None,
     analyser_factory: Callable[[float], Callable] | None = None,
     publisher: Callable[[str, str, Alert], None] | None = None,
     now: datetime | None = None,
 ) -> AlertResult:
     checked = now or datetime.now(UTC)
     summary = send_daily_summary(
-        config_path, keychain_reader=keychain_reader, now=checked
+        config_path, now=checked
     )
     alerts = _send_species_alerts(
         config_path,
         state_path,
         images_dir,
-        keychain_reader=keychain_reader,
         analyser_factory=analyser_factory,
         publisher=publisher,
         now=checked,

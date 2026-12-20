@@ -12,6 +12,7 @@ import urllib.request
 
 from .job_control import LOG_DIR
 from .state_storage import write_json_atomic
+from src.alerting import topic_settings
 from src.labelling.label_data import REPO_DIR, format_datetime
 from web.hailo_bridge import MODEL
 
@@ -85,13 +86,23 @@ def collect_mail_readiness(config_path=None, alerts_config_path=None):
         if not _credential_present("wildl-id-mail-downloader", username):
             missing.append("mailbox password missing")
         alerts_path = Path(alerts_config_path or ALERTS_CONFIG_PATH)
-        if alerts_path.exists() and not _credential_present("wildl-id-ntfy", "topic"):
-            missing.append("ntfy topic missing")
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         return {
             "keyring": "unlocked",
             "mail_readiness": "not ready (credential metadata unavailable)",
         }
+    if alerts_path.exists():
+        try:
+            alerts_config = json.loads(alerts_path.read_text(encoding="utf-8"))
+            enabled = topic_settings.notifications_enabled(alerts_config)
+        except (OSError, UnicodeError, ValueError, TypeError):
+            missing.append("notification configuration invalid")
+        else:
+            if enabled:
+                try:
+                    topic_settings.read_topic(topic_settings.TOPIC_PATH)
+                except (RuntimeError, UnicodeError, ValueError):
+                    missing.append("ntfy topic missing or invalid")
     return {
         "keyring": "unlocked",
         "mail_readiness": (

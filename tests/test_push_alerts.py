@@ -1,6 +1,5 @@
 import csv
 import json
-import subprocess
 import tempfile
 import unittest
 from datetime import UTC, datetime, timedelta, timezone
@@ -32,6 +31,11 @@ class PushAlertTests(unittest.TestCase):
         self.config = root / "push-alerts.json"
         self.state = root / "state.json"
         self.config.write_text("{}", encoding="utf-8")
+        self.topic = root / "ntfy-topic"
+        self.topic.write_text("topic-x\n", encoding="utf-8")
+        topic_patch = patch.object(alerts, "TOPIC_PATH", self.topic, create=True)
+        topic_patch.start()
+        self.addCleanup(topic_patch.stop)
         self.analysed = []
         self.results = {}
         self.published = []
@@ -73,12 +77,11 @@ class PushAlertTests(unittest.TestCase):
 
         return analyse
 
-    def run_alerts(self, publisher=None, keychain=lambda service, account: "topic-x"):
+    def run_alerts(self, publisher=None):
         return alerts.send_push_alerts(
             self.config,
             self.state,
             self.images,
-            keychain_reader=keychain,
             analyser_factory=self.analyser_factory,
             publisher=publisher or (lambda *args: self.published.append(args)),
             now=NOW,
@@ -92,31 +95,55 @@ class PushAlertTests(unittest.TestCase):
         self.assertFalse(result.enabled)
         self.assertFalse(self.state.exists())
 
+    def test_sender_reads_topic_from_private_file_without_secret_service(self):
+        topic_file = Path(self.temp.name) / "ntfy-topic"
+        topic_file.write_text("test-topic\n", encoding="utf-8")
+        with patch.object(alerts, "TOPIC_PATH", topic_file, create=True), patch(
+            "subprocess.run", side_effect=AssertionError("secret store used")
+        ):
+            result = alerts.send_push_alerts(
+                self.config, self.state, self.images, now=NOW
+            )
+        self.assertTrue(result.enabled)
+        self.assertEqual(result.failures, ())
+        self.assertTrue(self.state.exists())
+
+    def test_sender_rejects_missing_or_invalid_topic_file(self):
+        topic_file = Path(self.temp.name) / "invalid-topic"
+        with patch.object(alerts, "TOPIC_PATH", topic_file, create=True):
+            for content in (None, "", "not a valid topic"):
+                with self.subTest(content=content):
+                    if content is not None:
+                        topic_file.write_text(content, encoding="utf-8")
+                    result = alerts.send_push_alerts(
+                        self.config, self.state, self.images, now=NOW
+                    )
+                    self.assertTrue(result.failures)
+                    self.assertFalse(self.state.exists())
+
+    def test_disabled_configuration_sends_neither_alerts_nor_daily_summary(self):
+        self.config.write_text(
+            json.dumps({"enabled": False, "daily_summary": True}),
+            encoding="utf-8",
+        )
+        result = self.run_alerts()
+        self.assertFalse(result.enabled)
+        self.assertEqual(result.sent, 0)
+        self.assertEqual(result.failures, ())
+        self.assertEqual(self.published, [])
+        self.assertFalse(self.state.exists())
+
     def test_default_alert_configuration_comes_from_project(self):
         project = Path(__file__).resolve().parents[1]
         with patch.object(alerts, "CONFIG_PATH", project / "config/push-alerts.json"):
             result = alerts.send_push_alerts(
                 state_path=self.state,
                 images_dir=self.images,
-                keychain_reader=lambda *_: "test-topic",
                 now=NOW,
             )
-        self.assertTrue(result.enabled)
+        self.assertFalse(result.enabled)
         self.assertEqual(result.failures, ())
         self.assertEqual(alerts.CONFIG_PATH, project / "config/push-alerts.json")
-
-    def test_missing_topic_reports_platform_secret_store(self):
-        for platform, store in (("linux", "Secret Service"), ("darwin", "macOS Keychain")):
-            with self.subTest(platform=platform), patch("sys.platform", platform):
-                result = self.run_alerts(keychain=lambda *args: "")
-                self.assertEqual(result.sent, 0)
-                self.assertEqual(len(result.failures), 1)
-                self.assertIn(store, result.failures[0])
-                if platform == "linux":
-                    self.assertNotIn("macOS", result.failures[0])
-                    self.assertIn("locked", result.failures[0])
-                self.assertFalse(self.state.exists())
-                self.assertEqual(self.published, [])
 
     def test_first_run_marks_existing_images_seen_without_alerts(self):
         self.image("image_0000001.jpg", NOW)
@@ -269,7 +296,6 @@ class PushAlertTests(unittest.TestCase):
             result = alerts._send_species_alerts(
                 self.config,
                 images_dir=self.images,
-                keychain_reader=lambda service, account: "topic-x",
                 analyser_factory=self.analyser_factory,
                 publisher=lambda *args: self.published.append(args),
                 now=NOW,
@@ -366,6 +392,11 @@ class DailySummaryTests(unittest.TestCase):
         self.addCleanup(log_patch.stop)
         self.config = root / "config.json"
         self.config.write_text('{"daily_summary": true}', encoding="utf-8")
+        self.topic = root / "ntfy-topic"
+        self.topic.write_text("topic-x\n", encoding="utf-8")
+        topic_patch = patch.object(alerts, "TOPIC_PATH", self.topic, create=True)
+        topic_patch.start()
+        self.addCleanup(topic_patch.stop)
         self.state = root / "summary-state.json"
         self.labels = root / "labels.csv"
         self.now = datetime(2026, 10, 31, 7, tzinfo=ZoneInfo("Europe/Berlin"))
@@ -404,31 +435,19 @@ class DailySummaryTests(unittest.TestCase):
             self.state,
             self.labels,
             now=kwargs.pop("now", self.now),
-            keychain_reader=lambda *args: "topic-x",
             publisher=kwargs.pop(
                 "publisher", lambda request: self.published.append(request)
             ),
             **kwargs,
         )
 
-    def test_missing_summary_topic_reports_platform_secret_store(self):
-        for platform, store in (("linux", "Secret Service"), ("darwin", "macOS Keychain")):
-            with self.subTest(platform=platform), patch("sys.platform", platform):
-                result = alerts.send_daily_summary(
-                    self.config,
-                    self.state,
-                    self.labels,
-                    now=self.now,
-                    keychain_reader=lambda *args: "",
-                    publisher=lambda request: self.published.append(request),
-                )
-                self.assertEqual(result.sent, 0)
-                self.assertIn(store, result.failures[0])
-                if platform == "linux":
-                    self.assertNotIn("macOS", result.failures[0])
-                    self.assertIn("locked", result.failures[0])
-                self.assertFalse(self.state.exists())
-                self.assertEqual(self.published, [])
+    def test_missing_summary_topic_reports_failure(self):
+        self.topic.unlink()
+        result = self.run_summary()
+        self.assertEqual(result.sent, 0)
+        self.assertIn("topic", result.failures[0].lower())
+        self.assertFalse(self.state.exists())
+        self.assertEqual(self.published, [])
 
     def test_default_summary_state_migrates_without_sending_twice(self):
         legacy = self.state.parent / "legacy" / "daily-summary.json"
@@ -443,7 +462,6 @@ class DailySummaryTests(unittest.TestCase):
                 self.config,
                 csv_path=self.labels,
                 now=self.now,
-                keychain_reader=lambda *args: "topic-x",
                 publisher=lambda request: self.published.append(request),
             )
         self.assertEqual(result.sent, 0)
@@ -490,7 +508,6 @@ class DailySummaryTests(unittest.TestCase):
             self.state,
             human,
             now=self.now,
-            keychain_reader=lambda *args: "topic-x",
             publisher=self.published.append,
         )
 
@@ -745,34 +762,8 @@ class DailySummaryTests(unittest.TestCase):
         ):
             result = alerts.send_push_alerts(config_path=self.config, now=self.now)
         self.assertEqual(result.sent, 1)
-        daily.assert_called_once_with(self.config, keychain_reader=None, now=self.now)
+        daily.assert_called_once_with(self.config, now=self.now)
 
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class LinuxSecretTests(unittest.TestCase):
-    def test_linux_reads_topic_from_secret_service(self):
-        done = subprocess.CompletedProcess([], 0, stdout="topic-x\n")
-        with (
-            patch("sys.platform", "linux"),
-            patch.object(alerts.subprocess, "run", return_value=done) as run,
-        ):
-            topic = alerts._read_keychain_secret("wildl-id-ntfy", "topic")
-        self.assertEqual(topic, "topic-x")
-        self.assertEqual(
-            run.call_args.args[0],
-            ["secret-tool", "lookup", "service", "wildl-id-ntfy", "account", "topic"],
-        )
-
-    def test_linux_locked_keyring_returns_empty_instead_of_hanging(self):
-        with (
-            patch("sys.platform", "linux"),
-            patch.object(
-                alerts.subprocess,
-                "run",
-                side_effect=subprocess.TimeoutExpired("secret-tool", 15),
-            ),
-        ):
-            self.assertEqual(alerts._read_keychain_secret("s", "a"), "")
