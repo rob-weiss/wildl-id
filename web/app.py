@@ -784,6 +784,7 @@ def build_hunting_seasons(language: str = i18n.DEFAULT_LANGUAGE) -> None:
         'details.hunting-seasons > summary { list-style: none; }'
         'details.hunting-seasons > summary::-webkit-details-marker { display: none; }'
         'details.hunting-seasons[open] .hunting-summary-icons { display: none; }'
+        'details.hunting-seasons:not([open]) .hunting-summary-forecast { margin-top: 12px; }'
         'details.hunting-seasons[open] .hunting-seasons-toggle { transform: rotate(180deg); }'
         '</style>'
     )
@@ -803,7 +804,7 @@ def build_hunting_seasons(language: str = i18n.DEFAULT_LANGUAGE) -> None:
                 ).mark("hunting-seasons-toggle")
             icons = (
                 ui.html(summary_icons(current_day))
-                .classes("hunting-summary-icons mt-2")
+                .classes("hunting-summary-icons mt-6")
                 .mark("hunting-summary-icons")
             )
             forecast = (
