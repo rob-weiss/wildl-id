@@ -1040,14 +1040,15 @@ def boxed_image(
     return image
 
 
-def viewer_overlay_svg(row, image_size, frame_size, zoom_scale=1):
+def viewer_overlay_svg(row, image_size, frame_size, zoom_scale=1, language="en-GB"):
     display_size = tuple(size * zoom_scale for size in frame_size)
     return box_overlay_svg(
         row,
         image_size,
         display_size=display_size,
         zoom_scale=zoom_scale,
-        show_label=annotation_labels(row) != "Unlabelled",
+        show_label=any(_manual_and_automatic(row)),
+        language=language,
     )
 
 
@@ -1330,7 +1331,7 @@ def build_image_viewer(items, boxes, focus, compact=False, language="en-GB"):
         row, _ = visible_items[current_index]
         scale = focus_scale(row, focus.visible)
         viewer_image.set_content(
-            viewer_overlay_svg(row, image_size, frame_size, scale)
+            viewer_overlay_svg(row, image_size, frame_size, scale, language)
             if boxes.visible
             else ""
         )

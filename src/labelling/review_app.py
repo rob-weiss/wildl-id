@@ -107,7 +107,8 @@ def row_boxes(row):
 
 
 def box_overlay_svg(
-    row, image_size, prediction=None, display_size=None, zoom_scale=1, show_label=True
+    row, image_size, prediction=None, display_size=None, zoom_scale=1, show_label=True,
+    language="en-GB",
 ):
     image_width, image_height = image_size
     display_width, display_height = display_size or image_size
@@ -138,7 +139,7 @@ def box_overlay_svg(
     )
     if not show_label:
         return outline
-    label = format_annotation(true_label, predicted_label)
+    label = format_annotation(true_label, predicted_label, language)
     if not label:
         return outline
     font_size = 16
@@ -188,9 +189,10 @@ class ZoomViewer(
 
 
 class ReviewApp:
-    def __init__(self, csv_path, images_dir=None, image_base_url=None):
+    def __init__(self, csv_path, images_dir=None, image_base_url=None, language="en-GB"):
         self.review = LabelReview(csv_path, images_dir)
         self.image_base_url = image_base_url
+        self.language = i18n.language_or_default(language)
         self.current_index = None
         self.current_image_path = None
         self.image_size = None
@@ -202,6 +204,14 @@ class ReviewApp:
         self.cleanup_dialog_open = False
         self.focus_subject = False
         self.image_mode = "box"
+
+    def text(self, key, **values):
+        return i18n.default_catalogue().translate(self.language, f"review.{key}", **values)
+
+    def count_text(self, key, count, **values):
+        return i18n.default_catalogue().plural(
+            self.language, f"review.{key}", count, **values
+        )
 
     def build(self):
         ui.add_head_html(f"<style>{emoji_font_css()}</style>")
@@ -241,14 +251,17 @@ class ReviewApp:
         )
         with ui.column().classes("w-full min-h-screen p-4 gap-3"):
             with ui.row().classes("w-full items-center justify-between gap-4"):
-                ui.label("Wildlife label review").classes("text-xl font-semibold")
-                run_name = self.review.latest_model_name or "No validation run found"
+                ui.label(self.text("title")).classes("text-xl font-semibold")
+                run_name = self.review.latest_model_name or self.text("no_validation")
                 self.run_label = ui.label(run_name).classes("text-sm text-gray-600")
                 self.mode_select = (
                     ui.select(
-                        list(MODE_OPTIONS[:2]),
+                        {
+                            MODE_OPTIONS[0]: self.text("mode_unseen"),
+                            MODE_OPTIONS[1]: self.text("mode_incorrect"),
+                        },
                         value=self.review.mode,
-                        label="Review mode",
+                        label=self.text("mode"),
                         on_change=lambda event: self.change_mode(event.value),
                     )
                     .props("outlined dense")
@@ -272,34 +285,37 @@ class ReviewApp:
             with ui.row().classes("w-full items-start gap-4 flex-wrap"):
                 with ui.column().classes("grow min-w-0").style("flex-basis: 600px"):
                     with ui.row().classes("w-full items-center gap-1"):
-                        ui.button(
+                        zoom_in = ui.button(
                             icon="zoom_in",
                             on_click=lambda: self.viewer.run_method("zoomIn"),
-                        ).props("flat round dense aria-label='Zoom in'").tooltip(
-                            "Zoom in"
-                        )
-                        ui.button(
+                        ).props("flat round dense")
+                        zoom_in.props["aria-label"] = self.text("zoom_in")
+                        zoom_in.tooltip(self.text("zoom_in"))
+                        zoom_out = ui.button(
                             icon="zoom_out",
                             on_click=lambda: self.viewer.run_method("zoomOut"),
-                        ).props("flat round dense aria-label='Zoom out'").tooltip(
-                            "Zoom out"
+                        ).props("flat round dense")
+                        zoom_out.props["aria-label"] = self.text("zoom_out")
+                        zoom_out.tooltip(self.text("zoom_out"))
+                        fit = ui.button(icon="fit_screen", on_click=self.fit_image).props(
+                            "flat round dense"
                         )
-                        ui.button(icon="fit_screen", on_click=self.fit_image).props(
-                            "flat round dense aria-label='Fit image'"
-                        ).tooltip("Fit image")
+                        fit.props["aria-label"] = self.text("fit")
+                        fit.tooltip(self.text("fit"))
                         self.subject_zoom_button = (
                             ui.button(
-                                "Focus",
+                                self.text("focus"),
                                 icon="center_focus_strong",
                                 on_click=self.toggle_subject_focus,
                             )
                             .props(
-                                "outline no-caps id=focus-subject-button aria-label='Focus subject' aria-pressed=false"
+                                "outline no-caps id=focus-subject-button aria-pressed=false"
                             )
-                            .tooltip("Focus subject [Z]")
+                            .tooltip(self.text("focus_shortcut"))
                         )
+                        self.subject_zoom_button.props["aria-label"] = self.text("focus_subject")
                         ui.toggle(
-                            {"box": "Box", "pan": "Pan"},
+                            {"box": self.text("box"), "pan": self.text("pan")},
                             value="box",
                             on_change=lambda event: self.set_image_mode(event.value),
                         ).props("dense no-caps").classes("ml-auto")
@@ -326,32 +342,32 @@ class ReviewApp:
                     self.prediction = ui.label().classes("text-gray-700")
                     with ui.row().classes("w-full gap-2"):
                         self.accept_button = ui.button(
-                            "Accept prediction", icon="check", on_click=self.accept
+                            self.text("accept"), icon="check", on_click=self.accept
                         ).props("unelevated no-caps")
                         self.keep_manual_button = ui.button(
-                            "Keep manual label",
+                            self.text("keep_manual"),
                             icon="push_pin",
                             on_click=self.keep_manual_label,
                         ).props("outline no-caps")
                         self.keep_manual_button.set_visibility(False)
                     with ui.row().classes("w-full gap-2"):
                         self.undo_button = ui.button(
-                            "Undo label", icon="undo", on_click=self.undo_label
+                            self.text("undo_label"), icon="undo", on_click=self.undo_label
                         ).props("outline no-caps")
                         self.undo_box_button = ui.button(
-                            "Undo box", icon="undo", on_click=self.undo_box
+                            self.text("undo_box"), icon="undo", on_click=self.undo_box
                         ).props("outline no-caps")
                     with ui.row().classes("w-full gap-2"):
                         self.remove_irrelevant_button = (
                             ui.button(
-                                "Remove irrelevant",
+                                self.text("remove_irrelevant"),
                                 icon="delete",
                                 on_click=self.confirm_remove_irrelevant,
                             )
                             .props("outline no-caps")
                             .style(f"color: {RED}")
                         )
-                    ui.label("Labels").classes("font-medium mt-2")
+                    ui.label(self.text("labels")).classes("font-medium mt-2")
                     with ui.grid(columns=2).classes("w-full gap-2"):
                         labels = sorted(
                             (
@@ -369,20 +385,20 @@ class ReviewApp:
                             label: key for key, label in self.review.shortcuts.items()
                         }
                         for label in labels:
-                            caption = f"{display_label(label)} [{shortcuts[label]}]"
+                            caption = f"{display_label(label, self.language)} [{shortcuts[label]}]"
                             button = ui.button(
                                 caption,
                                 on_click=lambda label=label: self.choose_label(label),
                             ).props("outline no-caps dense")
                             self.label_buttons.append(button)
-                    self.custom_label = ui.input(label="Other label").classes(
+                    self.custom_label = ui.input(label=self.text("other_label")).classes(
                         "w-full"
                     )
                     self.custom_label.on(
                         "keydown.enter", lambda event: self.save_custom_label()
                     )
                     self.save_label_button = ui.button(
-                        "Save label", icon="save", on_click=self.save_custom_label
+                        self.text("save_label"), icon="save", on_click=self.save_custom_label
                     ).props("unelevated no-caps")
         self.undo_box_button.disable()
         self.refresh()
@@ -416,9 +432,9 @@ class ReviewApp:
             self.current_image_path = None
             self.image.set_visibility(False)
             self.viewer.set_visibility(False)
-            self.empty_message.set_text("No images match this review mode")
+            self.empty_message.set_text(self.text("no_matching"))
             self.empty_message.set_visibility(True)
-            self.counter.set_text("0 images")
+            self.counter.set_text(self.count_text("image_count", 0))
             self.image_name.set_text("")
             self.prediction.set_text("")
             self.accept_button.disable()
@@ -431,9 +447,9 @@ class ReviewApp:
             self.current_image_path = None
             self.image.set_visibility(False)
             self.viewer.set_visibility(False)
-            self.empty_message.set_text("All matching labels checked")
+            self.empty_message.set_text(self.text("all_checked"))
             self.empty_message.set_visibility(True)
-            self.counter.set_text(f"{len(self.review.pending)} images")
+            self.counter.set_text(self.count_text("image_count", len(self.review.pending)))
             self.image_name.set_text("")
             self.prediction.set_text("")
             self.accept_button.disable()
@@ -462,21 +478,24 @@ class ReviewApp:
         )
         if prediction:
             label = format_annotation(
-                prediction["true_label"], prediction["predicted_label"]
+                prediction["true_label"], prediction["predicted_label"], self.language
             )
         else:
             manual_label = str(row.get("manual_label") or "").strip()
             predicted_label = str(row.get("class") or "").strip()
             if manual_label and not predicted_label:
-                label = format_annotation(manual_label, "")
+                label = format_annotation(manual_label, "", self.language)
             elif manual_label:
-                label = f"🏷️ Predicted: {display_label(predicted_label)}"
+                heading = i18n.default_catalogue().translate(
+                    self.language, "annotation.predicted"
+                )
+                label = f"🏷️ {heading}: {display_label(predicted_label, self.language)}"
             else:
-                label = format_annotation("", predicted_label)
+                label = format_annotation("", predicted_label, self.language)
         self.prediction.set_text(label)
         self.empty_message.set_visibility(self.current_image_path is None)
         if self.current_image_path is None:
-            self.empty_message.set_text("Image file not found")
+            self.empty_message.set_text(self.text("image_not_found"))
             self.image.set_visibility(False)
             self.viewer.set_visibility(False)
         else:
@@ -492,12 +511,13 @@ class ReviewApp:
                         prediction,
                         self.display_size,
                         self.zoom_scale,
+                        language=self.language,
                     )
                 )
                 self.image.set_visibility(True)
                 self.viewer.set_visibility(True)
             except (OSError, ValueError) as error:
-                self.empty_message.set_text(f"Cannot open image: {error}")
+                self.empty_message.set_text(self.text("cannot_open", error=str(error)))
                 self.empty_message.set_visibility(True)
                 self.image.set_visibility(False)
                 self.viewer.set_visibility(False)
@@ -582,7 +602,7 @@ class ReviewApp:
             self.review.save()
         except (OSError, RuntimeError) as error:
             row["box"] = previous_box
-            ui.notify(f"Box not saved: {error}", type="negative")
+            ui.notify(self.text("box_not_saved", error=str(error)), type="negative")
             self.refresh()
             return
         self.box_history.append((self.current_index, previous_box))
@@ -624,7 +644,7 @@ class ReviewApp:
         try:
             self.review.choose(label)
         except (OSError, RuntimeError) as error:
-            ui.notify(f"Label not saved: {error}", type="negative")
+            ui.notify(self.text("label_not_saved", error=str(error)), type="negative")
         self.refresh()
 
     def accept(self):
@@ -633,7 +653,7 @@ class ReviewApp:
             prediction = self.prediction_for_row(row)
             label = prediction["predicted_label"] if prediction else row["class"]
             if not label.strip():
-                ui.notify("No prediction yet; choose a label instead", type="warning")
+                ui.notify(self.text("no_prediction"), type="warning")
                 return
             self.choose_label(label)
 
@@ -649,7 +669,7 @@ class ReviewApp:
             return
         label = self.manual_label_for_row(self.review.rows[self.current_index])
         if not label:
-            ui.notify("No manual label to keep", type="warning")
+            ui.notify(self.text("no_manual"), type="warning")
             return
         self.choose_label(label)
 
@@ -661,7 +681,7 @@ class ReviewApp:
         try:
             self.review.undo()
         except (OSError, RuntimeError) as error:
-            ui.notify(f"Label undo failed: {error}", type="negative")
+            ui.notify(self.text("label_undo_failed", error=str(error)), type="negative")
         self.refresh()
 
     async def confirm_remove_irrelevant(self):
@@ -669,44 +689,43 @@ class ReviewApp:
             return
         candidates = non_game_images(self.review.rows, IRRELEVANT_KEEP_SPECIES)
         if not candidates:
-            ui.notify("No irrelevant human-labelled images to remove")
+            ui.notify(self.text("no_irrelevant"))
             return
         counts = Counter(candidates.values())
         with (
             ui.dialog().props("persistent") as dialog,
             ui.card().classes("w-full max-w-xl"),
         ):
-            ui.label("Remove irrelevant images?").classes("text-lg font-semibold")
+            ui.label(self.text("remove_question")).classes("text-lg font-semibold")
             ui.table(
                 columns=[
                     {
                         "name": "class",
-                        "label": "Class",
-                        "field": "class",
+                        "label": self.text("class"),
+                        "field": "display_class",
                         "align": "left",
                     },
-                    {"name": "images", "label": "Images to delete", "field": "images"},
+                    {"name": "images", "label": self.text("images_to_delete"), "field": "images"},
                 ],
                 rows=[
-                    {"class": label, "images": count}
+                    {
+                        "class": label,
+                        "display_class": species_name(label, self.language),
+                        "images": count,
+                    }
                     for label, count in sorted(counts.items())
                 ],
                 row_key="class",
                 pagination={"rowsPerPage": 0},
             ).props("dense flat hide-bottom").classes("w-full max-h-80 overflow-auto")
-            ui.label(
-                "Unlabelled images, bird labels, and squirrel labels are kept. Unknown and none labels are included."
-            ).classes("max-w-md")
-            ui.label(
-                f"{len(candidates)} original images and their annotations will be permanently deleted. "
-                "Matching CSV rows will be removed after backups are saved. Deleted paths will be logged."
-            ).classes("max-w-md")
+            ui.label(self.text("cleanup_explanation")).classes("max-w-md")
+            ui.label(self.count_text("cleanup_warning", len(candidates))).classes("max-w-md")
             with ui.row().classes("w-full justify-end"):
                 ui.button(
-                    "Cancel", icon="close", on_click=lambda: dialog.submit(False)
+                    self.text("cancel"), icon="close", on_click=lambda: dialog.submit(False)
                 ).props("flat no-caps")
                 ui.button(
-                    f"Delete {len(candidates)} images",
+                    self.count_text("delete_images", len(candidates)),
                     icon="delete",
                     color="negative",
                     on_click=lambda: dialog.submit(True),
@@ -717,7 +736,7 @@ class ReviewApp:
                 dialog.clear()
                 with dialog, ui.card():
                     ui.spinner()
-                    ui.label("Removing irrelevant images...")
+                    ui.label(self.text("removing"))
                 dialog.open()
                 await self.remove_empty(keep_species=IRRELEVANT_KEEP_SPECIES)
         finally:
@@ -741,7 +760,7 @@ class ReviewApp:
             updated_review.set_excluded_true_labels(self.review.excluded_true_labels)
             updated_review.set_mode(self.review.mode)
         except (OSError, RuntimeError, ValueError) as error:
-            ui.notify(f"Cleanup failed: {error}", type="negative")
+            ui.notify(self.text("cleanup_failed", error=str(error)), type="negative")
             return
         self.review = updated_review
         self.box_history.clear()
@@ -749,10 +768,11 @@ class ReviewApp:
         self.image_size = None
         self.undo_box_button.disable()
         self.refresh()
-        description = (
-            "outside the keep list" if keep_species is not None else f"labelled {label}"
-        )
-        ui.notify(f"Removed {count} images {description}", type="positive")
+        key = "removed_outside" if keep_species is not None else "removed_labelled"
+        values = {} if keep_species is not None else {
+            "label": species_name(label, self.language)
+        }
+        ui.notify(self.count_text(key, count, **values), type="positive")
 
     def undo_box(self):
         if not self.box_history:
@@ -765,7 +785,7 @@ class ReviewApp:
             self.review.save()
         except (OSError, RuntimeError) as error:
             row["box"] = current_box
-            ui.notify(f"Box undo failed: {error}", type="negative")
+            ui.notify(self.text("box_undo_failed", error=str(error)), type="negative")
             return
         self.box_history.pop()
         if not self.box_history:

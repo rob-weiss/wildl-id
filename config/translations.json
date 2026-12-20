@@ -1,4 +1,249 @@
 {
+  "review.title": {
+    "en-GB": "Wildlife label review",
+    "de": "Wildtierbilder prüfen",
+    "swabian": "Wildtierbilder prüafa"
+  },
+  "review.data_unavailable": {
+    "en-GB": "Review data unavailable",
+    "de": "Prüfdaten nicht verfügbar",
+    "swabian": "Prüfdaten net verfügbar"
+  },
+  "review.no_validation": {
+    "en-GB": "No validation run found",
+    "de": "Kein Validierungslauf gefunden"
+  },
+  "review.mode": {
+    "en-GB": "Review mode",
+    "de": "Prüfmodus",
+    "swabian": "Prüfmodus"
+  },
+  "review.mode_unseen": {
+    "en-GB": "Unseen",
+    "de": "Ungesehen",
+    "swabian": "No net gseha"
+  },
+  "review.mode_incorrect": {
+    "en-GB": "Latest model incorrect",
+    "de": "Neueste Modellfehler",
+    "swabian": "Neischte Modellfehler"
+  },
+  "review.zoom_in": {
+    "en-GB": "Zoom in",
+    "de": "Vergrößern",
+    "swabian": "Größer macha"
+  },
+  "review.zoom_out": {
+    "en-GB": "Zoom out",
+    "de": "Verkleinern",
+    "swabian": "Kloiner macha"
+  },
+  "review.fit": {
+    "en-GB": "Fit image",
+    "de": "Bild einpassen",
+    "swabian": "Bild eipassa"
+  },
+  "review.focus": {
+    "en-GB": "Focus",
+    "de": "Fokus",
+    "swabian": "Fokus"
+  },
+  "review.focus_subject": {
+    "en-GB": "Focus subject",
+    "de": "Motiv fokussieren",
+    "swabian": "Motiv fokussiara"
+  },
+  "review.focus_shortcut": {
+    "en-GB": "Focus subject [Z]",
+    "de": "Motiv fokussieren [Z]",
+    "swabian": "Motiv fokussiara [Z]"
+  },
+  "review.box": {
+    "en-GB": "Box",
+    "de": "Rahmen",
+    "swabian": "Rahma"
+  },
+  "review.pan": {
+    "en-GB": "Pan",
+    "de": "Verschieben",
+    "swabian": "Verschieba"
+  },
+  "review.accept": {
+    "en-GB": "Accept prediction",
+    "de": "Vorhersage übernehmen",
+    "swabian": "Vorhersag übernehma"
+  },
+  "review.keep_manual": {
+    "en-GB": "Keep manual label",
+    "de": "Manuelle Beschriftung behalten",
+    "swabian": "Manuelle Beschriftung bhalta"
+  },
+  "review.undo_label": {
+    "en-GB": "Undo label",
+    "de": "Beschriftung rückgängig",
+    "swabian": "Beschriftung rückgängig"
+  },
+  "review.undo_box": {
+    "en-GB": "Undo box",
+    "de": "Rahmen rückgängig",
+    "swabian": "Rahma rückgängig"
+  },
+  "review.remove_irrelevant": {
+    "en-GB": "Remove irrelevant",
+    "de": "Irrelevante entfernen",
+    "swabian": "Irrelevante entferna"
+  },
+  "review.labels": {
+    "en-GB": "Labels",
+    "de": "Beschriftungen",
+    "swabian": "Beschriftunga"
+  },
+  "review.other_label": {
+    "en-GB": "Other label",
+    "de": "Andere Beschriftung",
+    "swabian": "Andere Beschriftung"
+  },
+  "review.save_label": {
+    "en-GB": "Save label",
+    "de": "Beschriftung speichern",
+    "swabian": "Beschriftung speichera"
+  },
+  "review.no_matching": {
+    "en-GB": "No images match this review mode",
+    "de": "Keine Bilder für diesen Prüfmodus",
+    "swabian": "Koine Bilder für den Prüfmodus"
+  },
+  "review.all_checked": {
+    "en-GB": "All matching labels checked",
+    "de": "Alle passenden Beschriftungen geprüft",
+    "swabian": "Alle passenda Beschriftunga prüaft"
+  },
+  "review.image_count": {
+    "en-GB": {
+      "one": "{count} image",
+      "other": "{count} images"
+    },
+    "de": {
+      "one": "{count} Bild",
+      "other": "{count} Bilder"
+    },
+    "swabian": {
+      "one": "{count} Bild",
+      "other": "{count} Bilder"
+    }
+  },
+  "review.image_not_found": {
+    "en-GB": "Image file not found",
+    "de": "Bilddatei nicht gefunden",
+    "swabian": "Bilddatei net gfunda"
+  },
+  "review.cannot_open": {
+    "en-GB": "Cannot open image: {error}",
+    "de": "Bild kann nicht geöffnet werden: {error}",
+    "swabian": "Bild ka net geöffnet werda: {error}"
+  },
+  "review.box_not_saved": {
+    "en-GB": "Box not saved: {error}",
+    "de": "Rahmen nicht gespeichert: {error}",
+    "swabian": "Rahma net gspeichert: {error}"
+  },
+  "review.label_not_saved": {
+    "en-GB": "Label not saved: {error}",
+    "de": "Beschriftung nicht gespeichert: {error}",
+    "swabian": "Beschriftung net gspeichert: {error}"
+  },
+  "review.no_prediction": {
+    "en-GB": "No prediction yet; choose a label instead",
+    "de": "Noch keine Vorhersage; bitte eine Beschriftung wählen",
+    "swabian": "No koine Vorhersag; bitte a Beschriftung wähla"
+  },
+  "review.no_manual": {
+    "en-GB": "No manual label to keep",
+    "de": "Keine manuelle Beschriftung vorhanden",
+    "swabian": "Koine manuelle Beschriftung da"
+  },
+  "review.label_undo_failed": {
+    "en-GB": "Label undo failed: {error}",
+    "de": "Beschriftung konnte nicht rückgängig gemacht werden: {error}"
+  },
+  "review.no_irrelevant": {
+    "en-GB": "No irrelevant human-labelled images to remove",
+    "de": "Keine irrelevanten manuell beschrifteten Bilder zum Entfernen vorhanden"
+  },
+  "review.remove_question": {
+    "en-GB": "Remove irrelevant images?",
+    "de": "Irrelevante Bilder entfernen?"
+  },
+  "review.class": {
+    "en-GB": "Class",
+    "de": "Klasse",
+    "swabian": "Klass"
+  },
+  "review.images_to_delete": {
+    "en-GB": "Images to delete",
+    "de": "Zu löschende Bilder"
+  },
+  "review.cleanup_explanation": {
+    "en-GB": "Unlabelled images, bird labels, and squirrel labels are kept. Unknown and none labels are included.",
+    "de": "Unbeschriftete Bilder sowie Vogel- und Eichhörnchen-Beschriftungen bleiben erhalten. Die Beschriftungen unbekannt und keine sind eingeschlossen."
+  },
+  "review.cleanup_warning": {
+    "en-GB": {
+      "one": "{count} original image and its annotations will be permanently deleted. Matching CSV rows will be removed after backups are saved. Deleted paths will be logged.",
+      "other": "{count} original images and their annotations will be permanently deleted. Matching CSV rows will be removed after backups are saved. Deleted paths will be logged."
+    },
+    "de": {
+      "one": "{count} Originalbild und seine Annotationen werden unwiderruflich gelöscht. Zugehörige CSV-Zeilen werden nach einer Sicherung entfernt. Gelöschte Pfade werden protokolliert.",
+      "other": "{count} Originalbilder und ihre Annotationen werden unwiderruflich gelöscht. Zugehörige CSV-Zeilen werden nach einer Sicherung entfernt. Gelöschte Pfade werden protokolliert."
+    }
+  },
+  "review.cancel": {
+    "en-GB": "Cancel",
+    "de": "Abbrechen",
+    "swabian": "Abbrecha"
+  },
+  "review.delete_images": {
+    "en-GB": {
+      "one": "Delete {count} image",
+      "other": "Delete {count} images"
+    },
+    "de": {
+      "one": "{count} Bild löschen",
+      "other": "{count} Bilder löschen"
+    }
+  },
+  "review.removing": {
+    "en-GB": "Removing irrelevant images...",
+    "de": "Irrelevante Bilder werden entfernt..."
+  },
+  "review.cleanup_failed": {
+    "en-GB": "Cleanup failed: {error}",
+    "de": "Bereinigung fehlgeschlagen: {error}"
+  },
+  "review.removed_outside": {
+    "en-GB": {
+      "one": "Removed {count} image outside the keep list",
+      "other": "Removed {count} images outside the keep list"
+    },
+    "de": {
+      "one": "{count} Bild außerhalb der Behalten-Liste entfernt",
+      "other": "{count} Bilder außerhalb der Behalten-Liste entfernt"
+    }
+  },
+  "review.removed_labelled": {
+    "en-GB": {
+      "one": "Removed {count} image labelled {label}",
+      "other": "Removed {count} images labelled {label}"
+    },
+    "de": {
+      "one": "{count} Bild mit Beschriftung {label} entfernt",
+      "other": "{count} Bilder mit Beschriftung {label} entfernt"
+    }
+  },
+  "review.box_undo_failed": {
+    "en-GB": "Box undo failed: {error}",
+    "de": "Rahmen konnte nicht rückgängig gemacht werden: {error}"
+  },
   "language.label": {
     "en-GB": "Language",
     "de": "Sprache",

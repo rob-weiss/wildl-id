@@ -1174,7 +1174,75 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(factory.call_count, 0)
         for call_args in factory.call_args_list:
             self.assertEqual(call_args.args, (self.csv_path,))
-            self.assertEqual(call_args.kwargs, {"image_base_url": base_url})
+            self.assertEqual(
+                call_args.kwargs, {"image_base_url": base_url, "language": "en-GB"}
+            )
+
+    async def test_review_page_uses_each_browser_language_and_preserves_mode_values(self):
+        self.write_valid_review_data()
+        with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
+            async with self.http_client() as english:
+                async with httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=web_app.app),
+                    base_url="http://test",
+                ) as german:
+                    await german.post("/language/de")
+                    for client, heading, mode_label, unseen, latest, empty, zoom, fox in (
+                        (english, "Wildlife label review", "Review mode", "Unseen",
+                         "Latest model incorrect", "No images match this review mode",
+                         "Zoom in", "fox"),
+                        (german, "Wildtierbilder prüfen", "Prüfmodus", "Ungesehen",
+                         "Neueste Modellfehler", "Keine Bilder für diesen Prüfmodus",
+                         "Vergrößern", "Fuchs"),
+                    ):
+                        user = User(client)
+                        await user.open("/review")
+                        await user.should_see(heading)
+                        await user.should_see(fox)
+                        mode = next(iter(user.find(kind=ui.select, content=mode_label).elements))
+                        options = (
+                            {item: item for item in mode.options}
+                            if isinstance(mode.options, list) else mode.options
+                        )
+                        self.assertEqual(options, {
+                            "Unseen": unseen, "Latest model incorrect": latest,
+                        })
+                        zoom_button = next(
+                            button for button in user.find(kind=ui.button).elements
+                            if button.props.get("icon") == "zoom_in"
+                        )
+                        self.assertEqual(zoom_button.props["aria-label"], zoom)
+                        mode.set_value("Latest model incorrect")
+                        await user.should_see(empty)
+                        await user.should_see("Exclude true labels")
+
+    async def test_swabian_cleanup_keeps_full_german_safety_warning_and_can_cancel(self):
+        self.write_valid_review_data()
+        self.write_csv(
+            ["location_id", "image_file", "class", "manual_label"],
+            [{"location_id": "camera1", "image_file": "photo.png",
+              "class": "fox", "manual_label": "cat"}],
+        )
+        image = self.root / "images" / "camera1_photo.png"
+        with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
+            async with self.http_client() as client:
+                await client.post("/language/swabian")
+                user = User(client)
+                await user.open("/review")
+                await user.should_see("Wildtierbilder prüafa")
+                user.find("Irrelevante entferna").click()
+                await user.should_see("Irrelevante Bilder entfernen?")
+                await user.should_see(
+                    "1 Originalbild und seine Annotationen werden unwiderruflich gelöscht. "
+                    "Zugehörige CSV-Zeilen werden nach einer Sicherung entfernt. "
+                    "Gelöschte Pfade werden protokolliert."
+                )
+                table = next(iter(user.find(kind=ui.table).elements))
+                self.assertEqual(table.rows[0]["class"], "cat")
+                self.assertEqual(table.rows[0]["display_class"], "Katz")
+                user.find("Abbrecha").click()
+                self.assertTrue(image.exists())
+                self.assertIn("cat", self.csv_path.read_text(encoding="utf-8"))
 
     async def test_review_viewer_prefers_local_image_when_cloud_url_is_configured(self):
         self.write_valid_review_data()
@@ -1186,8 +1254,10 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         created_reviewers = []
         review_app_class = web_app.ReviewApp
 
-        def create_reviewer(csv_path, image_base_url=None):
-            reviewer = review_app_class(csv_path, image_base_url=image_base_url)
+        def create_reviewer(csv_path, image_base_url=None, language="en-GB"):
+            reviewer = review_app_class(
+                csv_path, image_base_url=image_base_url, language=language
+            )
             created_reviewers.append(reviewer)
             return reviewer
 
@@ -1228,7 +1298,9 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             user.find(marker="navigation-toggle").click()
             self.assertEqual(toggle.props.get("icon"), "chevron_right")
             mode = next(iter(user.find(kind=ui.select, content="Review mode").elements))
-            self.assertEqual(mode.options, ["Unseen", "Latest model incorrect"])
+            self.assertEqual(mode.options, {
+                "Unseen": "Unseen", "Latest model incorrect": "Latest model incorrect"
+            })
 
     async def test_page_shows_missing_csv_error(self):
         async with self.app_user("/review") as user:

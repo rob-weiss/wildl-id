@@ -316,10 +316,10 @@ class RemoveEmptyImagesTests(unittest.TestCase):
                 self.assertEqual(
                     table.call_args.kwargs["rows"],
                     [
-                        {"class": "cat", "images": 1},
-                        {"class": "dog", "images": 1},
-                        {"class": "none", "images": 2},
-                        {"class": "unknown", "images": 1},
+                        {"class": "cat", "display_class": "cat", "images": 1},
+                        {"class": "dog", "display_class": "dog", "images": 1},
+                        {"class": "none", "display_class": "none", "images": 2},
+                        {"class": "unknown", "display_class": "unknown", "images": 1},
                     ],
                 )
                 self.assertEqual(

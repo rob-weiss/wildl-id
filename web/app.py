@@ -318,14 +318,18 @@ def notification_image(filename: str):
 
 def build_review_page(csv_path: Path = DEFAULT_CSV) -> None:
     add_brand_logo()
+    language = current_language()
     try:
         reviewer = ReviewApp(
             csv_path,
             image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
+            language=language,
         )
         reviewer.build()
     except (OSError, ValueError, csv.Error) as error:
-        ui.label("Review data unavailable").classes("text-lg font-semibold")
+        ui.label(i18n.default_catalogue().translate(
+            language, "review.data_unavailable"
+        )).classes("text-lg font-semibold")
         ui.label(str(error))
         return
 

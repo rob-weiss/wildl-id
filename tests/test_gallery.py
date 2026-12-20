@@ -51,6 +51,16 @@ def names(rows):
 
 
 class ViewerOverlayTests(unittest.TestCase):
+    def test_viewer_overlay_uses_selected_language(self):
+        row = {
+            "class": "fox", "manual_label": "wild boar",
+            "box": "[0.5, 0.5, 0.4, 0.4]",
+        }
+        overlay = gallery.viewer_overlay_svg(row, (640, 480), (640, 480), language="de")
+        self.assertIn("Wildschwein", overlay)
+        self.assertIn("Fuchs", overlay)
+        self.assertIn("Vorhergesagt", overlay)
+
     def test_viewer_overlay_aligns_label_to_responsive_box_stroke(self):
         image_size = (640, 480)
         frame_size = (488.24, 366.18)
