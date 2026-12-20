@@ -1,4 +1,469 @@
 {
+  "forecast.error_camera_locations": {
+    "en-GB": "Camera locations unavailable",
+    "de": "Kamerastandorte nicht verfügbar"
+  },
+  "forecast.error_poisson_model": {
+    "en-GB": "Trained Poisson model unavailable or incompatible",
+    "de": "Trainiertes Poisson-Modell nicht verfügbar oder inkompatibel"
+  },
+  "forecast.error_activity_model": {
+    "en-GB": "Trained activity model unavailable or incompatible",
+    "de": "Trainiertes Aktivitätsmodell nicht verfügbar oder inkompatibel"
+  },
+  "forecast.error_future_observations": {
+    "en-GB": "Model uses observations after the forecast origin",
+    "de": "Das Modell verwendet Beobachtungen nach dem Vorhersagebeginn"
+  },
+  "forecast.error_camera_not_configured": {
+    "en-GB": "Camera is not configured in the trained model",
+    "de": "Die Kamera ist im trainierten Modell nicht konfiguriert"
+  },
+  "forecast.error_unfinished_hour": {
+    "en-GB": "Recent observation coverage includes an unfinished hour",
+    "de": "Die jüngste Beobachtungsabdeckung enthält eine noch nicht abgeschlossene Stunde"
+  },
+  "forecast.error_invalid_observations": {
+    "en-GB": "Camera observations are missing or invalid",
+    "de": "Kamerabeobachtungen fehlen oder sind ungültig"
+  },
+  "forecast.error_insufficient_coverage": {
+    "en-GB": "Seven days of camera observation coverage are unavailable",
+    "de": "Sieben Tage Kamera-Beobachtungsabdeckung sind nicht verfügbar"
+  },
+  "forecast.error_no_recent_records": {
+    "en-GB": "No recent camera records in the past seven days",
+    "de": "Keine aktuellen Kameraeinträge in den letzten sieben Tagen"
+  },
+  "forecast.error_incomplete_coverage": {
+    "en-GB": "Recent observation coverage is incomplete",
+    "de": "Die jüngste Beobachtungsabdeckung ist unvollständig"
+  },
+  "forecast.error_invalid_activity": {
+    "en-GB": "Model produced invalid activity values",
+    "de": "Das Modell hat ungültige Aktivitätswerte erzeugt"
+  },
+  "forecast.evaluation": {
+    "en-GB": "Held-out Brier skill {skill}% versus constant baseline; {windows} positive windows",
+    "de": "Brier-Skill {skill}% gegenüber konstanter Basis; {windows} positive Zeitfenster"
+  },
+  "forecast.no_evaluation": {
+    "en-GB": "No held-out evaluation available",
+    "de": "Keine Bewertung auf zurückgehaltenen Daten verfügbar"
+  },
+  "forecast.history_used": {
+    "en-GB": "Recent activity used where development tests supported it",
+    "de": "Jüngste Aktivität verwendet, wo Entwicklungstests dies stützen"
+  },
+  "forecast.history_unused": {
+    "en-GB": "Environmental/calendar model; no recent activity adjustment",
+    "de": "Umwelt-/Kalendermodell; keine Anpassung durch jüngste Aktivität"
+  },
+  "forecast.coverage_assumed": {
+    "en-GB": "historical camera uptime is unverified",
+    "de": "historische Kamera-Betriebszeit ist nicht überprüft"
+  },
+  "forecast.weather_calendar": {
+    "en-GB": "Weather unavailable; calendar, sun and moon fallback used",
+    "de": "Wetter nicht verfügbar; Ersatzmodell mit Kalender, Sonne und Mond verwendet"
+  },
+  "forecast.weather_recent-history": {
+    "en-GB": "Weather unavailable; affected species use recent history",
+    "de": "Wetter nicht verfügbar; betroffene Tierarten verwenden den jüngsten Verlauf"
+  },
+  "forecast.method_encounter": {
+    "en-GB": "Exploratory encounter forecast (local CPU model)",
+    "de": "Explorative Begegnungsvorhersage (lokales CPU-Modell)"
+  },
+  "forecast.method_recent": {
+    "en-GB": "Recent-history forecast (no trained model installed)",
+    "de": "Vorhersage aus dem jüngsten Verlauf (kein trainiertes Modell installiert)"
+  },
+  "forecast.method_trained": {
+    "en-GB": "Exploratory forecast (trained model where supported)",
+    "de": "Explorative Vorhersage (trainiertes Modell, sofern unterstützt)"
+  },
+  "forecast.explain_encounter_families": {
+    "en-GB": "Classical models, not a neural network. Gradient-boosted trees combine small decision trees to learn nonlinear patterns; logistic regression learns smoother patterns. Sparse species can use a constant probability. Each chart names the model actually used, including fallbacks. Inference runs locally on CPU, not the AI HAT.",
+    "de": "Klassische Modelle, kein neuronales Netz. Gradient-Boosting kombiniert kleine Entscheidungsbäume, um nichtlineare Muster zu lernen; logistische Regression lernt glattere Muster. Bei seltenen Arten kann eine konstante Wahrscheinlichkeit verwendet werden. Jedes Diagramm nennt das tatsächlich verwendete Modell einschließlich Ersatzverfahren. Die Berechnung läuft lokal auf der CPU, nicht auf dem AI HAT."
+  },
+  "forecast.explain_encounter_training": {
+    "en-GB": "Labelled historical photos are grouped into visits using a 30-minute gap. Models learn whether a visit starts in each three-hour window. Rolling chronological development checks select models per species. Calibration adjusts probabilities when data support it. The final test period is reserved for evaluation, not fitting or selection. Opening this page does not retrain models.",
+    "de": "Beschriftete historische Fotos werden mit einem Abstand von 30 Minuten zu Besuchen gruppiert. Die Modelle lernen, ob in jedem Dreistundenfenster ein Besuch beginnt. Fortlaufende chronologische Entwicklungsprüfungen wählen Modelle je Tierart aus. Eine Kalibrierung passt Wahrscheinlichkeiten an, sofern die Daten es erlauben. Der abschließende Testzeitraum dient nur der Bewertung, nicht dem Training oder der Auswahl. Das Öffnen dieser Seite trainiert keine Modelle erneut."
+  },
+  "forecast.explain_encounter_inputs": {
+    "en-GB": "Weather models use forecast temperature, humidity, rain, wind, pressure and other available weather inputs alongside time, season, sun and moon. Recent activity is used only where development checks support it and camera coverage is sufficient; unknown coverage is not treated as zero activity.",
+    "de": "Wettermodelle verwenden vorhergesagte Temperatur, Luftfeuchtigkeit, Regen, Wind, Luftdruck und weitere verfügbare Wetterdaten sowie Zeit, Jahreszeit, Sonne und Mond. Jüngste Aktivität wird nur verwendet, wenn Entwicklungsprüfungen dies stützen und die Kameraabdeckung ausreicht; unbekannte Abdeckung gilt nicht als Aktivität null."
+  },
+  "forecast.explain_encounter_fallbacks": {
+    "en-GB": "No recent detections does not force zero chance. Missing weather switches to calendar, sun and moon models. Constant models give a fixed chance rather than responding to weather. Predictions assume an operating camera. Three-hour windows start hourly and overlap; do not add their probabilities.",
+    "de": "Fehlende jüngste Sichtungen erzwingen keine Wahrscheinlichkeit von null. Bei fehlenden Wetterdaten werden Modelle mit Kalender, Sonne und Mond verwendet. Konstante Modelle liefern eine feste Wahrscheinlichkeit statt auf Wetter zu reagieren. Die Vorhersagen setzen eine funktionierende Kamera voraus. Dreistundenfenster beginnen stündlich und überlappen sich; ihre Wahrscheinlichkeiten dürfen nicht addiert werden."
+  },
+  "forecast.explain_encounter_reliability": {
+    "en-GB": "Held-out Brier skill compares the deployed policy with a constant-probability baseline; negative skill means worse performance. This comparison does not automatically replace deployed models. Missing historical camera-uptime records and sparse visits limit reliability. The best-location table compares each species' peak probability across cameras.",
+    "de": "Der Brier-Skill auf zurückgehaltenen Daten vergleicht das eingesetzte Verfahren mit einer konstanten Basiswahrscheinlichkeit; ein negativer Wert bedeutet eine schlechtere Leistung. Dieser Vergleich ersetzt eingesetzte Modelle nicht automatisch. Fehlende historische Kamera-Betriebszeiten und wenige Besuche begrenzen die Zuverlässigkeit. Die Standorttabelle vergleicht die höchste Wahrscheinlichkeit jeder Art zwischen Kameras."
+  },
+  "forecast.encounter_description": {
+    "en-GB": "Chance of at least one grouped wildlife visit in each three-hour window. Windows start hourly and overlap; do not add their probabilities.",
+    "de": "Wahrscheinlichkeit für mindestens einen gruppierten Wildtierbesuch in jedem Dreistundenfenster. Die Fenster beginnen stündlich und überlappen sich; ihre Wahrscheinlichkeiten dürfen nicht addiert werden."
+  },
+  "forecast.encounter_inputs": {
+    "en-GB": "Models learn time, season, sun, moon and weather; recent activity adjusts predictions only where development tests support it. Quiet cameras can still receive forecasts.",
+    "de": "Die Modelle lernen Zeit, Jahreszeit, Sonne, Mond und Wetter; jüngste Aktivität passt Vorhersagen nur an, wenn Entwicklungstests dies stützen. Auch für ruhige Kameras sind Vorhersagen möglich."
+  },
+  "forecast.explain_recent_families": {
+    "en-GB": "No fitted model is installed; forecasts use the seven-day same-hour average.",
+    "de": "Kein trainiertes Modell ist installiert; Vorhersagen verwenden den Durchschnitt derselben Stunde der letzten sieben Tage."
+  },
+  "forecast.explain_legacy_families": {
+    "en-GB": "Legacy Poisson regression estimates hourly image activity where supported. Unsupported species or cameras use the seven-day same-hour average. Each chart names the actual method.",
+    "de": "Die ältere Poisson-Regression schätzt, sofern unterstützt, die stündliche Bildaktivität. Nicht unterstützte Tierarten oder Kameras verwenden den Durchschnitt derselben Stunde der letzten sieben Tage. Jedes Diagramm nennt die tatsächlich verwendete Methode."
+  },
+  "forecast.explain_relative_training": {
+    "en-GB": "Recent-history averages use recorded hourly image counts from the preceding seven days. Installed Poisson models use historical counts, time and supported environmental features. Opening this page does not retrain models.",
+    "de": "Die Durchschnittswerte des jüngsten Verlaufs nutzen aufgezeichnete stündliche Bildzahlen der letzten sieben Tage. Installierte Poisson-Modelle verwenden historische Zahlen, Zeit und unterstützte Umweltmerkmale. Das Öffnen dieser Seite trainiert keine Modelle erneut."
+  },
+  "forecast.explain_relative_inputs": {
+    "en-GB": "Recent image activity and time of day determine averages. Trained models also use season, sun, moon and weather where supported. Complete uploads and camera operation are assumed.",
+    "de": "Jüngste Bildaktivität und Tageszeit bestimmen die Durchschnittswerte. Trainierte Modelle verwenden, soweit unterstützt, auch Jahreszeit, Sonne, Mond und Wetter. Vollständige Uploads und Kamerabetrieb werden vorausgesetzt."
+  },
+  "forecast.explain_relative_fallbacks": {
+    "en-GB": "Missing weather switches affected species to recent-history averages. Percentages compare predicted activity with this camera and species' busiest recorded hour; they are not encounter probabilities and may exceed 100%.",
+    "de": "Bei fehlenden Wetterdaten verwenden betroffene Tierarten Durchschnittswerte des jüngsten Verlaufs. Die Prozentwerte vergleichen die vorhergesagte Aktivität mit der aktivsten aufgezeichneten Stunde dieser Kamera und Tierart; sie sind keine Begegnungswahrscheinlichkeiten und können 100 % überschreiten."
+  },
+  "forecast.explain_relative_reliability": {
+    "en-GB": "Different camera baselines prevent absolute activity comparisons. Camera placement, settings and multiple images per visit affect these legacy forecasts. No recent sightings is not proof of future absence.",
+    "de": "Unterschiedliche Kamera-Ausgangswerte verhindern absolute Aktivitätsvergleiche. Kameraposition, Einstellungen und mehrere Bilder pro Besuch beeinflussen diese älteren Vorhersagen. Fehlende jüngste Sichtungen beweisen keine künftige Abwesenheit."
+  },
+  "forecast.encounter_ranking": {
+    "en-GB": "Ranked by the highest three-hour encounter chance for each species, using the same probability scale across cameras.",
+    "de": "Sortiert nach der höchsten Dreistunden-Begegnungswahrscheinlichkeit jeder Tierart auf derselben Wahrscheinlichkeitsskala für alle Kameras."
+  },
+  "forecast.encounter_overall": {
+    "en-GB": "Overall ranking uses mean predicted encounter chance across species and hourly windows. It is not a joint probability or a visit count. Historical camera coverage may be assumed; predictions remain exploratory.",
+    "de": "Die Gesamtrangfolge verwendet die mittlere vorhergesagte Begegnungswahrscheinlichkeit über Tierarten und stündliche Zeitfenster. Sie ist weder eine gemeinsame Wahrscheinlichkeit noch eine Anzahl von Besuchen. Historische Kameraabdeckung kann angenommen sein; Vorhersagen bleiben explorativ."
+  },
+  "forecast.overall_unavailable": {
+    "en-GB": "Overall predicted camera activity: unavailable",
+    "de": "Gesamte vorhergesagte Kameraaktivität: nicht verfügbar"
+  },
+  "forecast.overall_encounter": {
+    "en-GB": "Highest mean encounter chance",
+    "de": "Höchste mittlere Begegnungswahrscheinlichkeit"
+  },
+  "forecast.overall_activity": {
+    "en-GB": "Overall predicted camera activity",
+    "de": "Gesamte vorhergesagte Kameraaktivität"
+  },
+  "forecast.combined_window": {
+    "en-GB": "Best combined window",
+    "de": "Bestes gemeinsames Zeitfenster"
+  },
+  "forecast.combined_hour": {
+    "en-GB": "Combined busiest hour",
+    "de": "Gemeinsam aktivste Stunde"
+  },
+  "forecast.overall_detail": {
+    "en-GB": "{overall}: {location}\n{label}: {window}",
+    "de": "{overall}: {location}\n{label}: {window}"
+  },
+  "forecast.highest_encounter": {
+    "en-GB": "Highest encounter chance among locations",
+    "de": "Höchste Begegnungswahrscheinlichkeit unter den Standorten"
+  },
+  "forecast.highest_relative": {
+    "en-GB": "Highest relative peak among available locations",
+    "de": "Höchster relativer Höchstwert unter den verfügbaren Standorten"
+  },
+  "forecast.three_hour_window": {
+    "en-GB": "Best three-hour window",
+    "de": "Bestes Dreistundenfenster"
+  },
+  "forecast.bar_scale": {
+    "en-GB": "Bar fill stops at 100%; relative activity may exceed 100%.",
+    "de": "Der Balken endet bei 100 %; die relative Aktivität kann 100 % überschreiten."
+  },
+  "forecast.unavailable": {
+    "en-GB": "Unavailable",
+    "de": "Nicht verfügbar",
+    "swabian": "Net verfügbar"
+  },
+  "forecast.not_available": {
+    "en-GB": "Not available",
+    "de": "Nicht verfügbar",
+    "swabian": "Net verfügbar"
+  },
+  "forecast.activity_for": {
+    "en-GB": "{activity} for {species}",
+    "de": "{activity} für {species}",
+    "swabian": "{activity} für {species}"
+  },
+  "forecast.no_positive": {
+    "en-GB": "No positive forecast",
+    "de": "Keine positive Vorhersage"
+  },
+  "forecast.unavailable_locations": {
+    "en-GB": "Unavailable locations: {locations}",
+    "de": "Nicht verfügbare Standorte: {locations}"
+  },
+  "forecast.summary_weather_encounter": {
+    "en-GB": "Weather unavailable for some forecasts; calendar fallback used",
+    "de": "Wetter für einige Vorhersagen nicht verfügbar; Kalender-Ersatzmodell verwendet"
+  },
+  "forecast.summary_weather_relative": {
+    "en-GB": "Weather unavailable for some forecasts; recent-history fallback used",
+    "de": "Wetter für einige Vorhersagen nicht verfügbar; Ersatzverfahren aus jüngstem Verlauf verwendet"
+  },
+  "forecast.summary_unavailable": {
+    "en-GB": "Location summary unavailable: {error}",
+    "de": "Standortübersicht nicht verfügbar: {error}"
+  },
+  "forecast.model": {
+    "en-GB": "Model: {name}",
+    "de": "Modell: {name}",
+    "swabian": "Modell: {name}"
+  },
+  "forecast.model_boosted": {
+    "en-GB": "Gradient-boosted trees",
+    "de": "Gradient-Boosting-Bäume"
+  },
+  "forecast.model_logistic": {
+    "en-GB": "Logistic regression",
+    "de": "Logistische Regression"
+  },
+  "forecast.model_constant": {
+    "en-GB": "Constant probability",
+    "de": "Konstante Wahrscheinlichkeit"
+  },
+  "forecast.model_poisson": {
+    "en-GB": "Poisson regression",
+    "de": "Poisson-Regression"
+  },
+  "forecast.model_baseline": {
+    "en-GB": "Seven-day same-hour average (fallback)",
+    "de": "Durchschnitt derselben Stunde der letzten sieben Tage (Ersatzverfahren)"
+  },
+  "forecast.model_recent-history": {
+    "en-GB": "Seven-day same-hour average",
+    "de": "Durchschnitt derselben Stunde der letzten sieben Tage"
+  },
+  "forecast.peak_encounter": {
+    "en-GB": "Peak encounter chance {value}%",
+    "de": "Höchste Begegnungswahrscheinlichkeit {value}%"
+  },
+  "forecast.best_window": {
+    "en-GB": "Best window: {window}",
+    "de": "Bestes Zeitfenster: {window}"
+  },
+  "forecast.inputs_calendar": {
+    "en-GB": "Inputs: calendar, sun and moon",
+    "de": "Eingaben: Kalender, Sonne und Mond"
+  },
+  "forecast.inputs_environment": {
+    "en-GB": "Inputs: calendar, sun, moon and weather",
+    "de": "Eingaben: Kalender, Sonne, Mond und Wetter"
+  },
+  "forecast.inputs_history": {
+    "en-GB": "Inputs: calendar, sun, moon, weather and recent activity",
+    "de": "Eingaben: Kalender, Sonne, Mond, Wetter und jüngste Aktivität"
+  },
+  "forecast.peak_relative": {
+    "en-GB": "Peak {value}% of recorded maximum",
+    "de": "Höchstwert {value}% des aufgezeichneten Maximums"
+  },
+  "forecast.activity_unavailable": {
+    "en-GB": "Activity unavailable: no recorded peak",
+    "de": "Aktivität nicht verfügbar: kein Höchstwert aufgezeichnet"
+  },
+  "forecast.busiest_window": {
+    "en-GB": "Busiest hour: {window}",
+    "de": "Aktivste Stunde: {window}"
+  },
+  "forecast.caption_recent": {
+    "en-GB": "Seven-day same-hour average",
+    "de": "Durchschnitt derselben Stunde der letzten sieben Tage"
+  },
+  "forecast.caption_no_recent": {
+    "en-GB": "No recent sightings; not proof of absence",
+    "de": "Keine jüngsten Sichtungen; kein Beweis für Abwesenheit"
+  },
+  "forecast.caption_baseline": {
+    "en-GB": "Recent-history fallback",
+    "de": "Ersatzverfahren aus jüngstem Verlauf"
+  },
+  "forecast.caption_trained": {
+    "en-GB": "Trained activity model",
+    "de": "Trainiertes Aktivitätsmodell"
+  },
+  "forecast.caption_inputs": {
+    "en-GB": "Inputs: {inputs}",
+    "de": "Eingaben: {inputs}"
+  },
+  "forecast.environment_moon": {
+    "en-GB": "moon",
+    "de": "Mond"
+  },
+  "forecast.environment_weather": {
+    "en-GB": "weather",
+    "de": "Wetter"
+  },
+  "forecast.caption_above_peak": {
+    "en-GB": "Above the recorded peak",
+    "de": "Über dem aufgezeichneten Höchstwert"
+  },
+  "forecast.next_24": {
+    "en-GB": "Next 24 hours",
+    "de": "Nächste 24 Stunden",
+    "swabian": "Nächschte 24 Schtonda"
+  },
+  "forecast.relative_description": {
+    "en-GB": "Activity is relative to the busiest recorded hour for this camera and species. It is not a probability. Values may exceed 100%.",
+    "de": "Die Aktivität bezieht sich auf die aktivste aufgezeichnete Stunde dieser Kamera und Tierart. Sie ist keine Wahrscheinlichkeit. Werte können 100 % überschreiten."
+  },
+  "forecast.relative_inputs": {
+    "en-GB": "Models consider recent sightings, time, sun, moon and weather where supported. Camera operation and complete uploads are assumed.",
+    "de": "Die Modelle berücksichtigen, soweit unterstützt, aktuelle Sichtungen, Zeit, Sonne, Mond und Wetter. Kamerabetrieb und vollständige Uploads werden vorausgesetzt."
+  },
+  "forecast.timezone": {
+    "en-GB": "All times are German local time (CET/CEST).",
+    "de": "Alle Zeiten entsprechen der deutschen Ortszeit (CET/CEST)."
+  },
+  "forecast.how": {
+    "en-GB": "How predictions work",
+    "de": "Wie die Vorhersagen funktionieren",
+    "swabian": "Wie d Vorhersaga funktioniera"
+  },
+  "forecast.families": {
+    "en-GB": "Model families",
+    "de": "Modellfamilien"
+  },
+  "forecast.training": {
+    "en-GB": "Training",
+    "de": "Training"
+  },
+  "forecast.inputs": {
+    "en-GB": "Inputs",
+    "de": "Eingaben"
+  },
+  "forecast.fallbacks": {
+    "en-GB": "Fallbacks and output",
+    "de": "Ersatzverfahren und Ausgabe"
+  },
+  "forecast.reliability": {
+    "en-GB": "Reliability",
+    "de": "Zuverlässigkeit"
+  },
+  "forecast.best_locations": {
+    "en-GB": "Best location by species in the next 24 hours",
+    "de": "Bester Standort je Tierart in den nächsten 24 Stunden"
+  },
+  "forecast.comparing": {
+    "en-GB": "Comparing locations...",
+    "de": "Standorte werden verglichen..."
+  },
+  "forecast.species": {
+    "en-GB": "Species",
+    "de": "Tierart",
+    "swabian": "Tierart"
+  },
+  "forecast.best_location": {
+    "en-GB": "Best location",
+    "de": "Bester Standort"
+  },
+  "forecast.relative_peak": {
+    "en-GB": "Relative peak",
+    "de": "Relativer Höchstwert"
+  },
+  "forecast.busiest_hour": {
+    "en-GB": "Busiest hour",
+    "de": "Aktivste Stunde"
+  },
+  "forecast.low": {
+    "en-GB": "Low <33%",
+    "de": "Niedrig <33%",
+    "swabian": "Niedrig <33%"
+  },
+  "forecast.medium": {
+    "en-GB": "Medium 33–<67%",
+    "de": "Mittel 33–<67%",
+    "swabian": "Mittel 33–<67%"
+  },
+  "forecast.high": {
+    "en-GB": "High ≥67%",
+    "de": "Hoch ≥67%",
+    "swabian": "Hoch ≥67%"
+  },
+  "forecast.relative_ranking": {
+    "en-GB": "Ranked by each location's predicted peak relative to its own recorded peak, matching the charts. Different baselines mean the ranking does not compare absolute animal activity.",
+    "de": "Die Rangfolge entspricht den Diagrammen und richtet sich nach dem vorhergesagten Höchstwert jedes Standorts relativ zu dessen eigenem aufgezeichneten Höchstwert. Unterschiedliche Ausgangswerte verhindern einen Vergleich der absoluten Tieraktivität."
+  },
+  "forecast.relative_overall": {
+    "en-GB": "The overall location uses total predicted camera activity across species, not the relative percentages or a count of animals. Camera placement, settings and multiple images per visit affect it.",
+    "de": "Der Gesamtstandort basiert auf der gesamten vorhergesagten Kameraaktivität über alle Tierarten, nicht auf relativen Prozentwerten oder einer Tierzahl. Kameraposition, Einstellungen und mehrere Bilder pro Besuch beeinflussen das Ergebnis."
+  },
+  "forecast.selected_camera": {
+    "en-GB": "Selected camera forecast",
+    "de": "Vorhersage für die gewählte Kamera"
+  },
+  "forecast.camera": {
+    "en-GB": "Camera",
+    "de": "Kamera",
+    "swabian": "Kamera"
+  },
+  "forecast.refresh": {
+    "en-GB": "Refresh forecasts",
+    "de": "Vorhersagen aktualisieren",
+    "swabian": "Vorhersaga aktualisiara"
+  },
+  "forecast.training_tooltip": {
+    "en-GB": "The model's training boundary, not the forecast refresh time.",
+    "de": "Die Trainingsgrenze des Modells, nicht der Aktualisierungszeitpunkt der Vorhersage."
+  },
+  "forecast.activity_species": {
+    "en-GB": "Activity by species",
+    "de": "Aktivität nach Tierart",
+    "swabian": "Aktivität nach Tierart"
+  },
+  "forecast.updating": {
+    "en-GB": "Updating forecasts...",
+    "de": "Vorhersagen werden aktualisiert...",
+    "swabian": "Vorhersaga werda aktualisiert..."
+  },
+  "forecast.dates": {
+    "en-GB": "24 hourly starts: {starts}\nLast window ends: {last}",
+    "de": "24 stündliche Startzeiten: {starts}\nLetztes Zeitfenster endet: {last}"
+  },
+  "forecast.no_captures": {
+    "en-GB": "No camera captures; environmental forecast remains available",
+    "de": "Keine Kameraaufnahmen; Umweltvorhersage bleibt verfügbar"
+  },
+  "forecast.last_record": {
+    "en-GB": "Last record {date}",
+    "de": "Letzter Eintrag {date}",
+    "swabian": "Letzter Eintrag {date}"
+  },
+  "forecast.cutoff": {
+    "en-GB": "Model cutoff {date}",
+    "de": "Modell-Stichtag {date}"
+  },
+  "forecast.ready": {
+    "en-GB": "Forecast ready",
+    "de": "Vorhersage bereit",
+    "swabian": "Vorhersag bereit"
+  },
+  "forecast.ready_stale": {
+    "en-GB": "Forecast ready: last record over 24 hours ago",
+    "de": "Vorhersage bereit: letzter Eintrag vor über 24 Stunden",
+    "swabian": "Vorhersag bereit: letzter Eintrag vor über 24 Schtonda"
+  },
+  "forecast.encounter_chance": {
+    "en-GB": "Encounter chance",
+    "de": "Begegnungschance"
+  },
+  "forecast.relative_activity": {
+    "en-GB": "Relative activity",
+    "de": "Relative Aktivität"
+  },
   "review.title": {
     "en-GB": "Wildlife label review",
     "de": "Wildtierbilder prüfen",

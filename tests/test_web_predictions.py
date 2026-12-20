@@ -302,10 +302,11 @@ class PredictionTests(unittest.TestCase):
         self.assertEqual(result.latest_record, pd.Timestamp("2026-10-31T06:10Z"))
 
     def test_invalid_missing_models_and_references(self):
-        with self.assertRaises(predictions.ForecastUnavailable):
+        with self.assertRaises(predictions.ForecastUnavailable) as missing:
             predictions.forecast_next24(
                 self.csv_path, self.root / "missing.json", "camera", now=self.now
             )
+        self.assertEqual(missing.exception.code, "poisson_model")
         self.bundle["models"][0]["coef"] = []
         self.model_path.write_text(json.dumps(self.bundle))
         with self.assertRaises(predictions.ForecastUnavailable):
@@ -346,6 +347,27 @@ class PredictionTests(unittest.TestCase):
         )
         labels = predictions.chart_options("fox", result)["xAxis"]["data"]
         self.assertEqual(labels, ["🕒 25. Oct 26 02:00 CEST", "🕒 25. Oct 26 02:00 CET"])
+
+    def test_forecast_chart_and_window_follow_language_without_changing_time_layout(self):
+        frame = pd.DataFrame([{
+            "species": "fox", "valid_time": pd.Timestamp("2026-03-20T14:00Z"),
+            "activity_index": 0.1,
+        }])
+        result = predictions.ForecastResult(
+            frame, self.now, self.now, self.now, "UTC", False, window_hours=3
+        )
+        options = predictions.chart_options("fox", result, language="de")
+        self.assertEqual(options["series"][0]["name"], "Fuchs")
+        self.assertEqual(options["yAxis"]["name"], "Begegnungschance")
+        self.assertEqual(options["xAxis"]["data"], ["🕒 20. Mär 26 15:00 CET"])
+        self.assertEqual(
+            predictions.forecast_hour_label(pd.Timestamp("2026-03-20T14:00Z"), 3, "de"),
+            "🕒 20. Mär 26 15:00 CET – 🕒 20. Mär 26 18:00 CET",
+        )
+        self.assertEqual(
+            predictions.chart_options("fox", language="swabian")["yAxis"]["name"],
+            "Relative Aktivität",
+        )
 
     def test_container_includes_prediction_module(self):
         dockerfile = Path(__file__).resolve().parents[1] / "web" / "Dockerfile"

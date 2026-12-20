@@ -238,6 +238,9 @@ class EncounterWebTests(unittest.TestCase):
         self.assertEqual(set(result.frame.model_name), {"Constant probability"})
         np.testing.assert_allclose(result.frame.encounter_probability, .2)
         self.assertIn("Weather unavailable", result.weather_status)
+        self.assertEqual(result.weather_fallback, "calendar")
+        self.assertFalse(result.history_used)
+        self.assertTrue(result.coverage_assumed)
 
     def test_displayed_model_tracks_actual_history_and_environment_selection(self):
         from src.forecasting import activity, weather
@@ -277,6 +280,7 @@ class EncounterWebTests(unittest.TestCase):
             self.assertEqual(set(result.frame.method), {method})
             self.assertIn("model_name", result.frame)
             self.assertEqual(set(result.frame.model_name), {name})
+            self.assertEqual(result.history_used, method == "history")
 
     def test_confirmed_quiet_history_can_adjust_but_does_not_veto(self):
         from src.forecasting import activity, weather
@@ -346,6 +350,8 @@ class EncounterWebTests(unittest.TestCase):
         fox = result.frame[result.frame.species == "fox"]
         self.assertIn("-20.0%", fox.evaluation_status.iloc[0])
         self.assertIn("12 positive", fox.evaluation_status.iloc[0])
+        self.assertAlmostEqual(fox.evaluation_skill.iloc[0], -20.0)
+        self.assertEqual(fox.evaluation_positive_windows.iloc[0], 12)
 
 
 if __name__ == "__main__":

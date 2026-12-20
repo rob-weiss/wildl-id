@@ -939,7 +939,7 @@ async def gallery_page(
 async def predictions_page() -> None:
     add_navigation("/predictions")
     add_brand_logo()
-    await build_predictions_page(DEFAULT_CSV)
+    await build_predictions_page(DEFAULT_CSV, current_language())
 
 
 @ui.page("/sightings-chat")

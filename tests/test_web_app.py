@@ -2121,7 +2121,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(forecast.call_args.kwargs["assume_continuous"])
 
     async def test_predictions_page_allows_slow_initial_forecast(self):
-        async def slow_forecast(_):
+        async def slow_forecast(_, _language):
             await asyncio.sleep(3.2)
             ui.label("Forecast ready")
 
@@ -2130,6 +2130,58 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 response = await client.get("/predictions")
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("Forecast ready", response.text)
+
+    async def test_prediction_chart_and_timestamps_use_browser_language(self):
+        import pandas as pd
+        from web import predictions
+
+        origin = pd.Timestamp("2026-03-20T14:00Z")
+        frame = pd.DataFrame([
+            {
+                "species": species, "valid_time": origin, "expected_count": 0.2,
+                "activity_index": 0.1, "above_peak": False, "method": "poisson",
+            }
+            for species in gallery.RECENT_SPECIES
+        ])
+        result = predictions.ForecastResult(
+            frame, origin, origin, origin, "Europe/Berlin", False
+        )
+        best = {species: None for species in gallery.RECENT_SPECIES}
+        best["fox"] = predictions.SpeciesLocation("camera1", origin, 0.1)
+        summary = predictions.BestLocationResult(best, (), False)
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(predictions, "read_model", return_value={
+                "config": {"sites": [{"location_id": "camera1"}]}
+            }),
+            patch.object(predictions, "forecast_next24", return_value=result),
+            patch.object(predictions, "best_location_forecast", return_value=summary),
+            patch("nicegui.ui.timer") as timer,
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/predictions")
+                await user.should_see("Nächste 24 Stunden")
+                await user.should_see("Aktivität nach Tierart")
+                await user.should_see("Vorhersage bereit: letzter Eintrag vor über 24 Stunden")
+                await user.should_see("Explorative Vorhersage (trainiertes Modell, sofern unterstützt)")
+                await user.should_see("Das Öffnen dieser Seite trainiert keine Modelle erneut.")
+                chart = next(iter(user.find(marker="forecast-fox").elements))
+                self.assertEqual(chart.options["series"][0]["name"], "Fuchs")
+                self.assertEqual(chart.options["yAxis"]["name"], "Relative Aktivität")
+                self.assertEqual(chart.options["xAxis"]["data"], ["🕒 20. Mär 26 15:00 CET"])
+                await user.should_see("🕒 20. Mär 26 15:00 CET")
+                callback = next(
+                    call.args[1] for call in timer.call_args_list
+                    if call.args[1].__name__ == "refresh_summary"
+                )
+                await callback()
+                table = next(iter(user.find(marker="forecast-best-locations").elements))
+                fox = next(row for row in table.rows if row["species_id"] == "fox")
+                self.assertEqual(fox["species"], "Fuchs")
+                self.assertEqual(fox["activity_label"], "Relative Aktivität für Fuchs")
+                self.assertEqual(fox["window"], "🕒 20. Mär 26 15:00 CET – 🕒 20. Mär 26 16:00 CET")
 
     async def test_predictions_page_shows_best_available_location(self):
         import pandas as pd
@@ -2271,6 +2323,83 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 await user.should_see("🦊")
                 await user.should_see("Low <33%")
                 await user.should_see("High ≥67%")
+
+    async def test_encounter_forecast_translates_evaluation_and_fallbacks(self):
+        import pandas as pd
+        from web import predictions
+
+        origin = pd.Timestamp("2026-03-20T14:00Z")
+        frame = pd.DataFrame([
+            {
+                "species": species, "valid_time": origin, "expected_count": float("nan"),
+                "encounter_probability": .2, "activity_index": .2, "above_peak": False,
+                "method": "calendar", "model_name": "Logistic regression",
+                "evaluation_status": "Held-out Brier skill -3.6% versus constant baseline; 12 positive windows",
+                "evaluation_skill": -3.6, "evaluation_positive_windows": 12,
+            }
+            for species in gallery.RECENT_SPECIES
+        ])
+        frame.loc[
+            frame.species == "badger", ["evaluation_skill", "evaluation_positive_windows"]
+        ] = float("nan")
+        result = predictions.ForecastResult(
+            frame, origin, origin, origin, "Europe/Berlin", False,
+            weather_status="Weather unavailable; calendar, sun and moon fallback used",
+            window_hours=3, history_status="Recent activity used where development tests supported it",
+            weather_fallback="calendar", history_used=True, coverage_assumed=True,
+        )
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(predictions, "read_model", return_value={
+                "schema": 3, "config": {"sites": [{"location_id": "camera1"}]}
+            }),
+            patch.object(predictions, "forecast_next24", return_value=result),
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/predictions")
+                await user.should_see("Modell: Logistische Regression")
+                await user.should_see("Brier-Skill -3.6% gegenüber konstanter Basis; 12 positive Zeitfenster")
+                await user.should_see("Keine Bewertung auf zurückgehaltenen Daten verfügbar")
+                await user.should_see("Wetter nicht verfügbar; Ersatzmodell mit Kalender, Sonne und Mond verwendet")
+                await user.should_see("Jüngste Aktivität verwendet, wo Entwicklungstests dies stützen")
+                await user.should_see("historische Kamera-Betriebszeit ist nicht überprüft")
+
+    async def test_swabian_forecast_is_available_in_visitor_mode(self):
+        import pandas as pd
+        from web import predictions
+
+        origin = pd.Timestamp("2026-03-20T14:00Z")
+        frame = pd.DataFrame([
+            {
+                "species": species, "valid_time": origin, "expected_count": 0.2,
+                "activity_index": 0.1, "above_peak": False, "method": "poisson",
+            }
+            for species in gallery.RECENT_SPECIES
+        ])
+        result = predictions.ForecastResult(
+            frame, origin, origin, origin, "Europe/Berlin", False
+        )
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(web_app, "VISITOR_MODE", True),
+            patch.object(predictions, "read_model", return_value={
+                "config": {"sites": [{"location_id": "camera1"}]}
+            }),
+            patch.object(predictions, "forecast_next24", return_value=result),
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/swabian")
+                user = User(client)
+                await user.open("/predictions")
+                await user.should_see("Nächschte 24 Schtonda")
+                await user.should_see("Vorhersag bereit: letzter Eintrag vor über 24 Schtonda")
+                chart = next(iter(user.find(marker="forecast-fox").elements))
+                self.assertEqual(chart.options["series"][0]["name"], "Fuchs")
+                self.assertEqual(chart.options["xAxis"]["data"], ["🕒 20. Mär 26 15:00 CET"])
 
     async def test_predictions_page_explains_recent_history_forecast(self):
         import pandas as pd
@@ -3007,6 +3136,26 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(
                     len(user.find(kind=ui.echart).elements), len(gallery.RECENT_SPECIES)
                 )
+
+    async def test_forecast_errors_use_browser_language_without_hiding_details(self):
+        from web import predictions
+
+        with (
+            patch.object(web_app, "LANGUAGE_UI_ENABLED", True),
+            patch.object(
+                predictions, "read_model",
+                side_effect=predictions.ForecastUnavailable(
+                    "No recent camera records in the past seven days",
+                    code="no_recent_records",
+                ),
+            ),
+            patch("nicegui.ui.timer"),
+        ):
+            async with self.http_client() as client:
+                await client.post("/language/de")
+                user = User(client)
+                await user.open("/predictions")
+                await user.should_see("Keine aktuellen Kameraeinträge in den letzten sieben Tagen")
 
     async def test_predictions_queue_camera_change_while_loading(self):
         import asyncio
