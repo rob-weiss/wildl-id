@@ -1111,7 +1111,7 @@
     "en-GB": "{emoji} {species} at {location}",
     "de": "{emoji} {species} bei {location}",
     "swabian": "{emoji} {species} bei {location}",
-    "ravensberg": "{emoji} {species} bi {location}"
+    "ravensberg": "{emoji} {species} bui {location}"
   },
   "notification.species.roe deer": {
     "en-GB": {
@@ -1125,6 +1125,10 @@
     "swabian": {
       "one": "Rehle",
       "other": "Rehle"
+    },
+    "ravensberg": {
+      "one": "Roesiegen",
+      "other": "Roesiegen"
     }
   },
   "notification.species.wild boar": {
@@ -1139,6 +1143,10 @@
     "swabian": {
       "one": "Wildsau",
       "other": "Wildsäu"
+    },
+    "ravensberg": {
+      "one": "Wildswuin",
+      "other": "Wildswuine"
     }
   },
   "notification.species.badger": {
@@ -1153,6 +1161,10 @@
     "swabian": {
       "one": "Dachs",
       "other": "Dächs"
+    },
+    "ravensberg": {
+      "one": "Daks",
+      "other": "Dakse"
     }
   },
   "notification.species.marten": {
@@ -1185,6 +1197,10 @@
       "other": "hares"
     },
     "de": {
+      "one": "Hase",
+      "other": "Hasen"
+    },
+    "ravensberg": {
       "one": "Hase",
       "other": "Hasen"
     }
@@ -2692,24 +2708,29 @@
   "species.roe deer": {
     "en-GB": "roe deer",
     "de": "Reh",
-    "swabian": "Rehle"
+    "swabian": "Rehle",
+    "ravensberg": "Roesiegen"
   },
   "species.red deer": {
     "en-GB": "red deer",
-    "de": "Rothirsch"
+    "de": "Rothirsch",
+    "ravensberg": "Rauthirsk"
   },
   "species.wild boar": {
     "en-GB": "wild boar",
     "de": "Wildschwein",
-    "swabian": "Wildsau"
+    "swabian": "Wildsau",
+    "ravensberg": "Wildswuin"
   },
   "species.pigeon": {
     "en-GB": "pigeon",
-    "de": "Taube"
+    "de": "Taube",
+    "ravensberg": "Diuwe"
   },
   "species.badger": {
     "en-GB": "badger",
-    "de": "Dachs"
+    "de": "Dachs",
+    "ravensberg": "Daks"
   },
   "species.dog": {
     "en-GB": "dog",
@@ -2718,7 +2739,8 @@
   },
   "species.duck": {
     "en-GB": "duck",
-    "de": "Ente"
+    "de": "Ente",
+    "ravensberg": "Ant"
   },
   "species.fox": {
     "en-GB": "fox",
@@ -2728,7 +2750,8 @@
   "species.hare": {
     "en-GB": "hare",
     "de": "Hase",
-    "swabian": "Has"
+    "swabian": "Has",
+    "ravensberg": "Hase"
   },
   "species.squirrel": {
     "en-GB": "squirrel",
@@ -2746,11 +2769,13 @@
   },
   "species.human": {
     "en-GB": "human",
-    "de": "Mensch"
+    "de": "Mensch",
+    "ravensberg": "Minske"
   },
   "species.none": {
     "en-GB": "none",
-    "de": "Nichts"
+    "de": "Nichts",
+    "ravensberg": "Niks"
   },
   "species.unknown": {
     "en-GB": "unknown",
@@ -2798,7 +2823,8 @@
   },
   "species.fallow deer": {
     "en-GB": "fallow deer",
-    "de": "Damhirsch"
+    "de": "Damhirsch",
+    "ravensberg": "Damhirsk"
   },
   "species.genet": {
     "en-GB": "genet",

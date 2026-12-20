@@ -555,7 +555,7 @@ class PushAlertTests(unittest.TestCase):
             ("en-GB", "🐗 Wild boars at Madenhäule", "Oct"),
             ("de", "🐗 Wildschweine bei Madenhäule", "Okt"),
             ("swabian", "🐗 Wildsäu bei Madenhäule", "Okt"),
-            ("ravensberg", "🐗 Wildschweine bi Madenhäule", "Okt"),
+            ("ravensberg", "🐗 Wildswuine bui Madenhäule", "Okt"),
         ):
             with self.subTest(language=language):
                 alert = alerts.Alert("Madenhäule", "wild boar", 3, NOW, path, language)
