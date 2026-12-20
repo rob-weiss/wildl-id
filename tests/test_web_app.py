@@ -42,6 +42,16 @@ class NotificationConfigurationTests(unittest.TestCase):
 
 
 class LanguagePreferenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_language_selection_is_available_by_default(self):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=web_app.app), base_url="http://test"
+        ) as client:
+            response = await client.post("/language/de")
+            self.assertEqual(response.status_code, 204)
+            self.assertEqual(client.cookies.get("wildl_language"), "de")
+            page = await client.get("/chat")
+            self.assertIn('window.wildlReloadPageLabel = "Seite neu laden";', page.text)
+
     async def test_recovery_button_uses_the_browsers_language(self):
         with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
             async with httpx.AsyncClient(
@@ -60,7 +70,8 @@ class LanguagePreferenceTests(unittest.IsolatedAsyncioTestCase):
                 transport=httpx.ASGITransport(app=web_app.app), base_url="http://test"
             ) as second,
         ):
-            self.assertEqual((await first.post("/language/de")).status_code, 404)
+            with patch.object(web_app, "LANGUAGE_UI_ENABLED", False):
+                self.assertEqual((await first.post("/language/de")).status_code, 404)
             with patch.object(web_app, "LANGUAGE_UI_ENABLED", True):
                 response = await first.post("/language/de")
                 self.assertEqual(response.status_code, 204)
@@ -656,6 +667,18 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     await german_user.open("/chat")
                     await german_user.should_see("Sprache")
                     await english_user.should_see("Gallery")
+
+    async def test_swabian_navigation_uses_dialect_where_words_differ(self):
+        async with self.http_client() as client:
+            await client.post("/language/swabian")
+            user = User(client)
+            await user.open("/chat")
+            labels = {
+                element.props.get("aria-label")
+                for element in user.find(kind=ui.item).elements
+            }
+            self.assertIn("Startseit", labels)
+            self.assertIn("Vorhersaga", labels)
 
     async def test_chat_gallery_link_opens_matching_filters_in_both_modes(self):
         self.write_csv(

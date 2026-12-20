@@ -49,7 +49,7 @@ ASSETS_DIRECTORY = Path(__file__).resolve().parent.parent / "docs" / "assets"
 NOTIFICATION_TOPIC_FILE = topic_settings.TOPIC_PATHS["en-GB"]
 TRANSLATIONS = i18n.default_catalogue()
 LANGUAGE_COOKIE = "wildl_language"
-LANGUAGE_UI_ENABLED = False
+LANGUAGE_UI_ENABLED = True
 
 
 @app.post("/language/{language}")

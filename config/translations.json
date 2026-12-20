@@ -2806,7 +2806,8 @@
   },
   "navigation.home": {
     "en-GB": "Home",
-    "de": "Startseite"
+    "de": "Startseite",
+    "swabian": "Startseit"
   },
   "navigation.gallery": {
     "en-GB": "Gallery",
@@ -2814,7 +2815,8 @@
   },
   "navigation.review": {
     "en-GB": "Review",
-    "de": "Überprüfung"
+    "de": "Überprüfung",
+    "swabian": "Überprüfung"
   },
   "navigation.chat": {
     "en-GB": "Chat",
@@ -2822,15 +2824,18 @@
   },
   "navigation.visualisations": {
     "en-GB": "Visualisations",
-    "de": "Visualisierungen"
+    "de": "Visualisierungen",
+    "swabian": "Visualisierunga"
   },
   "navigation.predictions": {
     "en-GB": "Predictions",
-    "de": "Vorhersagen"
+    "de": "Vorhersagen",
+    "swabian": "Vorhersaga"
   },
   "navigation.map": {
     "en-GB": "Camera map",
-    "de": "Kamerakarte"
+    "de": "Kamerakarte",
+    "swabian": "Kamerakart"
   },
   "navigation.ballistics": {
     "en-GB": "Ballistics",
@@ -2842,39 +2847,48 @@
   },
   "navigation.description.home": {
     "en-GB": "Recent wildlife sightings and camera activity.",
-    "de": "Aktuelle Wildtiersichtungen und Kameraaktivität."
+    "de": "Aktuelle Wildtiersichtungen und Kameraaktivität.",
+    "swabian": "Aktuelle Wildtiersichtunga und Kameraaktivität."
   },
   "navigation.description.review": {
     "en-GB": "Check detections and correct species labels.",
-    "de": "Erkennungen prüfen und Tierarten korrigieren."
+    "de": "Erkennungen prüfen und Tierarten korrigieren.",
+    "swabian": "Erkennunga prüfa und Tierarta korrigiera."
   },
   "navigation.description.gallery": {
     "en-GB": "Browse wildlife images and filter your sightings.",
-    "de": "Wildtierbilder durchsuchen und Sichtungen filtern."
+    "de": "Wildtierbilder durchsuchen und Sichtungen filtern.",
+    "swabian": "Wildtierbilder durchschaua und Sichtunga filtern."
   },
   "navigation.description.chat": {
     "en-GB": "Ask about wildlife sightings.",
-    "de": "Fragen zu Wildtiersichtungen stellen."
+    "de": "Fragen zu Wildtiersichtungen stellen.",
+    "swabian": "Fraga zu Wildtiersichtunga schtella."
   },
   "navigation.description.visualisations": {
     "en-GB": "Activity charts and summary statistics.",
-    "de": "Aktivitätsdiagramme und zusammenfassende Statistiken."
+    "de": "Aktivitätsdiagramme und zusammenfassende Statistiken.",
+    "swabian": "Aktivitätsdiagramm und zammagfasste Statistika."
   },
   "navigation.description.predictions": {
     "en-GB": "Expected activity over the next 24 hours.",
-    "de": "Erwartete Aktivität in den nächsten 24 Stunden."
+    "de": "Erwartete Aktivität in den nächsten 24 Stunden.",
+    "swabian": "Erwartete Aktivität in de nächste 24 Stunda."
   },
   "navigation.description.map": {
     "en-GB": "Camera locations and wind for the next three hours.",
-    "de": "Kamerastandorte und Wind für die nächsten drei Stunden."
+    "de": "Kamerastandorte und Wind für die nächsten drei Stunden.",
+    "swabian": "Kamerastandort und Wind für die nächste drei Stunda."
   },
   "navigation.description.ballistics": {
     "en-GB": "Bullet trajectory, velocity, energy, and wind drift.",
-    "de": "Geschossbahn, Geschwindigkeit, Energie und Windabweichung."
+    "de": "Geschossbahn, Geschwindigkeit, Energie und Windabweichung.",
+    "swabian": "Geschossbahn, Gschwindigkeit, Energie und Windabweichung."
   },
   "navigation.description.status": {
     "en-GB": "Background downloads, labelling, and services.",
-    "de": "Downloads, Beschriftung und Dienste im Hintergrund."
+    "de": "Downloads, Beschriftung und Dienste im Hintergrund.",
+    "swabian": "Downloads, Beschriftung und Dienscht im Hintergrund."
   },
   "month.1": {
     "en-GB": "Jan",

@@ -19,6 +19,21 @@ Every application page, including visitor pages, has a footer with
 [GitHub](https://github.com/rob-weiss/wildl-id) links. All open in a new tab.
 The footer scrolls with the page rather than covering its content.
 
+## Interface languages
+
+The footer language selector stores the choice in a browser cookie. British
+English, German and Swabian are available independently in each browser.
+Chat and filter controls remain in English. Dates keep their existing order,
+punctuation and time zone; month abbreviations follow the selected language.
+
+Edit [`config/translations.json`](../config/translations.json) to revise GUI
+and notification wording. Preserve placeholders such as `{count}` and both
+`one` and `other` forms of plural entries. Missing Swabian entries fall back
+to German. Swabian wording needs review by a native speaker. Adding another
+language also requires code, validation and a separate notification topic; it
+is not sufficient to edit the catalogue alone. Restart the app and host
+notification process after changing translations.
+
 The home page also shows a mini gallery of sightings captured in the last
 24 hours, newest first. It shows only the relevant species listed in
 `config/relevant_species.json` (roe deer, wild boar, badger, marten, fox, hare,
