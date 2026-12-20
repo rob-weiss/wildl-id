@@ -561,6 +561,13 @@ def _deliver_summary(state_path, state, topics, server, publisher, now):
     day, translations = event.get("day"), event.get("translations")
     deliveries, recorded = event.get("deliveries"), event.get("recorded")
     if (
+        isinstance(translations, dict)
+        and "ravensberg" in i18n.LANGUAGES
+        and set(translations) == set(i18n.LANGUAGES) - {"ravensberg"}
+    ):
+        translations = {**translations, "ravensberg": translations["de"]}
+        event["translations"] = translations
+    if (
         not isinstance(day, str)
         or not isinstance(translations, dict)
         or set(translations) != set(i18n.LANGUAGES)

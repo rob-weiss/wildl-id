@@ -22,8 +22,11 @@ The footer scrolls with the page rather than covering its content.
 ## Interface languages
 
 The language selector at the bottom of the navigation stores the choice in a
-browser cookie. English, German and Swabian are available independently in
-each browser.
+browser cookie. English, German, Swabian and Ravensberger Platt are available
+independently in each browser. Ravensberger Platt translations are provisional;
+most phrases, including most notification text, fall back to German. The
+translations need native-speaker review. Initial vocabulary follows the
+[Brockhagen/Ravensberg word list](https://plattmakers.de/s/books/Brockhagen.pdf).
 Chat and filter controls remain in English. Dates keep their existing order,
 punctuation and time zone; month abbreviations follow the selected language.
 
@@ -131,10 +134,10 @@ than showing a guessed photo. The notification CSV keeps its original columns.
 
 The notification heading has a hover and tap help button with iPhone setup
 instructions. Before starting the containers, place independent random ntfy.sh
-topics in `config/ntfy-topic-en-gb`, `config/ntfy-topic-de`, and
-`config/ntfy-topic-swabian`. Each file must be a regular file with mode `0600`,
-readable by the app's host UID, and contain one topic. The visitor container
-will not start if any file is absent. Git ignores these files, and both app
+topics in `config/ntfy-topic-en-gb`, `config/ntfy-topic-de`,
+`config/ntfy-topic-swabian`, and `config/ntfy-topic-ravensberg`. Each file must
+be a regular file with mode `0600`, readable by the app's host UID, and contain
+one topic. The visitor container will not start if any file is absent. Git ignores these files, and both app
 containers mount them read-only. The publisher reads the same files directly.
 The visitor page displays the selected language's topic to users with app access.
 Cloudflare Access must

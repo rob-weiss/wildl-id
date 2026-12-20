@@ -9,6 +9,7 @@ TOPIC_PATHS = {
     "en-GB": TOPIC_PATH.with_name("ntfy-topic-en-gb"),
     "de": TOPIC_PATH.with_name("ntfy-topic-de"),
     "swabian": TOPIC_PATH.with_name("ntfy-topic-swabian"),
+    "ravensberg": TOPIC_PATH.with_name("ntfy-topic-ravensberg"),
 }
 
 

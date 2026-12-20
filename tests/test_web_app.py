@@ -114,6 +114,7 @@ class VisitorComposeTests(unittest.TestCase):
                 "/app/config/ntfy-topic-en-gb",
                 "/app/config/ntfy-topic-de",
                 "/app/config/ntfy-topic-swabian",
+                "/app/config/ntfy-topic-ravensberg",
                 "/app/config/relevant_species.json",
                 "/app/config/species_emojis.json",
             }.issubset(visitor_mount_targets)
@@ -685,13 +686,29 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                             item.text for item in selector.descendants()
                             if isinstance(item, ui.item_label)
                         }
-                        self.assertEqual(options, {"English", "Deutsch", "Schwäbisch"})
+                        self.assertEqual(
+                            options, {"English", "Deutsch", "Schwäbisch", "Ravensberger Platt"}
+                        )
                         flags = [
                             item for item in selector.descendants()
                             if isinstance(item, ui.html) and "<svg" in item.content
                         ]
                         self.assertGreaterEqual(len(flags), 3)
                     self.assertFalse(any(item in footer.descendants() for item in selectors))
+
+    async def test_ravensberger_language_is_persisted_in_both_modes(self):
+        for visitor in (False, True):
+            with self.subTest(visitor=visitor), patch.object(web_app, "VISITOR_MODE", visitor):
+                async with self.http_client() as client:
+                    self.assertEqual((await client.post("/language/ravensberg")).status_code, 204)
+                    user = User(client)
+                    await user.open("/chat")
+                    buttons = user.find(marker="language-selector").elements
+                    self.assertTrue(all(
+                        "Ravensberger Platt" in button.props["aria-label"]
+                        for button in buttons
+                    ))
+                    await user.should_see("Ask about sightings")
 
     async def test_swabian_navigation_uses_dialect_where_words_differ(self):
         async with self.http_client() as client:

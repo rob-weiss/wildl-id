@@ -5,7 +5,7 @@ import string
 from functools import lru_cache
 from pathlib import Path
 
-LANGUAGES = ("en-GB", "de", "swabian")
+LANGUAGES = ("en-GB", "de", "swabian", "ravensberg")
 DEFAULT_LANGUAGE = "en-GB"
 CATALOGUE_PATH = Path(__file__).resolve().parents[1] / "config/translations.json"
 
@@ -35,7 +35,7 @@ class Catalogue:
     def _value(self, language: str, key: str):
         entry = self._entries[key]
         language = language_or_default(language)
-        if language == "swabian" and language not in entry:
+        if language in {"swabian", "ravensberg"} and language not in entry:
             language = "de"
         return entry[language]
 

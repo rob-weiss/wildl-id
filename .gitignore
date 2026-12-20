@@ -191,5 +191,6 @@ logs/
 /config/ntfy-topic-en-gb
 /config/ntfy-topic-de
 /config/ntfy-topic-swabian
+/config/ntfy-topic-ravensberg
 .worktrees/
 .DS_Store

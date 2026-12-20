@@ -49,7 +49,7 @@ class PushAlertTests(unittest.TestCase):
         root = Path(self.temp.name)
         paths = {
             language: root / f"topic-{language}"
-            for language in ("en-GB", "de", "swabian")
+            for language in ("en-GB", "de", "swabian", "ravensberg")
         }
         for language, path in paths.items():
             path.write_text(f"fake-{language}\n", encoding="utf-8")
@@ -380,7 +380,10 @@ class PushAlertTests(unittest.TestCase):
         self.assertEqual(retried.sent, 1)
 
     def test_partial_delivery_retries_only_unconfirmed_topics_after_restart(self):
-        topics = {"en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw"}
+        topics = {
+            "en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw",
+            "ravensberg": "fake-ravensberg",
+        }
         attempts = []
 
         def publisher(server, topic, alert):
@@ -552,6 +555,7 @@ class PushAlertTests(unittest.TestCase):
             ("en-GB", "🐗 Wild boars at Madenhäule", "Oct"),
             ("de", "🐗 Wildschweine bei Madenhäule", "Okt"),
             ("swabian", "🐗 Wildsäu bei Madenhäule", "Okt"),
+            ("ravensberg", "🐗 Wildschweine bi Madenhäule", "Okt"),
         ):
             with self.subTest(language=language):
                 alert = alerts.Alert("Madenhäule", "wild boar", 3, NOW, path, language)
@@ -924,7 +928,10 @@ class DailySummaryTests(unittest.TestCase):
         self.assertEqual(self.run_summary().sent, 1)
 
     def test_summary_retries_only_unconfirmed_languages_with_original_content(self):
-        topics = {"en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw"}
+        topics = {
+            "en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw",
+            "ravensberg": "fake-ravensberg",
+        }
         attempts = []
         self.write_rows([self.row("fox.jpg", "2026-10-31 06:00:00")])
 
@@ -955,6 +962,35 @@ class DailySummaryTests(unittest.TestCase):
         self.assertEqual(len(notification_log.recent_notifications(5, self.notification_log)), 1)
         for topic in topics.values():
             self.assertNotIn(topic, self.state.read_text(encoding="utf-8"))
+
+    def test_old_pending_summary_survives_language_addition(self):
+        topics = {"en-GB": "fake-en", "de": "fake-de", "swabian": "fake-sw"}
+        self.write_rows([self.row("fox.jpg", "2026-10-31 06:00:00")])
+
+        def publisher(request):
+            if urlsplit(request.full_url).path.lstrip("/") == "fake-de":
+                raise OSError("offline")
+
+        with (
+            patch.object(alerts.i18n, "LANGUAGES", tuple(topics)),
+            patch.object(alerts, "_read_ntfy_topics", return_value=topics),
+        ):
+            self.assertEqual(self.run_summary(publisher=publisher).sent, 0)
+        topics["ravensberg"] = "fake-ravensberg"
+        attempts = []
+        with (
+            patch.object(alerts.i18n, "LANGUAGES", tuple(topics)),
+            patch.object(alerts, "_read_ntfy_topics", return_value=topics),
+        ):
+            result = self.run_summary(
+                publisher=lambda request: attempts.append(
+                    (urlsplit(request.full_url).path.lstrip("/"), request.data.decode())
+                ),
+                now=self.now + timedelta(hours=1),
+            )
+        self.assertEqual(result.sent, 1)
+        self.assertCountEqual([topic for topic, _ in attempts], ["fake-de", "fake-ravensberg"])
+        self.assertEqual(dict(attempts)["fake-de"], dict(attempts)["fake-ravensberg"])
 
     def test_missing_labels_reports_failure_instead_of_empty_summary(self):
         self.labels.unlink()

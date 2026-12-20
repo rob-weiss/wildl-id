@@ -88,6 +88,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./config/ntfy-topic-ravensberg
+        target: /app/config/ntfy-topic-ravensberg
+        read_only: true
+        bind:
+          create_host_path: false
       - ./config/relevant_species.json:/app/config/relevant_species.json:ro
       - ./config/species_emojis.json:/app/config/species_emojis.json:ro
       - ./config/translations.json:/app/config/translations.json:ro

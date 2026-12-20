@@ -48,6 +48,22 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(catalogue.plural("en-GB", "gallery.images", 2), "2 images")
         self.assertEqual(catalogue.plural("de", "gallery.images", 2), "2 Bilder")
 
+    def test_ravensberger_translation_and_german_fallback(self):
+        self.entries["gallery.title"]["ravensberg"] = "Platt"
+        catalogue = self.catalogue()
+        self.assertEqual(catalogue.translate("ravensberg", "gallery.title"), "Platt")
+        self.assertEqual(
+            catalogue.translate("ravensberg", "gallery.greeting", name="Robin"),
+            "Hallo Robin",
+        )
+        self.assertEqual(catalogue.plural("ravensberg", "gallery.images", 2), "2 Bilder")
+
+    def test_ravensberger_catalogue_uses_attested_local_words(self):
+        catalogue = i18n.default_catalogue()
+        self.assertEqual(catalogue.translate("ravensberg", "language.label"), "Sproke")
+        self.assertEqual(catalogue.translate("ravensberg", "species.fox"), "Foss")
+        self.assertEqual(catalogue.plural("ravensberg", "notification.species.fox", 2), "Fösse")
+
     def test_missing_translation_and_incompatible_placeholders_are_rejected(self):
         self.entries["gallery.title"].pop("de")
         with self.assertRaises(ValueError):

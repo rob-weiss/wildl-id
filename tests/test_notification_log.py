@@ -38,6 +38,23 @@ class NotificationLogTests(unittest.TestCase):
     def test_missing_log_has_no_notifications(self):
         self.assertEqual(notification_log.recent_notifications(5, self.path), [])
 
+    def test_old_multilingual_event_uses_german_for_new_dialect(self):
+        translations = {
+            "en-GB": {"title": "Fox", "message": "English"},
+            "de": {"title": "Fuchs", "message": "Deutsch"},
+            "swabian": {"title": "Fuchs", "message": "Schwäbisch"},
+        }
+        with patch.object(notification_log.i18n, "LANGUAGES", tuple(translations)):
+            notification_log.record_notification(
+                "Fox", "English", datetime.now(UTC), self.path,
+                event_id="old-event", translations=translations,
+            )
+        with patch.object(
+            notification_log.i18n, "LANGUAGES", (*translations, "ravensberg")
+        ):
+            item = notification_log.recent_notifications(1, self.path, language="ravensberg")[0]
+        self.assertEqual((item["title"], item["message"]), ("Fuchs", "Deutsch"))
+
     def test_multilingual_event_is_idempotent_and_preserves_legacy_history_and_image(self):
         self.path.parent.mkdir(parents=True)
         with self.path.open("w", newline="", encoding="utf-8") as target:
@@ -52,6 +69,7 @@ class NotificationLogTests(unittest.TestCase):
             "en-GB": {"title": "Fox", "message": "English"},
             "de": {"title": "Fuchs", "message": "Deutsch"},
             "swabian": {"title": "Fuchs", "message": "Schwäbisch"},
+            "ravensberg": {"title": "Foss", "message": "Platt"},
         }
         for _ in range(2):
             notification_log.record_notification(
@@ -74,7 +92,7 @@ class NotificationLogTests(unittest.TestCase):
     def test_multilingual_event_write_failure_is_reported(self):
         translations = {
             language: {"title": "Title", "message": "Message"}
-            for language in ("en-GB", "de", "swabian")
+            for language in ("en-GB", "de", "swabian", "ravensberg")
         }
         with (
             patch.object(

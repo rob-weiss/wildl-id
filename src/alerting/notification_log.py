@@ -228,7 +228,10 @@ def recent_notifications(limit=5, path=None, *, hours=None, now=None, language="
             continue
         title, message = row["title"], row["message"]
         if "translations" in row:
-            translated = row["translations"][i18n.language_or_default(language)]
+            selected = i18n.language_or_default(language)
+            if selected == "ravensberg" and selected not in row["translations"]:
+                selected = "de"
+            translated = row["translations"][selected]
             title, message = translated["title"], translated["message"]
         notifications.append(
             {

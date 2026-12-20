@@ -712,9 +712,9 @@ class BackgroundStatusTests(unittest.TestCase):
         alerts_config = self.root / "push.json"
         alerts_config.write_text('{"enabled":true}')
         paths = {language: self.root / f"topic-{language}" for language in (
-            "en-GB", "de", "swabian"
+            "en-GB", "de", "swabian", "ravensberg"
         )}
-        for language in ("en-GB", "swabian"):
+        for language in ("en-GB", "swabian", "ravensberg"):
             paths[language].write_text(f"fake-{language}")
             paths[language].chmod(0o600)
         responses = [

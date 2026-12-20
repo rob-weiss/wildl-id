@@ -73,6 +73,14 @@ LANGUAGE_FLAGS = {
         '<path fill="#d00" d="M0 15h60v15H0z"/>'
         '</svg>'
     ),
+    "ravensberg": (
+        '<svg viewBox="0 0 60 30" xmlns="http://www.w3.org/2000/svg">'
+        '<path fill="#c8102e" d="M0 0h60v30H0z"/>'
+        '<path fill="#fff" d="M9 10l4 4 2-1 1-4 3-3 3 2-2 5 5 2 11-2 4-4 '
+        '3-1 1-4 3 2 4-1 2 3-3 2-4 1-2 5-2 2 3 6-2 2-3-1-3-6-4 1 '
+        '-2 6-4 1-1-2 2-6-6-1-2 5-4 2-2-2 3-5-3-4-3-2-3 2-3-1-2-4z"/>'
+        '</svg>'
+    ),
 }
 
 
@@ -298,7 +306,10 @@ def add_navigation(current_path: str) -> None:
             )
 
         def add_language_selector() -> None:
-            names = {"en-GB": "English", "de": "Deutsch", "swabian": "Schwäbisch"}
+            names = {
+                "en-GB": "English", "de": "Deutsch", "swabian": "Schwäbisch",
+                "ravensberg": "Ravensberger Platt",
+            }
             with ui.button().props("flat no-caps").classes(
                 "navigation-language w-full px-3"
             ).mark("language-selector") as button:

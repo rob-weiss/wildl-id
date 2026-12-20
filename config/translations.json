@@ -311,7 +311,8 @@
   "status.failures": {
     "en-GB": "Failures",
     "de": "Fehler",
-    "swabian": "Fehler"
+    "swabian": "Fehler",
+    "ravensberg": "Failer"
   },
   "status.failure_count": {
     "en-GB": {
@@ -989,7 +990,8 @@
   "chart.images": {
     "en-GB": "Images",
     "de": "Bilder",
-    "swabian": "Bilder"
+    "swabian": "Bilder",
+    "ravensberg": "Beller"
   },
   "chart.visits": {
     "en-GB": "Visits",
@@ -1093,7 +1095,8 @@
   "notification.sighting_title": {
     "en-GB": "{emoji} {species} at {location}",
     "de": "{emoji} {species} bei {location}",
-    "swabian": "{emoji} {species} bei {location}"
+    "swabian": "{emoji} {species} bei {location}",
+    "ravensberg": "{emoji} {species} bi {location}"
   },
   "notification.species.roe deer": {
     "en-GB": {
@@ -1155,6 +1158,10 @@
     "de": {
       "one": "Fuchs",
       "other": "Füchse"
+    },
+    "ravensberg": {
+      "one": "Foss",
+      "other": "Fösse"
     }
   },
   "notification.species.hare": {
@@ -1479,11 +1486,13 @@
   },
   "forecast.environment_moon": {
     "en-GB": "moon",
-    "de": "Mond"
+    "de": "Mond",
+    "ravensberg": "Mone"
   },
   "forecast.environment_weather": {
     "en-GB": "weather",
-    "de": "Wetter"
+    "de": "Wetter",
+    "ravensberg": "Wiar"
   },
   "forecast.caption_above_peak": {
     "en-GB": "Above the recorded peak",
@@ -1890,7 +1899,8 @@
   "language.label": {
     "en-GB": "Language",
     "de": "Sprache",
-    "swabian": "Schprach"
+    "swabian": "Schprach",
+    "ravensberg": "Sproke"
   },
   "connection.reload": {
     "en-GB": "Reload page",
@@ -1985,7 +1995,8 @@
   "gallery.close": {
     "en-GB": "Close",
     "de": "Schließen",
-    "swabian": "Zumacha"
+    "swabian": "Zumacha",
+    "ravensberg": "Sliuden"
   },
   "gallery.close_image": {
     "en-GB": "Close image",
@@ -2011,7 +2022,8 @@
   },
   "map.wind": {
     "en-GB": "Wind",
-    "de": "Wind"
+    "de": "Wind",
+    "ravensberg": "Wuind"
   },
   "map.hours": {
     "en-GB": "Hours",
@@ -2048,7 +2060,8 @@
   },
   "map.column.wind": {
     "en-GB": "Wind",
-    "de": "Wind"
+    "de": "Wind",
+    "ravensberg": "Wuind"
   },
   "map.column.view": {
     "en-GB": "View",
@@ -2571,7 +2584,8 @@
   "gallery.column.images": {
     "en-GB": "Images",
     "de": "Bilder",
-    "swabian": "Bilder"
+    "swabian": "Bilder",
+    "ravensberg": "Beller"
   },
   "gallery.column.detections": {
     "en-GB": "Animal detections",
@@ -2660,7 +2674,8 @@
   },
   "species.dog": {
     "en-GB": "dog",
-    "de": "Hund"
+    "de": "Hund",
+    "ravensberg": "Ruüe"
   },
   "species.duck": {
     "en-GB": "duck",
@@ -2668,7 +2683,8 @@
   },
   "species.fox": {
     "en-GB": "fox",
-    "de": "Fuchs"
+    "de": "Fuchs",
+    "ravensberg": "Foss"
   },
   "species.hare": {
     "en-GB": "hare",
@@ -2677,7 +2693,8 @@
   },
   "species.squirrel": {
     "en-GB": "squirrel",
-    "de": "Eichhörnchen"
+    "de": "Eichhörnchen",
+    "ravensberg": "Aikern"
   },
   "species.raccoon": {
     "en-GB": "raccoon",
@@ -2685,7 +2702,8 @@
   },
   "species.crow": {
     "en-GB": "crow",
-    "de": "Krähe"
+    "de": "Krähe",
+    "ravensberg": "Kraiggen"
   },
   "species.human": {
     "en-GB": "human",
@@ -2702,7 +2720,8 @@
   "species.cat": {
     "en-GB": "cat",
     "de": "Katze",
-    "swabian": "Katz"
+    "swabian": "Katz",
+    "ravensberg": "Kadde"
   },
   "species.vehicle": {
     "en-GB": "vehicle",
@@ -2710,7 +2729,8 @@
   },
   "species.bird": {
     "en-GB": "bird",
-    "de": "Vogel"
+    "de": "Vogel",
+    "ravensberg": "Fuogel"
   },
   "species.marten": {
     "en-GB": "marten",
@@ -2734,7 +2754,8 @@
   },
   "species.cow": {
     "en-GB": "cow",
-    "de": "Kuh"
+    "de": "Kuh",
+    "ravensberg": "Keo"
   },
   "species.fallow deer": {
     "en-GB": "fallow deer",
@@ -2746,15 +2767,18 @@
   },
   "species.goat": {
     "en-GB": "goat",
-    "de": "Ziege"
+    "de": "Ziege",
+    "ravensberg": "Siege"
   },
   "species.hedgehog": {
     "en-GB": "hedgehog",
-    "de": "Igel"
+    "de": "Igel",
+    "ravensberg": "Scharphase"
   },
   "species.horse": {
     "en-GB": "horse",
-    "de": "Pferd"
+    "de": "Pferd",
+    "ravensberg": "Piard"
   },
   "species.ibex": {
     "en-GB": "ibex",
@@ -2778,7 +2802,8 @@
   },
   "species.mouse": {
     "en-GB": "mouse",
-    "de": "Maus"
+    "de": "Maus",
+    "ravensberg": "Mius"
   },
   "species.nutria": {
     "en-GB": "nutria",
@@ -2794,11 +2819,13 @@
   },
   "species.sheep": {
     "en-GB": "sheep",
-    "de": "Schaf"
+    "de": "Schaf",
+    "ravensberg": "Schop"
   },
   "species.wolf": {
     "en-GB": "wolf",
-    "de": "Wolf"
+    "de": "Wolf",
+    "ravensberg": "Wulf"
   },
   "species.wolverine": {
     "en-GB": "wolverine",
@@ -2807,7 +2834,8 @@
   "navigation.home": {
     "en-GB": "Home",
     "de": "Startseite",
-    "swabian": "Startseit"
+    "swabian": "Startseit",
+    "ravensberg": "Startsuit"
   },
   "navigation.gallery": {
     "en-GB": "Gallery",

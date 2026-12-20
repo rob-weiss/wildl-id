@@ -37,6 +37,7 @@ class LabelDataTests(unittest.TestCase):
                 self.assertEqual(label_data.format_date(value), f"20. {en} 26")
                 self.assertEqual(label_data.format_date(value, "de"), f"20. {de} 26")
                 self.assertEqual(label_data.format_date(value, "swabian"), f"20. {de} 26")
+                self.assertEqual(label_data.format_date(value, "ravensberg"), f"20. {de} 26")
 
     def test_localised_datetime_keeps_berlin_timezone_and_time_format(self):
         value = datetime(2026, 12, 20, 9, 10, tzinfo=UTC)
