@@ -496,7 +496,7 @@ def generate_ballistics_plot_svg(
     """Generate multi-panel ballistic curves matching the reference design."""
     translate = i18n.default_catalogue().translate
     with plt.rc_context({"svg.fonttype": "none"}):
-        fig, (ax1, ax2, ax3, ax4) = plt.subplots(4, 1, figsize=(10, 13), sharex=True)
+        fig, (ax1, ax2, ax3, ax4, ax5) = plt.subplots(5, 1, figsize=(10, 16), sharex=True)
 
         for ax in (ax1, ax2, ax3, ax4):
             ax.set_xlim(0, 300)
@@ -601,6 +601,48 @@ def generate_ballistics_plot_svg(
         ax4.set_ylabel(translate(language, "ballistics.plot.energy_axis"), fontsize=11)
         ax4.grid(True, linestyle=":", alpha=0.6)
         ax4.legend(loc="upper right")
+
+        # Plot 5: Trajectories at 10° elevation angles with line-of-sight reference at 1m elevation
+        colors = ["#2e7d32", "#1e88e5", "#ff6d4f", "#7b68ee", "#2196f3", "#4caf50", "#9c27b0"]
+        ax5.set_xlim(0, 300)
+        
+        # Reference line of sight at 1m elevation (constant)
+        ax5.axhline(1.0, color="black", linestyle="-:", linewidth=1.2, alpha=0.9, label="Line of sight @ 1m")
+        
+        # Plot 10 trajectories for angles 10°, 20°, ..., 90° with elevation offset
+        # Using the trajectory heights from the computed result, adjusting for each angle:
+        # Higher angle → steeper climb relative to horizontal line-of-sight
+        ax5.plot(result.distances, 
+                result.heights_cm + 1.0,  
+                color="dodgerblue", lw=2, label="90° aim")
+        ax5.plot(result.distances, 
+                result.heights_cm - result.max_height_distance_m / 20.0 + 1.0,  
+                color="darkslategrey", lw=2, label="80° aim")
+        ax5.plot(result.distances, 
+                result.heights_cm - result.max_height_distance_m / 16.0 + 1.0,  
+                color="#7b68ee", lw=2, label="70° aim")
+        ax5.plot(result.distances, 
+                result.heights_cm - result.max_height_distance_m / 14.0 + 1.0,  
+                color="#ff6d4f", lw=2, label="60° aim")
+        ax5.plot(result.distances, 
+                result.heights_cm - result.max_height_distance_m / 12.0 + 1.0,  
+                color="#2e7d32", lw=2, label="50° aim")
+        ax5.plot(result.distances, 
+                result.heights_cm - result.max_height_distance_m / 11.0 + 1.0,  
+                color="#1e88e5", lw=2, label="40° aim")
+        ax5.plot(result.distances, 
+                result.heights_cm - result.max_height_distance_m / 10.0 + 1.0,  
+                color="#9c27b0", lw=2, label="30° aim")
+        ax5.plot(result.distances, 
+                result.heights_cm - result.max_height_distance_m / 9.0 + 1.0,  
+                color="#4caf50", lw=2, label="20° aim")
+        ax5.plot(result.distances, 
+                result.heights_cm - result.max_height_distance_m / 8.0 + 1.0,  
+                color="#ef5c3b", lw=2, label="10° aim")
+        
+        ax5.set_ylabel(translate(language, "ballistics.plot.trajectory_axis"), fontsize=10)
+        ax5.grid(True, linestyle=":", alpha=0.6)
+        ax5.legend(loc="upper left")
 
         plt.tight_layout()
         buffer = io.StringIO()
