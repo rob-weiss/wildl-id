@@ -193,6 +193,18 @@ class LocalConsistencyTest(unittest.TestCase):
             self.assertEqual(data_consistency.run_check(self.root, state, self.root / "job.lock"), 1)
         self.assertIn("changed", json.loads(state.read_text())["error"])
 
+    def test_identical_csv_rewrite_during_check_is_not_reported_as_change(self):
+        state = self.root / "state.json"
+        metadata = self.root / "labels/image_metadata.csv"
+
+        def rewrite_same_bytes():
+            metadata.write_bytes(metadata.read_bytes())  # new mtime/ctime, same content
+            return set()
+
+        with patch.object(data_consistency, "cloud_paths", side_effect=rewrite_same_bytes):
+            self.assertEqual(data_consistency.run_check(self.root, state, self.root / "job.lock"), 0)
+        self.assertEqual(json.loads(state.read_text())["outcome"], "complete")
+
     def test_inventory_changed_during_local_analysis_is_not_complete(self):
         state = self.root / "state.json"
         original = data_consistency.check_local

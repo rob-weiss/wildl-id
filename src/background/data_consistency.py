@@ -1,6 +1,7 @@
 """Read-only checks of wildlife records and image inventories."""
 
 import csv
+import hashlib
 import json
 import os
 import subprocess
@@ -152,11 +153,12 @@ def compare_inventories(root):
 
 
 def _file_snapshots(root):
+    # Compare content, not metadata: writers may rewrite identical bytes, which
+    # changes mtime/ctime without changing the data this check reads.
     snapshots = {}
     for name in ("human_labels.csv", "image_metadata.csv", "deleted_images.csv"):
         path = Path(root) / "labels" / name
-        stat = path.stat()
-        snapshots[name] = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        snapshots[name] = hashlib.sha256(path.read_bytes()).hexdigest()
     return snapshots
 
 
