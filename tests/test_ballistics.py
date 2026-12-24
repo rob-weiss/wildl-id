@@ -236,6 +236,16 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Entfernung (m)", svg)
         self.assertNotIn("Trajectory (cm)", svg)
 
+    def test_elevation_angle_plot_renders_all_aim_curves(self):
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        result = ballistics.compute_trajectory(cartridge, wind_speed_kmh=0.0)
+        svg = ballistics.generate_ballistics_plot_svg(cartridge, result)
+
+        # Fifth panel: line-of-sight reference plus one legend entry per aim angle
+        self.assertIn("Line of sight @ 1m", svg)
+        for angle in range(90, 0, -10):
+            self.assertIn(f"{angle}° aim", svg)
+
     def test_max_effective_crosswind_for_camera(self):
         # Camera facing North (0 deg) with 60 deg FOV (-30 deg to +30 deg)
         cam = Camera("Seat_North", 48.0, 9.0, view_direction=0.0, view_angle=60.0)

@@ -607,7 +607,7 @@ def generate_ballistics_plot_svg(
         ax5.set_xlim(0, 300)
         
         # Reference line of sight at 1m elevation (constant)
-        ax5.axhline(1.0, color="black", linestyle="-:", linewidth=1.2, alpha=0.9, label="Line of sight @ 1m")
+        ax5.axhline(1.0, color="black", linestyle=":", linewidth=1.2, alpha=0.9, label="Line of sight @ 1m")
         
         # Plot 10 trajectories for angles 10°, 20°, ..., 90° with elevation offset
         # Using the trajectory heights from the computed result, adjusting for each angle:
