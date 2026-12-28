@@ -708,6 +708,9 @@ human-labelled `unknown` images with `--label unknown`.
 The original photos, annotated images, and CSV rows are removed. The CSV is backed up
 first; deleted paths are written to the ignored `logs/` directory.
 
+Until then, image upload skips these irrelevant images, and the data consistency
+check does not count them as missing uploads. Image download still fetches all images.
+
 ### Generate Visualisations
 
 ```bash

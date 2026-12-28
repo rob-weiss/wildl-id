@@ -12,6 +12,7 @@ from pathlib import Path
 from ..labelling.label_data import HUMAN_COLUMNS, METADATA_COLUMNS, image_key
 from ..labelling.organize_images import image_paths
 from ..labelling.publish_images import DEFAULT_PROFILE, DEFAULT_REGION, DEFAULT_STACK_NAME
+from ..labelling.remove_empty_images import irrelevant_image_keys
 from .job_control import (
     LOCK_PATH, LOG_DIR, REQUESTS_DIR, consume_request, exclusive_run, is_paused, pause_path,
 )
@@ -139,15 +140,24 @@ def cloud_paths():
         tokens.add(token)
 
 
+def _expected_upload(relative, irrelevant):
+    # Mirrors publish_images: Remove irrelevant candidates are never uploaded.
+    parts = relative.split("/")
+    return not (len(parts) == 3 and (parts[1], parts[2]) in irrelevant)
+
+
 def compare_inventories(root):
-    local = local_paths(Path(root) / "images")
+    root = Path(root)
+    local = local_paths(root / "images")
     cloud = cloud_paths()
     if cloud_paths() != cloud:
         raise ValueError("S3 inventory changed during the check")
-    if local_paths(Path(root) / "images") != local:
+    if local_paths(root / "images") != local:
         raise ValueError("Local image inventory changed during the check")
+    irrelevant = irrelevant_image_keys(root / "labels" / "human_labels.csv")
+    expected = {path for path in local if _expected_upload(path, irrelevant)}
     return {
-        "local_only": _finding(local - cloud),
+        "local_only": _finding(expected - cloud),
         "cloud_only": _finding(cloud - local),
     }
 

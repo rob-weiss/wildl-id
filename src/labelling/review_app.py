@@ -16,6 +16,7 @@ from src import i18n
 from .colours import GOLD, GREEN, RED
 from .label_data import needs_model_review
 from .remove_empty_images import (
+    IRRELEVANT_KEEP_SPECIES,
     non_game_images,
     remove_empty_images,
 )
@@ -29,7 +30,6 @@ from .review_labels import (
 from .species import GAME_SPECIES, LABEL_EMOJIS, emoji_font_css, species_emoji, species_name
 
 IMAGES_DIR = Path(__file__).resolve().parents[2] / "images"
-IRRELEVANT_KEEP_SPECIES = GAME_SPECIES | {"squirrel"}
 
 
 def display_label(label, language="en-GB"):

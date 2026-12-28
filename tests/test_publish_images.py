@@ -10,6 +10,9 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
+from src.labelling.label_data import HUMAN_COLUMNS
+from src.labelling.species import GAME_SPECIES
+
 publisher = import_module("src.labelling.publish_images")
 build_force_upload_command = publisher.build_force_upload_command
 build_sync_command = publisher.build_sync_command
@@ -294,6 +297,46 @@ class PublishImagesTests(unittest.TestCase):
 
         self.assertFalse(tombstoned.exists())
         self.assertTrue(retained.exists())
+
+    @patch.object(publisher, "run_aws")
+    def test_upload_skips_irrelevant_images_but_download_keeps_them(self, run):
+        human_labels = self.deleted_images_path.parent / "human_labels.csv"
+        human_labels.write_text(
+            ",".join(HUMAN_COLUMNS) + "\n"
+            f"Wendeplatte,image_keep.jpg,,{next(iter(GAME_SPECIES))}\n"
+            "Wendeplatte,image_none.jpg,,none\n",
+            encoding="utf-8",
+        )
+        for name in ("image_keep.jpg", "image_none.jpg", "image_unlabelled.jpg"):
+            path = self.images_directory / "2026" / "Wendeplatte" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"image")
+        run.return_value = self.stack_output_result()
+
+        publish_images(
+            "wildl-id-images", "wildl-id", "eu-central-1", self.images_directory,
+            direction="upload", delete_extraneous=True, dry_run=False, force_upload=None,
+        )
+        upload = next(
+            call.args[0] for call in run.call_args_list
+            if call.args[0][:3] == ["aws", "s3", "sync"]
+        )
+        self.assertIn("--exclude", upload)
+        excluded = [upload[index + 1] for index, value in enumerate(upload) if value == "--exclude"]
+        self.assertEqual(excluded, ["2026/Wendeplatte/image_none.jpg"])
+        self.assertTrue((self.images_directory / "2026/Wendeplatte/image_none.jpg").exists())
+
+        run.reset_mock()
+        run.return_value = self.stack_output_result()
+        publish_images(
+            "wildl-id-images", "wildl-id", "eu-central-1", self.images_directory,
+            direction="download", delete_extraneous=False, dry_run=False, force_upload=None,
+        )
+        download = next(
+            call.args[0] for call in run.call_args_list
+            if call.args[0][:3] == ["aws", "s3", "sync"]
+        )
+        self.assertNotIn("--exclude", download)
 
     def test_sync_command_dry_run_adds_aws_cli_dryrun_flag(self):
         command = build_sync_command(

@@ -7,6 +7,11 @@ import sys
 import time
 from pathlib import Path
 
+try:
+    from .remove_empty_images import irrelevant_image_keys
+except ImportError:
+    from remove_empty_images import irrelevant_image_keys
+
 DEFAULT_PROFILE = "wildl-id"
 DEFAULT_REGION = "eu-central-1"
 DEFAULT_STACK_NAME = "wildl-id-images"
@@ -326,6 +331,16 @@ def publish_images(
         source.parent / "labels" / "deleted_images.csv"
     )
     local_paths = local_tombstone_paths(source, deleted_identities)
+    # Images the Remove irrelevant button will delete are not uploaded. Downloads
+    # still fetch everything.
+    irrelevant_paths = (
+        local_tombstone_paths(
+            source,
+            irrelevant_image_keys(source.parent / "labels" / "human_labels.csv"),
+        )
+        if direction == "upload" and force_upload is None
+        else []
+    )
     force_upload_command = None
     if force_upload is not None:
         relative = Path(force_upload)
@@ -345,13 +360,12 @@ def publish_images(
     if force_upload_command is not None:
         transfer_command = force_upload_command
     else:
-        excluded_paths = (
-            tuple(
-                glob.escape(path.relative_to(source).as_posix())
-                for path in local_paths
+        excluded_paths = tuple(
+            glob.escape(path.relative_to(source).as_posix())
+            for path in (
+                *(local_paths if dry_run else ()),
+                *irrelevant_paths,
             )
-            if dry_run
-            else ()
         )
         transfer_command = build_sync_command(
             source,

@@ -32,7 +32,7 @@ try:
         read_csv,
         rewrite_csv,
     )
-    from .species import normalize_species
+    from .species import GAME_SPECIES, normalize_species
 except ImportError:
     import label_data
     from label_data import backup_csv
@@ -48,9 +48,10 @@ except ImportError:
         read_csv,
         rewrite_csv,
     )
-    from species import normalize_species
+    from species import GAME_SPECIES, normalize_species
 
 EMPTY_LABEL = "none"
+IRRELEVANT_KEEP_SPECIES = GAME_SPECIES | {"squirrel"}
 
 
 def is_confirmed_empty(row, include_false_detections=False):
@@ -77,6 +78,14 @@ def non_game_images(rows, keep_species):
         else:
             candidates[key] = label
     return {key: label for key, label in candidates.items() if key not in protected}
+
+
+def irrelevant_image_keys(csv_path=None):
+    """Images the Review page's Remove irrelevant button would delete."""
+    csv_path = Path(csv_path) if csv_path is not None else CSV_PATH
+    if not csv_path.exists():
+        return set()
+    return set(non_game_images(label_data.load_rows(csv_path), IRRELEVANT_KEEP_SPECIES))
 
 
 def annotated_paths(removed, annotated_dir=None):

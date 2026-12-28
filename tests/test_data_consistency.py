@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from src.background import data_consistency
+from src.labelling.label_data import HUMAN_COLUMNS
+from src.labelling.species import GAME_SPECIES
 from src.background.job_control import exclusive_run, request_path, request_run
 
 
@@ -87,6 +89,17 @@ class LocalConsistencyTest(unittest.TestCase):
             findings = data_consistency.compare_inventories(self.root)
         self.assertEqual(findings["local_only"]["examples"], ["2026/Forest/pending.jpg"])
         self.assertEqual(findings["cloud_only"]["examples"], ["2025/Forest/retained.jpg"])
+
+    def test_irrelevant_images_not_uploaded_are_not_local_only(self):
+        for name in ("image_none.jpg", "image_keep.jpg"):
+            (self.root / "images/2026/Forest" / name).write_bytes(b"image")
+        self.write_csv("human_labels.csv", HUMAN_COLUMNS, [
+            ["Forest", "image_none.jpg", "", "none"],
+            ["Forest", "image_keep.jpg", "", next(iter(GAME_SPECIES))],
+        ])
+        with patch.object(data_consistency, "cloud_paths", return_value={"2026/Forest/image_1.jpg"}):
+            findings = data_consistency.compare_inventories(self.root)
+        self.assertEqual(findings["local_only"]["examples"], ["2026/Forest/image_keep.jpg"])
 
     def test_changing_cloud_inventory_is_not_reported_as_complete(self):
         state = self.root / "state.json"
