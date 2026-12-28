@@ -412,7 +412,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                             ):
                                 await user.open("/map")
                                 await user.should_see(f"🕒 20. {month} 26 15:00 CET")
-                                await user.should_see("Sightings: last 7 days")
+                                await user.should_see("Sightings: last 14 days")
                                 reset = next(iter(user.find(marker="reset-map-view").elements))
                                 self.assertEqual(reset.props["aria-label"], reset_label)
                                 await user.open("/")
@@ -2738,23 +2738,23 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 chart = next(iter(user.find(marker="forecast-fox").elements))
                 self.assertEqual(len(chart.options["series"][0]["data"]), 24)
 
-    async def test_map_label_toggle_starts_hidden_and_toggles_on_both_pages(self):
+    async def test_map_label_toggle_starts_visible_on_map_and_hidden_on_home_then_toggles(self):
         from web import camera_map
 
         with (
             patch.object(camera_map, "fetch_wind", return_value={}),
             patch("nicegui.ui.timer"),
         ):
-            for path in ("/", "/map"):
+            for path, initial in (("/", "false"), ("/map", "true")):
                 with self.subTest(path=path):
                     async with self.app_user(path) as user:
                         button = next(iter(user.find(marker="toggle-map-labels").elements))
                         user.find(marker="home-camera-map" if path == "/" else "camera-map").trigger("init", {})
-                        self.assertEqual(button.props.get("aria-pressed"), "false")
+                        self.assertEqual(button.props.get("aria-pressed"), initial)
                         user.find(marker="toggle-map-labels").click()
-                        self.assertEqual(button.props.get("aria-pressed"), "true")
+                        self.assertEqual(button.props.get("aria-pressed"), "true" if initial == "false" else "false")
                         user.find(marker="toggle-map-labels").click()
-                        self.assertEqual(button.props.get("aria-pressed"), "false")
+                        self.assertEqual(button.props.get("aria-pressed"), initial)
 
     async def test_map_pages_load_current_label_script_without_stale_caching(self):
         from web import camera_map
@@ -2920,7 +2920,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         ):
             for path, map_marker, hours in (
                 ("/", "home-camera-map", 24),
-                ("/map", "camera-map", 168),
+                ("/map", "camera-map", 336),
             ):
                 with self.subTest(path=path):
                     async with self.app_user(path) as user:
@@ -3259,7 +3259,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 for name, taken, species in (
                     ("fox.jpg", now, "fox"),
                     ("badger.jpg", now - timedelta(days=3), "badger"),
-                    ("old.jpg", now - timedelta(days=10), "wild boar"),
+                    ("old.jpg", now - timedelta(days=20), "wild boar"),
                 )
             ],
         )
@@ -3275,7 +3275,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         ):
             async with self.app_user("/map") as user:
                 slider = next(iter(user.find(marker="sighting-days").elements))
-                self.assertEqual(slider.value, 7)
+                self.assertEqual(slider.value, 14)
                 leaflet = next(iter(user.find(marker="camera-map").elements))
                 marker = next(
                     layer

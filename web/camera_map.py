@@ -68,7 +68,7 @@ ARC_CLEARANCE = 30.0
 WIND_ARC_COLOUR = "#9ca3af"
 WIND_ARROW_COLOUR = "#1d4ed8"
 VIEW_RADIUS = 150.0
-DEFAULT_SIGHTING_DAYS = 7
+DEFAULT_SIGHTING_DAYS = 14
 MAX_SIGHTING_DAYS = 90
 
 
@@ -160,11 +160,15 @@ def recent_sighting_counts_by_location(rows, days, now=None):
     }
 
 
-def sighting_icons(species, language="en-GB"):
+def sighting_icons(species, language="en-GB", counts=None):
+    counts = counts or {}
     return "".join(
+        '<span style="white-space:nowrap">'
         f'<span role="img" aria-label="{html.escape(species_name(name, language), quote=True)}" '
         f'title="{html.escape(species_name(name, language), quote=True)}" '
         f'data-species="{html.escape(name, quote=True)}">{html.escape(species_emoji(name))}</span>'
+        + (f'<span class="text-sm">{counts[name]}</span>' if name in counts else "")
+        + "</span>"
         for name in species
     )
 
@@ -417,7 +421,7 @@ async def _build_camera_map(
         "sightings": {},
         "sighting_counts": {},
         "map_ready": False,
-        "labels_visible": False,
+        "labels_visible": not compact,
     }
     with ui.column().classes(
         "w-full gap-3" if compact else "w-full max-w-6xl mx-auto p-4 sm:p-6 gap-4"
@@ -533,7 +537,10 @@ async def _build_camera_map(
 
             labels_button = (
                 ui.button(icon="label", on_click=toggle_map_labels)
-                .props('round dense color=white text-color=grey-9 aria-pressed="false"')
+                .props(
+                    'round dense color=white text-color=grey-9 '
+                    f'aria-pressed="{str(state["labels_visible"]).lower()}"'
+                )
                 .style("position: absolute; top: 10px; right: 52px; z-index: 1000")
                 .mark("toggle-map-labels")
             )
@@ -636,6 +643,10 @@ async def _build_camera_map(
             )
         label_markers()
         ui.run_javascript(f"window.installSeatLabels(getElement({leaflet.id}).map)")
+        if state["labels_visible"]:
+            ui.run_javascript(
+                f"getElement({leaflet.id}).map.seatLabels.setVisible(true)"
+            )
         labels_button.enable()
 
     def render_sightings() -> None:
@@ -848,6 +859,12 @@ async def _build_camera_map(
                                                     (),
                                                 ),
                                                 language,
+                                                state["sighting_counts"].get(
+                                                    normalize(
+                                                        "NFC", camera.location_id
+                                                    ),
+                                                    {},
+                                                ),
                                             ),
                                             tag="td",
                                         ).classes(
