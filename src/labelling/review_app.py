@@ -469,9 +469,7 @@ class ReviewApp:
             }
         )
         self.current_image_path = self.image_path_for(row)
-        self.counter.set_text(
-            f"{self.review.position + 1} / {len(self.review.pending)}"
-        )
+        self.counter.set_text(self.count_text("image_count", len(self.review.pending)))
         self.image_name.set_text(f"{row['location_id']} / {row['image_file']}")
         prediction = (
             None if self.review.mode == "Unseen" else self.prediction_for_row(row)

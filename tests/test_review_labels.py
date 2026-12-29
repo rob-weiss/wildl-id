@@ -413,7 +413,7 @@ class RemoveEmptyImagesTests(unittest.TestCase):
         self.assertEqual(
             [row["image_file"] for row in app.review.rows], ["unseen.jpg", "animal.jpg"]
         )
-        self.assertEqual(app.counter.text, "1 / 2")
+        self.assertEqual(app.counter.text, "2 images")
         self.assertEqual(app.review.mode, "All")
         self.assertEqual(app.review.history, [])
         self.assertEqual(app.box_history, [])
