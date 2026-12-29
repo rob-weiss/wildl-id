@@ -233,6 +233,31 @@ def write_records(path, rows, columns, quoting=csv.QUOTE_MINIMAL):
             temporary_path.unlink(missing_ok=True)
 
 
+def set_manual_label(csv_path, location_id, image_file, label):
+    """Set manual_label for one image in human_labels.csv, keeping all other rows."""
+    csv_path = Path(csv_path)
+    label = label.strip()
+    if not label:
+        raise ValueError("Label must not be empty")
+    with csv_path.open(newline="", encoding="utf-8") as source:
+        reader = csv.DictReader(source)
+        columns = list(reader.fieldnames or [])
+        rows = list(reader)
+    if "manual_label" not in columns:
+        raise ValueError(f"{csv_path.name} has no manual_label column")
+    key = image_key({"location_id": location_id, "image_file": image_file})
+    matches = [row for row in rows if image_key(row) == key]
+    if matches:
+        for row in matches:
+            row["manual_label"] = label
+    else:
+        rows.append(
+            {"location_id": location_id, "image_file": image_file, "manual_label": label}
+        )
+    backup_csv(csv_path, "review")
+    write_records(csv_path, rows, columns)
+
+
 def save_image_metadata(repo_dir, rows):
     path = Path(repo_dir) / "labels/image_metadata.csv"
     indexed = {image_key(row): row for row in read_records(path)}

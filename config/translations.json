@@ -2231,6 +2231,48 @@
     "swabian": "Bild zumacha",
     "ravensberg": "Beld sliuden"
   },
+  "gallery.edit_label": {
+    "en-GB": "Edit label",
+    "de": "Beschriftung bearbeiten",
+    "swabian": "Beschriftung ändern",
+    "ravensberg": "Beschriftung ändere"
+  },
+  "gallery.label_input": {
+    "en-GB": "Label",
+    "de": "Beschriftung",
+    "swabian": "Beschriftung",
+    "ravensberg": "Beschriftung"
+  },
+  "gallery.label_empty": {
+    "en-GB": "Enter a label",
+    "de": "Bitte eine Beschriftung eingeben",
+    "swabian": "Bitte a Beschriftung eigeba",
+    "ravensberg": "Bitte a Beschriftung eigeba"
+  },
+  "gallery.label_saved": {
+    "en-GB": "Label saved",
+    "de": "Beschriftung gespeichert",
+    "swabian": "Beschriftung gspeichert",
+    "ravensberg": "Beschriftung gspeichert"
+  },
+  "gallery.label_not_saved": {
+    "en-GB": "Label not saved: {error}",
+    "de": "Beschriftung nicht gespeichert: {error}",
+    "swabian": "Beschriftung nit gspeichert: {error}",
+    "ravensberg": "Beschriftung nit gspeichert: {error}"
+  },
+  "gallery.cancel": {
+    "en-GB": "Cancel",
+    "de": "Abbrechen",
+    "swabian": "Abbreche",
+    "ravensberg": "Abbreche"
+  },
+  "gallery.save_label": {
+    "en-GB": "Save label",
+    "de": "Beschriftung speichern",
+    "swabian": "Beschriftung speichere",
+    "ravensberg": "Beschriftung speichere"
+  },
   "map.locations_unavailable": {
     "en-GB": "Camera locations unavailable: {error}",
     "de": "Kamerastandorte nicht verfügbar: {error}"

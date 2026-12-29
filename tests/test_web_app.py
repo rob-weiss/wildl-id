@@ -5305,6 +5305,73 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     overlay.content,
                 )
 
+    async def test_admin_gallery_edits_current_image_label_in_human_labels(self):
+        (self.root / "labels").mkdir()
+        human = self.root / "labels" / "human_labels.csv"
+        with human.open("w", newline="", encoding="utf-8") as target:
+            writer = csv.DictWriter(
+                target, fieldnames=["location_id", "image_file", "box", "manual_label"]
+            )
+            writer.writeheader()
+            writer.writerow({
+                "location_id": "camera1", "image_file": "fox.jpg",
+                "box": "", "manual_label": "wild boar",
+            })
+            writer.writerow({
+                "location_id": "camera1", "image_file": "other.jpg",
+                "box": "", "manual_label": "fox",
+            })
+        metadata = self.root / "labels" / "image_metadata.csv"
+        with metadata.open("w", newline="", encoding="utf-8") as target:
+            writer = csv.DictWriter(
+                target,
+                fieldnames=["location_id", "image_file", "timestamp_exif", "lighting", "temperature_celsius"],
+            )
+            writer.writeheader()
+            for name in ("fox.jpg", "other.jpg"):
+                writer.writerow({
+                    "location_id": "camera1", "image_file": name,
+                    "timestamp_exif": "2025-01-01T00:00:00", "lighting": "dark",
+                    "temperature_celsius": "",
+                })
+        with (
+            patch.object(web_app, "DEFAULT_CSV", human),
+            patch.dict(
+                os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
+            ),
+        ):
+            async with self.app_user("/gallery") as user:
+                user.find(kind=ui.interactive_image).click()
+                await user.should_see("🐗 wild boar")
+                user.find(marker="gallery-image-edit-label").click()
+                next(iter(user.find(marker="gallery-image-label-input").elements)).set_value("marten")
+                user.find(marker="gallery-image-label-save").click()
+                await user.should_see("🦦 marten")
+        rows = {
+            row["image_file"]: row["manual_label"]
+            for row in csv.DictReader(human.open(encoding="utf-8"))
+        }
+        self.assertEqual(rows, {"fox.jpg": "marten", "other.jpg": "fox"})
+
+    async def test_visitor_gallery_has_no_label_edit_button(self):
+        (self.root / "labels").mkdir()
+        human = self.root / "labels" / "human_labels.csv"
+        human.write_text("location_id,image_file,box,manual_label\ncamera1,fox.jpg,,fox\n", encoding="utf-8")
+        (human.parent / "image_metadata.csv").write_text(
+            "location_id,image_file,timestamp_exif,lighting,temperature_celsius\n"
+            "camera1,fox.jpg,2025-01-01T00:00:00,dark,\n",
+            encoding="utf-8",
+        )
+        with (
+            patch.object(web_app, "DEFAULT_CSV", human),
+            patch.object(web_app, "VISITOR_MODE", True),
+            patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}),
+        ):
+            async with self.app_user("/gallery") as user:
+                user.find(kind=ui.interactive_image).click()
+                await user.should_see("fox")
+                await user.should_not_see(marker="gallery-image-edit-label")
+
     async def test_gallery_viewer_states_single_label_when_labels_agree(self):
         self.write_csv(
             [

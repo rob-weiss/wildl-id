@@ -21,6 +21,24 @@ class LabelDataTests(unittest.TestCase):
         self.model.mkdir(parents=True)
         (self.model / "weights.pt").touch()
 
+    def test_set_manual_label_changes_one_image_and_keeps_other_rows(self):
+        self.write(
+            self.human,
+            [
+                {"location_id": "camera1", "image_file": "a.jpg", "box": "", "manual_label": "fox"},
+                {"location_id": "camera1", "image_file": "b.jpg", "box": "", "manual_label": "fox"},
+            ],
+        )
+        label_data.set_manual_label(self.human, "camera1", "a.jpg", "  marten ")
+        rows = label_data.read_records(self.human)
+        self.assertEqual(
+            [(row["image_file"], row["manual_label"]) for row in rows],
+            [("a.jpg", "marten"), ("b.jpg", "fox")],
+        )
+        self.assertTrue(any("before-review" in path.name for path in self.human.parent.iterdir()))
+        with self.assertRaises(ValueError):
+            label_data.set_manual_label(self.human, "camera1", "a.jpg", "   ")
+
     def write(self, path, rows):
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("w", newline="", encoding="utf-8") as stream:

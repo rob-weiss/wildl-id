@@ -549,6 +549,7 @@ async def home_page() -> None:
             image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
             after_heading=lambda: build_home_job_progress(language),
             show_review=not VISITOR_MODE,
+            editable_labels=not VISITOR_MODE,
             language=language,
         )
         ui.timer(5, progress_refresh, immediate=False)
@@ -1095,6 +1096,7 @@ async def gallery_page(
     await build_gallery_page(
         DEFAULT_CSV, image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
         location=location, search=q, hours=hours, language=current_language(),
+        editable_labels=not VISITOR_MODE,
     )
 
 

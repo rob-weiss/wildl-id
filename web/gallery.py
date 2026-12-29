@@ -1262,7 +1262,20 @@ class ImageToggle:
         ).props(f'aria-pressed="{str(self.visible).lower()}"')
 
 
-def build_image_viewer(items, boxes, focus, compact=False, language="en-GB"):
+def label_editor_for(csv_path, editable):
+    """Return save(row, label) for admin label edits, or None when not allowed."""
+    if not editable or Path(csv_path).name != "human_labels.csv":
+        return None
+
+    def save(row, label):
+        label_data.set_manual_label(csv_path, row["location_id"], row["image_file"], label)
+
+    return save
+
+
+def build_image_viewer(
+    items, boxes, focus, compact=False, language="en-GB", edit_label=None
+):
     translate = i18n.default_catalogue().translate
     visible_items = []
     current_index = None
@@ -1280,6 +1293,35 @@ def build_image_viewer(items, boxes, focus, compact=False, language="en-GB"):
     def move_image(offset):
         if current_index is not None:
             show_image(current_index + offset)
+
+    def open_label_editor():
+        if current_index is None:
+            return
+        row, _ = visible_items[current_index]
+        manual, automatic = _manual_and_automatic(row)
+        label_input.value = manual or automatic
+        label_dialog.open()
+
+    def save_label():
+        if current_index is None:
+            return
+        row, _ = visible_items[current_index]
+        label = (label_input.value or "").strip()
+        if not label:
+            ui.notify(translate(language, "gallery.label_empty"), type="warning")
+            return
+        try:
+            edit_label(row, label)
+        except (OSError, ValueError, csv.Error) as error:
+            ui.notify(
+                translate(language, "gallery.label_not_saved", error=str(error)),
+                type="negative",
+            )
+            return
+        row["manual_label"] = label
+        label_dialog.close()
+        ui.notify(translate(language, "gallery.label_saved"), type="positive")
+        show_image(current_index)
 
     with ui.dialog() as dialog, ui.card().classes("max-w-[95vw] max-h-[95vh]"):
         viewer = ui.column().classes("w-full gap-0")
@@ -1311,6 +1353,19 @@ def build_image_viewer(items, boxes, focus, compact=False, language="en-GB"):
             next_button.tooltip(translate(language, "gallery.next_image"))
             boxes.button(f"{marker}-boxes", compact=compact)
             focus.button(f"{marker}-focus", compact=compact)
+            if edit_label is not None:
+                edit_button = (
+                    ui.button(
+                        "" if compact else translate(language, "gallery.edit_label"),
+                        icon="edit",
+                        on_click=lambda: open_label_editor(),
+                    )
+                    .props("flat round" if compact else "outline no-caps")
+                    .mark(f"{marker}-edit-label")
+                )
+                edit_label_text = translate(language, "gallery.edit_label")
+                edit_button.props["aria-label"] = edit_label_text
+                edit_button.tooltip(edit_label_text)
             close_button = (
                 ui.button(
                     "" if compact else translate(language, "gallery.close"),
@@ -1325,6 +1380,23 @@ def build_image_viewer(items, boxes, focus, compact=False, language="en-GB"):
             )
             close_button.props["aria-label"] = close_label
             close_button.tooltip(close_label)
+
+    if edit_label is not None:
+        with ui.dialog() as label_dialog, ui.card().classes("w-96 max-w-[95vw]"):
+            ui.label(translate(language, "gallery.edit_label")).classes("text-lg font-semibold")
+            label_input = (
+                ui.input(label=translate(language, "gallery.label_input"))
+                .classes("w-full")
+                .mark(f"{marker}-label-input")
+            )
+            label_input.on("keydown.enter", lambda event: save_label())
+            with ui.row().classes("w-full justify-end gap-2"):
+                ui.button(
+                    translate(language, "gallery.cancel"), on_click=label_dialog.close
+                ).props("flat no-caps")
+                ui.button(
+                    translate(language, "gallery.save_label"), icon="save", on_click=save_label
+                ).props("unelevated no-caps").mark(f"{marker}-label-save")
 
     def update_overlay():
         if viewer_image is None or current_index is None:
@@ -1488,7 +1560,7 @@ def build_image_viewer(items, boxes, focus, compact=False, language="en-GB"):
 
 async def build_recent_gallery(
     csv_path, images_dir=None, image_base_url=None, after_heading=None, show_review=True,
-    language="en-GB",
+    language="en-GB", editable_labels=False,
 ):
     translate = i18n.default_catalogue().translate
     enable_interactive_image_fallback()
@@ -1554,7 +1626,8 @@ async def build_recent_gallery(
         longest_section.set_visibility(False)
     items = []
     show_image, close_image_viewer = build_image_viewer(
-        items, boxes, focus, compact=True, language=language
+        items, boxes, focus, compact=True, language=language,
+        edit_label=label_editor_for(csv_path, editable_labels),
     )
 
     def species_key(row):
@@ -1789,7 +1862,7 @@ async def build_recent_gallery(
 
 async def build_gallery_page(
     csv_path, images_dir=None, image_base_url=None, today=None, location=None,
-    search=None, hours=None, language="en-GB",
+    search=None, hours=None, language="en-GB", editable_labels=False,
 ):
     translate = i18n.default_catalogue().translate
     enable_interactive_image_fallback()
@@ -1868,7 +1941,8 @@ async def build_gallery_page(
         translate(language, "gallery.focus_subject"),
     )
     show_image, close_image_viewer = build_image_viewer(
-        items, boxes, focus, language=language
+        items, boxes, focus, language=language,
+        edit_label=label_editor_for(csv_path, editable_labels),
     )
 
     with ui.row().classes("w-full items-center gap-2"):
