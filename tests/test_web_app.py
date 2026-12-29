@@ -1939,7 +1939,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             "tunnel_connection": "connected (4 connections)",
         }))
         config = self.root / "push.json"
-        config.write_text('{"min_confidence":2}')
+        config.write_text('{"cooldown_minutes":-1}')
         topic = self.root / "topic"
         topic.write_text("invalid secret with spaces")
         with (

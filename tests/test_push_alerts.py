@@ -103,7 +103,7 @@ class PushAlertTests(unittest.TestCase):
         self.results[path] = result
         return path
 
-    def analyser_factory(self, min_confidence):
+    def analyser_factory(self):
         self.factory_calls += 1
 
         def analyse(path):

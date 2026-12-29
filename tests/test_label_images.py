@@ -164,6 +164,22 @@ class AutomaticLabelTests(unittest.TestCase):
         self.assertEqual([detection[0] for detection in tie], ["fox"])
         self.assertEqual(label_images.detections_for_primary_class([]), [])
 
+    def test_label_image_uses_top_detection_class_for_whole_image(self):
+        image = Image.new("RGB", (100, 100))
+        detections = [
+            {"conf": 0.9, "category": 0, "bbox": [0.1, 0.1, 0.2, 0.2]},
+            {"conf": 0.85, "category": 0, "bbox": [0.5, 0.5, 0.2, 0.2]},
+            {"conf": 0.8, "category": 0, "bbox": [0.7, 0.1, 0.2, 0.2]},
+        ]
+        classifier = Mock()
+        classifier.single_image_classification.side_effect = [
+            {"prediction": "wild boar", "confidence": 0.8},
+            {"prediction": "raccoon", "confidence": 0.6},
+            {"prediction": "wild boar", "confidence": 0.7},
+        ]
+        labelled = label_images.label_image(image, detections, classifier, "image.jpg")
+        self.assertEqual([detection[0] for detection in labelled], ["wild boar", "wild boar"])
+
     def test_labelling_uses_only_actual_output_directory_without_ocr_artifacts(self):
         self.assertFalse(hasattr(label_images, "enable_ocr"))
         for custom_output in (False, True):

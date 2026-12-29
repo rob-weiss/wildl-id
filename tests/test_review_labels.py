@@ -418,6 +418,15 @@ class RemoveEmptyImagesTests(unittest.TestCase):
         self.assertEqual(app.review.history, [])
         self.assertEqual(app.box_history, [])
 
+    def test_labelled_image_can_be_corrected_by_typed_label_in_seen_mode(self):
+        app = self.build_app()
+        app.change_mode(review_module.MODE_OPTIONS[3])
+        self.assertTrue(app.review.pending)
+        index = app.review.pending[app.review.position]
+        app.custom_label.value = "marten"
+        app.save_custom_label()
+        self.assertEqual(app.review.rows[index]["manual_label"], "marten")
+
     def test_remove_empty_supports_human_only_csv_and_hides_deleted_predictions(self):
         data = import_module("src.labelling.label_data")
         human = self.root / "labels/human_labels.csv"

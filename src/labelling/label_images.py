@@ -204,6 +204,28 @@ def detections_for_primary_class(labelled):
     )
 
 
+def label_image(img_pil, detections, classifier, image_file):
+    """Return the image's primary-class detections, best first.
+
+    Each item is (label, classification confidence, detection confidence, bbox).
+    The image label is the first item's label, or none when the list is empty.
+    CSV labelling and push alerts both use this so they always agree.
+    """
+    img_w, img_h = img_pil.size
+    return detections_for_primary_class(
+        [
+            (
+                *classify_detection(img_pil, bbox, megadetector_class, classifier, image_file),
+                detection_confidence,
+                bbox,
+            )
+            for detection_confidence, megadetector_class, bbox in parse_detections(
+                detections, img_w, img_h
+            )
+        ]
+    )
+
+
 def yolo_box(bbox):
     """Convert [x_min, y_min, w, h] to YOLO [x_center, y_center, w, h]."""
     x_min, y_min, width, height = bbox
@@ -639,23 +661,8 @@ def process_images_with_pytorch_wildlife(
                     if isinstance(detection_result, dict)
                     else None
                 )
-                labelled = detections_for_primary_class(
-                    [
-                        (
-                            *classify_detection(
-                                img_pil,
-                                bbox,
-                                megadetector_class,
-                                classification_model,
-                                image_file,
-                            ),
-                            detection_confidence,
-                            bbox,
-                        )
-                        for detection_confidence, megadetector_class, bbox in (
-                            parse_detections(detections, img_w, img_h)
-                        )
-                    ]
+                labelled = label_image(
+                    img_pil, detections, classification_model, image_file
                 )
                 if labelled:
                     img_class, classification_confidence, confidence, bbox = labelled[0]

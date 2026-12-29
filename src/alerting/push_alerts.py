@@ -52,13 +52,11 @@ DEFAULTS = {
     "server": "https://ntfy.sh",
     "species": ["wild boar", "raccoon"],
     "summary_species": sorted(RECENT_SPECIES),
-    "min_confidence": 0.5,
     "cooldown_minutes": 30,
     "max_age_minutes": 180,
     "attach_image": True,
     "daily_summary": False,
 }
-DETECTION_THRESHOLD = 0.6
 # Organised EXIF times are timezone-free fixed CET.
 CAMERA_TIME = label_data.EXIF_TIMEZONE
 LOCAL_TIME = ZoneInfo("Europe/Berlin")
@@ -105,12 +103,10 @@ def _read_config(path):
         ):
             raise ValueError(f"push alert {key} must be a non-empty list of names")
         config[key] = {name.strip() for name in species}
-    for key in ("min_confidence", "cooldown_minutes", "max_age_minutes"):
+    for key in ("cooldown_minutes", "max_age_minutes"):
         value = config[key]
         if isinstance(value, bool) or not isinstance(value, int | float) or value < 0:
             raise ValueError(f"push alert {key} must be a non-negative number")
-    if not 0 <= config["min_confidence"] <= 1:
-        raise ValueError("push alert min_confidence must be between 0 and 1")
     if not isinstance(config["attach_image"], bool):
         raise ValueError("push alert attach_image must be true or false")
     if not isinstance(config["daily_summary"], bool):
@@ -203,9 +199,11 @@ def _capture_time(path):
     return captured.replace(tzinfo=CAMERA_TIME)
 
 
-def _load_analyser(min_confidence):
-    """Return analyse(path) -> species names using the labelling models."""
-    import numpy as np
+def _load_analyser():
+    """Return analyse(path) -> one species per kept detection, as in CSV labelling.
+
+    The image label is the first returned species; the count is the list length.
+    """
     import torch
 
     try:
@@ -227,35 +225,14 @@ def _load_analyser(min_confidence):
     def analyse(path):
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             result = detector.single_image_detection(
-                str(path), det_conf_thres=DETECTION_THRESHOLD
+                str(path), det_conf_thres=label_images.detection_threshold
             )
-        detections = (result or {}).get("detections")
-        species = []
-        if detections is None or not hasattr(detections, "confidence"):
-            return species
+        detections = result.get("detections") if isinstance(result, dict) else None
         with Image.open(path) as image:
-            width, height = image.size
-            for xyxy, class_id in zip(detections.xyxy, detections.class_id):
-                kind = label_images.MEGADETECTOR_CLASS_NAMES.get(int(class_id))
-                if kind != "animal":
-                    continue
-                x_min, y_min, x_max, y_max = (float(value) for value in xyxy)
-                bbox = [
-                    x_min / width,
-                    y_min / height,
-                    (x_max - x_min) / width,
-                    (y_max - y_min) / height,
-                ]
-                crop = label_images.crop_detection(image, bbox)
-                if crop is None:
-                    continue
-                with crop:
-                    prediction = classifier.single_image_classification(
-                        np.array(crop), img_id=path.name
-                    )
-                if prediction["confidence"] >= min_confidence:
-                    species.append(prediction["prediction"])
-        return species
+            labelled = label_images.label_image(image, detections, classifier, path.name)
+        if not labelled:
+            return []
+        return [labelled[0][0]] * len(labelled)
 
     return analyse
 
@@ -475,7 +452,7 @@ def _send_species_alerts(
     for captured, location, name, path in sorted(pending):
         try:
             if analyse is None:
-                analyse = (analyser_factory or _load_analyser)(config["min_confidence"])
+                analyse = (analyser_factory or _load_analyser)()
             species = analyse(path)
             new_events = []
             for kind in sorted(set(species) & config["species"]):

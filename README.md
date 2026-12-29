@@ -356,7 +356,6 @@ push notification for species selected in the project configuration.
      "enabled": true,
      "server": "https://ntfy.sh",
      "species": ["wild boar", "raccoon"],
-     "min_confidence": 0.5,
      "cooldown_minutes": 30,
      "max_age_minutes": 180,
      "attach_image": true
