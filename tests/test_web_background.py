@@ -482,7 +482,7 @@ class BackgroundStatusTests(unittest.TestCase):
         snapshot = self.root / "services.json"
         with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
             self.assertIn("missing", background.agent_status(background.MAIL_AGENT))
-            snapshot.write_text(json.dumps({"checked": time.time() - 120, "scheduler": "active"}))
+            snapshot.write_text(json.dumps({"checked": time.time() - 300, "scheduler": "active"}))
             self.assertIn("stale", background.agent_status(background.MAIL_AGENT))
             snapshot.write_text("{")
             self.assertIn("invalid", background.agent_status(background.MAIL_AGENT))
@@ -604,7 +604,7 @@ class BackgroundStatusTests(unittest.TestCase):
     def test_publisher_status_reports_stale_snapshot(self):
         snapshot = self.root / "services.json"
         snapshot.write_text(json.dumps({
-            "checked": time.time() - 120,
+            "checked": time.time() - 300,
             "image_scheduler": "active (waiting)",
             "image_next": "tomorrow",
             "image_job": "success",
@@ -765,7 +765,7 @@ class BackgroundStatusTests(unittest.TestCase):
         with patch.dict("os.environ", {"WILDL_ID_HOST_STATUS": str(snapshot)}):
             self.assertEqual(background.mail_readiness(), "ready (required credentials present)")
             snapshot.write_text(json.dumps({
-                "checked": time.time() - 120, "mail_readiness": "ready",
+                "checked": time.time() - 300, "mail_readiness": "ready",
             }))
             self.assertIn("stale", background.mail_readiness())
 

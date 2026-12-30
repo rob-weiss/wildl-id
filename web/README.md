@@ -423,7 +423,7 @@ A failed or stale check is marked explicitly, and the last completed
 findings remain visible after a failure. A different image job holding the shared lock is
 identified separately from the scheduled mail job. Missing or stale snapshots
 are reported explicitly; the container cannot control host services directly.
-Every 15 seconds, the host also publishes login-keyring lock state and mail
+Every 60 seconds, the host also publishes login-keyring lock state and mail
 readiness. Readiness checks only Secret Service item metadata: the mailbox
 password must be present and unlocked. When push alerts are enabled, readiness
 also checks all three private topic files without exposing their contents. The status

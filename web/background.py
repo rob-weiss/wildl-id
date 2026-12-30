@@ -121,7 +121,7 @@ def _host_status(key):
         if not isinstance(checked, int | float) or not isinstance(snapshot[key], str):
             raise ValueError("invalid status fields")
         age = time.time() - checked
-        if age < -5 or age > 45:
+        if age < -5 or age > 150:
             return "unavailable (host status stale)"
         return snapshot[key]
     except FileNotFoundError:
