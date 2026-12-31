@@ -79,6 +79,31 @@ class ScheduledImagePublishTests(unittest.TestCase):
         publish.assert_called_once_with()
         self.assertFalse(request_path("image-publish", self.requests_dir).exists())
 
+    def test_manual_publish_requests_consistency_check_after_success(self):
+        request_run("image-publish", self.requests_dir)
+        with (
+            patch.object(self.module, "LOCK_PATH", self.lock_path),
+            patch.object(self.module, "publish_main", return_value=0),
+        ):
+            self.assertEqual(self.module.main(manual=True), 0)
+        self.assertTrue(request_path("data-consistency", self.requests_dir).exists())
+
+    def test_scheduled_publish_does_not_request_consistency_check(self):
+        with (
+            patch.object(self.module, "LOCK_PATH", self.lock_path),
+            patch.object(self.module, "publish_main", return_value=0),
+        ):
+            self.assertEqual(self.module.main(manual=False), 0)
+        self.assertFalse(request_path("data-consistency", self.requests_dir).exists())
+
+    def test_failed_manual_publish_does_not_request_consistency_check(self):
+        with (
+            patch.object(self.module, "LOCK_PATH", self.lock_path),
+            patch.object(self.module, "publish_main", return_value=1),
+        ):
+            self.assertEqual(self.module.main(manual=True), 1)
+        self.assertFalse(request_path("data-consistency", self.requests_dir).exists())
+
     def test_attempt_does_not_consume_a_new_request(self):
         self.pause.touch()
         request_run("image-publish", self.requests_dir)

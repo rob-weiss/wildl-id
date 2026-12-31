@@ -7,6 +7,7 @@ import time
 
 from .job_control import (
     LOCK_PATH, LOG_DIR, REQUESTS_DIR, consume_request, exclusive_run, is_paused, pause_path,
+    request_run,
 )
 from ..labelling.publish_images import main as publish_main
 
@@ -23,7 +24,11 @@ def main(requests_dir=None, log_dir=None, *, manual=None) -> int:
         if not acquired:
             print("Another image job is running; retrying the publish later.", file=sys.stderr)
             return 1
-        return publish_main()
+        status = publish_main()
+        if status == 0 and requested:
+            # Re-check consistency now that the manual upload has landed in S3.
+            request_run("data-consistency", requests_dir or REQUESTS_DIR)
+        return status
 
 
 def run_with_retries() -> int:
