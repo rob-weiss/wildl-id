@@ -2309,6 +2309,20 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertGreater(recent_heading.id, logo.id)
 
+    async def test_home_shows_status_summary_above_latest_notifications(self):
+        with (
+            patch.object(web_app, "notification_config_status", return_value="ready"),
+            patch.object(web_app, "notification_topic", return_value=("private", "ready")),
+            patch.object(web_app.notification_log, "latest_status", return_value=None),
+        ):
+            async with self.app_user("/") as user:
+                summary = next(iter(user.find(marker="status-summary").elements))
+                latest = next(
+                    iter(user.find(kind=ui.label, content="Latest notifications").elements)
+                )
+                self.assertIn("bg-green-100", summary.classes)
+                self.assertLess(summary.id, latest.id)
+
     async def test_predictions_page_plots_all_landing_page_species(self):
         import pandas as pd
         from web import predictions
@@ -4195,7 +4209,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(timer.call_args_list)
                 self.assertCountEqual(
                     [call.args[0] for call in timer.call_args_list],
-                    [0.5, 60, 5, 5, 60, 900, 60, 60],
+                    [0.5, 60, 5, 5, 5, 60, 900, 60, 60],
                 )
                 refresh = timer.call_args_list[0].args[1]
                 rows[0]["timestamp_exif"] = (now - timedelta(hours=25)).isoformat()

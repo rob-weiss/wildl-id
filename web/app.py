@@ -555,6 +555,9 @@ async def home_page() -> None:
         ui.timer(5, progress_refresh, immediate=False)
         await build_best_seats(DEFAULT_CSV, language)
         build_hunting_seasons(language)
+        if not VISITOR_MODE:
+            status_summary(language)
+            ui.timer(5, status_summary.refresh)
         build_recent_notifications(language)
 
 
