@@ -455,11 +455,6 @@
     "de": "Datenkonsistenzprüfung",
     "swabian": "Datekonsistenzprüfung"
   },
-  "status.consistency_findings": {
-    "en-GB": "Data consistency findings",
-    "de": "Befunde der Datenkonsistenzprüfung",
-    "swabian": "Befund der Datekonsistenzprüfung"
-  },
   "status.notification_sends": {
     "en-GB": "Notification sends",
     "de": "Benachrichtigungsversand",
@@ -3345,5 +3340,25 @@
   "month.12": {
     "en-GB": "Dec",
     "de": "Dez"
+  },
+  "status.finding_local_only": {
+    "en-GB": "{count} local images not uploaded to cloud yet",
+    "de": "{count} lokale Bilder noch nicht in die Cloud hochgeladen"
+  },
+  "status.finding_cloud_only": {
+    "en-GB": "{count} cloud images not stored locally",
+    "de": "{count} Cloud-Bilder nicht lokal gespeichert"
+  },
+  "status.finding_missing_originals": {
+    "en-GB": "{count} labelled images have no original file",
+    "de": "{count} beschriftete Bilder ohne Originaldatei"
+  },
+  "status.finding_duplicate_annotations": {
+    "en-GB": "{count} duplicate annotations",
+    "de": "{count} doppelte Annotationen"
+  },
+  "status.finding_differing_annotations": {
+    "en-GB": "{count} images with conflicting annotations",
+    "de": "{count} Bilder mit widersprüchlichen Annotationen"
   }
 }

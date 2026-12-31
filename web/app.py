@@ -544,6 +544,8 @@ async def home_page() -> None:
             ui.label(TRANSLATIONS.translate(language, "home.description")).classes(
                 "text-base text-gray-700 max-w-xl"
             )
+        if not VISITOR_MODE:
+            status_summary(language)
         progress_refresh = await build_recent_gallery(
             DEFAULT_CSV,
             image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
@@ -555,10 +557,9 @@ async def home_page() -> None:
         ui.timer(5, progress_refresh, immediate=False)
         await build_best_seats(DEFAULT_CSV, language)
         build_hunting_seasons(language)
-        if not VISITOR_MODE:
-            status_summary(language)
-            ui.timer(5, status_summary.refresh)
         build_recent_notifications(language)
+        if not VISITOR_MODE:
+            ui.timer(5, status_summary.refresh)
 
 
 def build_hunting_seasons(language: str = i18n.DEFAULT_LANGUAGE) -> None:
@@ -1454,7 +1455,6 @@ def translated_status_label(label: str, language: str) -> str:
         "Image publishing": "image_publishing",
         "Data consistency": "consistency",
         "Data consistency check": "consistency_check",
-        "Data consistency findings": "consistency_findings",
         "Notification status": "notifications",
         "Notification sends": "notification_sends",
     }
@@ -1496,14 +1496,16 @@ def status_summary(language: str = i18n.DEFAULT_LANGUAGE) -> None:
         checks.append(("Labelling", labelling))
     if image := background.image_publish_status():
         checks.extend(("Image publishing", state) for state in image)
-    findings_need_attention = False
+    finding_notes: list[str] = []
     if schedule := background.consistency_schedule():
         checks.extend(("Data consistency", state) for state in schedule)
         result = background.consistency_result()
         checks.append(("Data consistency check", result["status"]))
-        findings_need_attention = any(
-            finding["count"] for finding in result.get("findings", {}).values()
-        )
+        finding_notes = [
+            translate(language, f"status.finding_{key}", count=finding["count"])
+            for key, finding in result.get("findings", {}).items()
+            if finding["count"]
+        ]
     notification = notification_log.latest_status()
     notification_failed = notification is not None and bool(notification["failures"])
     if notification is not None and not notification["enabled"]:
@@ -1513,17 +1515,17 @@ def status_summary(language: str = i18n.DEFAULT_LANGUAGE) -> None:
     affected = list(dict.fromkeys(
         title for title, state in checks if status_needs_attention(state)
     ))
-    if findings_need_attention:
-        affected.append("Data consistency findings")
+    attention_items = [translated_status_label(title, language) for title in affected]
+    attention_items.extend(finding_notes)
     if notification_failed:
-        affected.append("Notification sends")
+        attention_items.append(translated_status_label("Notification sends", language))
     failed = notification_failed or any(
         state.casefold().startswith("failed") or "last result: exit-code" in state.casefold()
         for _, state in checks
     )
     if failed:
         message, color, icon = translate(language, "status.summary_failed"), "red", "error"
-    elif affected:
+    elif attention_items:
         message, color, icon = translate(language, "status.summary_warning"), "yellow", "warning"
     else:
         message, color, icon = translate(language, "status.summary_healthy"), "green", "check_circle"
@@ -1533,8 +1535,8 @@ def status_summary(language: str = i18n.DEFAULT_LANGUAGE) -> None:
         with ui.row().classes("items-center gap-2"):
             ui.icon(icon).classes("text-2xl")
             ui.label(message).classes("text-lg font-semibold")
-        if affected:
-            labels = ", ".join(translated_status_label(value, language) for value in affected)
+        if attention_items:
+            labels = ", ".join(attention_items)
             ui.label(translate(language, "status.needs_attention", items=labels)).classes("text-sm")
             ui.label(translate(language, "status.see_details")).classes("text-sm")
 

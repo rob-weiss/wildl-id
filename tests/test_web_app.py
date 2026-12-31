@@ -1868,7 +1868,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                 labels = [element.text for element in summary.descendants()
                           if isinstance(element, ui.label)]
                 self.assertTrue(any("Image publishing" in label for label in labels))
-                self.assertTrue(any("Data consistency findings" in label for label in labels))
+                self.assertTrue(any("1 local images not uploaded to cloud yet" in label for label in labels))
                 await user.should_not_see("Everything is working")
 
     async def test_status_summary_reports_notification_failures_and_unconfigured_checks(self):
