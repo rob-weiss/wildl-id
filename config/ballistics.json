@@ -71,6 +71,20 @@
             "description": "Lead-free monolithic hunting bullet for small game and roe deer."
         },
         {
+            "id": "hornady-17-hornet-vmax-20gr",
+            "name": "Hornady .17 Hornet V-MAX 1,3g/20grs",
+            "caliber": ".17 Hornet",
+            "bullet_weight_g": 1.3,
+            "muzzle_velocity_mps": 1113.0,
+            "ballistic_coefficient": 0.185,
+            "bullet_diameter_mm": 4.37,
+            "drag_table": "G1",
+            "sight_height_cm": 5.0,
+            "zero_distance_m": 100.0,
+            "zero_height_cm": 4.0,
+            "description": "Light, fast varmint bullet for fox and other predators."
+        },
+        {
             "id": "rws-30-06-spring-hit",
             "name": "RWS .30-06 Spring. HIT (10.7g / 165gr)",
             "caliber": ".30-06 Spring.",

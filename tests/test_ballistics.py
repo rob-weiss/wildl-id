@@ -52,6 +52,7 @@ class TestBallisticsConfig(unittest.TestCase):
             ".300 Win. Mag.",
             "6.5 Creedmoor",
             ".223 Rem.",
+            ".17 Hornet",
         ):
             self.assertIn(expected, calibers)
 
