@@ -20,6 +20,7 @@ from .label_data import (
     needs_model_review,
     needs_sex_review,
     sex_label,
+    sexed_species,
 )
 from .remove_empty_images import (
     IRRELEVANT_KEEP_SPECIES,
@@ -64,6 +65,24 @@ def format_annotation(true_label, predicted_label, language="en-GB"):
     if not predicted_label:
         return ""
     return f"🏷️ {display_label(predicted_label, language)}"
+
+
+def with_sex(label, row, language="en-GB"):
+    """Append the row's sex to an annotation, marking the unreviewed or replaced
+    automatic finding as predicted."""
+    shown = effective_sex(row)
+    if not label or (shown == "unknown" and not sexed_species(row)):
+        return label
+    automatic = effective_sex({**row, "manual_sex": ""})
+    text = sex_label(shown, language)
+    if automatic != "unknown":
+        heading = i18n.default_catalogue().translate(language, "annotation.predicted")
+        predicted = f"{heading}: {sex_label(automatic, language)}"
+        if not str(row.get("manual_sex") or "").strip():
+            text = predicted
+        elif shown != automatic:
+            text = f"{text} ({predicted})"
+    return f"{label} · {text}"
 
 
 def cloud_image_url(
@@ -147,7 +166,9 @@ def box_overlay_svg(
     )
     if not show_label:
         return outline
-    label = format_annotation(true_label, predicted_label, language)
+    label = with_sex(
+        format_annotation(true_label, predicted_label, language), row, language
+    )
     if not label:
         return outline
     font_size = 16
@@ -345,6 +366,12 @@ class ReviewApp:
                             .style("width: 100%; height: 100%; cursor: inherit")
                         )
                     self.empty_message = ui.label().classes("text-gray-700")
+                    self.metadata_heading = ui.label(self.text("metadata")).classes(
+                        "font-medium mt-2"
+                    )
+                    self.metadata = ui.grid(columns="max-content 1fr").classes(
+                        "w-full gap-x-4 gap-y-0 text-sm"
+                    )
                 with ui.column().classes("w-80 max-w-full shrink-0 gap-2"):
                     self.counter = ui.label()
                     self.image_name = ui.label().classes("font-medium break-all")
@@ -443,6 +470,7 @@ class ReviewApp:
         )
         self.undo_button.set_enabled(bool(self.review.history))
         self.show_sex(None)
+        self.show_metadata(None)
         if not self.review.pending:
             self.current_index = None
             self.current_image_path = None
@@ -506,7 +534,8 @@ class ReviewApp:
                 label = f"🏷️ {heading}: {display_label(predicted_label, self.language)}"
             else:
                 label = format_annotation("", predicted_label, self.language)
-        self.prediction.set_text(label)
+        self.prediction.set_text(with_sex(label, row, self.language))
+        self.show_metadata(row)
         self.empty_message.set_visibility(self.current_image_path is None)
         if self.current_image_path is None:
             self.empty_message.set_text(self.text("image_not_found"))
@@ -544,6 +573,16 @@ class ReviewApp:
         for button in self.label_buttons:
             button.enable()
         self.show_sex(effective_sex(row))
+
+    def show_metadata(self, row):
+        """List every non-empty CSV value of the shown image."""
+        self.metadata.clear()
+        with self.metadata:
+            for column, value in (row or {}).items():
+                if str(value or "").strip():
+                    ui.label(column).classes("text-gray-600")
+                    ui.label(str(value)).classes("break-all")
+        self.metadata_heading.set_visibility(bool(row))
 
     def show_sex(self, selected):
         """Highlight the shown sex, or disable the buttons when there is no image."""

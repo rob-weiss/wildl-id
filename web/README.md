@@ -81,6 +81,11 @@ Review under **Unseen**. Use the ♂, ♀ and unknown buttons (keys `,`, `.` and
 `-`) to set it. Confirming or choosing the species also confirms the shown sex.
 The admin Gallery label editor can change the sex too.
 
+The Review label shows the sex after the species, for roe deer and for any image
+with a known sex. An automatic finding reads `Predicted: ♀ female` until a human
+decides, and stays in brackets if the human disagrees. Below the image, Review
+lists every non-empty CSV value of that image under **Metadata**.
+
 Click an image to
 enlarge it. The viewer has previous/next controls and an image counter;
 the caption stays on one line and uses extra spacing between species, location,

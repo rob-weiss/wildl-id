@@ -1937,6 +1937,10 @@
     "swabian": "Irrelevante entferna",
     "ravensberg": "Unwichtige wegdeon"
   },
+  "review.metadata": {
+    "en-GB": "Metadata",
+    "de": "Metadaten"
+  },
   "review.labels": {
     "en-GB": "Labels",
     "de": "Beschriftungen",

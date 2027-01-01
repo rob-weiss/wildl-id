@@ -1486,6 +1486,44 @@ class LabelReviewTests(unittest.TestCase):
                 app.change_mode("Seen")
                 self.assertEqual(app.prediction.text, "🏷️ Predicted: 🦊 fox")
 
+    def test_review_page_shows_predicted_sex_in_label_and_csv_metadata(self):
+        csv_path = Path(self.temp_dir.name) / "sex.csv"
+        csv_path.write_text(
+            "location_id,image_file,class,box,manual_label,manual_sex,sex,lighting,"
+            'temperature_celsius\ncamera1,roe.jpg,roe deer,"[0.5, 0.5, 0.2, 0.2]",'
+            ",,female,dark,\n",
+            encoding="utf-8",
+        )
+        app = review_app_module.ReviewApp(csv_path)
+        with review_app_module.ui.column() as container:
+            with patch.object(app, "image_path_for", return_value=None):
+                app.build()
+                self.addCleanup(container.delete)
+                expected = "🏷️ 🦌 roe deer · Predicted: ♀ female"
+                self.assertEqual(app.prediction.text, expected)
+                row = app.review.rows[0]
+                overlay = review_app_module.box_overlay_svg(row, (4000, 3000))
+                root = ET.fromstring(f"<svg>{overlay}</svg>")
+                self.assertEqual(
+                    " ".join("".join(line.itertext()) for line in root.find("g/text")),
+                    expected,
+                )
+
+                texts = [
+                    element.text for element in app.metadata.default_slot.children
+                ]
+                shown = dict(zip(texts[::2], texts[1::2]))
+                self.assertEqual(shown["sex"], "female")
+                self.assertEqual(shown["lighting"], "dark")
+                self.assertNotIn("temperature_celsius", shown)
+
+                row["manual_sex"] = "male"
+                app.refresh()
+                self.assertEqual(
+                    app.prediction.text,
+                    "🏷️ 🦌 roe deer · ♂ male (Predicted: ♀ female)",
+                )
+
     def test_missing_model_prediction_is_not_shown_as_predicted_in_sidebar(self):
         csv_path = Path(self.temp_dir.name) / "missing-prediction.csv"
         with csv_path.open("w", newline="", encoding="utf-8") as target:
