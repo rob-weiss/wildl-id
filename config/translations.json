@@ -2784,12 +2784,12 @@
     "de": "Ansitzhöhe und maximale sichere Entfernung"
   },
   "ballistics.tile.ricochet": {
-    "en-GB": "Ricochet after a vertical drop",
-    "de": "Abpraller nach senkrechtem Fall"
+    "en-GB": "Ricochet after a horizontal shot from 1 m",
+    "de": "Abpraller nach horizontalem Schuss aus 1 m"
   },
   "ballistics.ricochet.title": {
-    "en-GB": "Bounces off the ground after a vertical drop from 1 m (no energy loss)",
-    "de": "Abpraller vom Boden nach senkrechtem Fall aus 1 m (ohne Energieverlust)"
+    "en-GB": "Horizontal shot from 1 m, ricocheting at each ground impact without energy loss ({speed} m/s at first impact)",
+    "de": "Horizontaler Schuss aus 1 m, Abpraller bei jedem Bodenaufschlag ohne Energieverlust ({speed} m/s beim ersten Aufschlag)"
   },
   "ballistics.ricochet.velocity_title": {
     "en-GB": "Velocity after each bounce",
@@ -2799,13 +2799,9 @@
     "en-GB": "Energy after each bounce",
     "de": "Energie nach jedem Abpraller"
   },
-  "ballistics.ricochet.drop": {
-    "en-GB": "Vertical drop from {height} m ({speed} m/s at ground)",
-    "de": "Senkrechter Fall aus {height} m ({speed} m/s am Boden)"
-  },
-  "ballistics.ricochet.bounce": {
-    "en-GB": "{angle}° bounce → lands at {distance} m, {energy} J",
-    "de": "{angle}° Abpraller → landet bei {distance} m, {energy} J"
+  "ballistics.ricochet.chain": {
+    "en-GB": "{angle}° ricochet: {bounces} impacts, {energy} J at last impact",
+    "de": "{angle}° Abpraller: {bounces} Aufschläge, {energy} J beim letzten Aufschlag"
   },
   "ballistics.plot.air_rifle_limit": {
     "en-GB": "Air rifle limit ({energy} J, generally not harmful below)",

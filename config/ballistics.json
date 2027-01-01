@@ -85,6 +85,34 @@
             "description": "Light, fast varmint bullet for fox and other predators."
         },
         {
+            "id": "rws-9mm-luger-coup-de-grace",
+            "name": "RWS 9 mm Luger Coup De Grace 7,0g/108grs",
+            "caliber": "9 mm Luger",
+            "bullet_weight_g": 7.0,
+            "muzzle_velocity_mps": 400.0,
+            "ballistic_coefficient": 0.130,
+            "bullet_diameter_mm": 9.01,
+            "drag_table": "G1",
+            "sight_height_cm": 5.0,
+            "zero_distance_m": 100.0,
+            "zero_height_cm": 4.0,
+            "description": "Lead-free hollow point for coup de grace and hunting protection."
+        },
+        {
+            "id": "remington-357-mag-htp-158gr",
+            "name": "Remington .357 Magnum High Terminal Performance 10,2g/158grs",
+            "caliber": ".357 Magnum",
+            "bullet_weight_g": 10.2,
+            "muzzle_velocity_mps": 376.0,
+            "ballistic_coefficient": 0.145,
+            "bullet_diameter_mm": 9.07,
+            "drag_table": "G1",
+            "sight_height_cm": 5.0,
+            "zero_distance_m": 100.0,
+            "zero_height_cm": 4.0,
+            "description": "Semi-jacketed hollow point revolver load for close-range hunting."
+        },
+        {
             "id": "rws-30-06-spring-hit",
             "name": "RWS .30-06 Spring. HIT (10.7g / 165gr)",
             "caliber": ".30-06 Spring.",

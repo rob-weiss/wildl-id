@@ -53,6 +53,8 @@ class TestBallisticsConfig(unittest.TestCase):
             "6.5 Creedmoor",
             ".223 Rem.",
             ".17 Hornet",
+            "9 mm Luger",
+            ".357 Magnum",
         ):
             self.assertIn(expected, calibers)
 
@@ -375,32 +377,38 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Schüsse vom 8 m hohen Ansitz", german)
         self.assertIn("Max. sichere Entfernung:", german)
 
-    def test_ricochet_bounces_keep_impact_speed_and_energy(self):
+    def test_ricochet_chains_bounce_at_each_angle_without_energy_loss(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
-        impact_speed, bounces = ballistics.compute_ricochet_trajectories(cartridge)
-        # A 1 m vertical drop costs almost no speed
-        self.assertAlmostEqual(impact_speed, cartridge.muzzle_velocity_mps, delta=5.0)
-        self.assertEqual([b.bounce_angle_deg for b in bounces], list(range(1, 21)))
-        for b in bounces:
-            self.assertAlmostEqual(b.heights_m[0], 0.0, places=6)
-            self.assertAlmostEqual(b.heights_m[-1], 0.0, places=6)
-            self.assertAlmostEqual(b.velocities_mps[0], impact_speed, delta=0.5)
-            expected_energy = 0.5 * cartridge.bullet_weight_g / 1000 * impact_speed**2
-            self.assertAlmostEqual(b.energies_j[0], expected_energy, delta=expected_energy * 0.01)
-            self.assertTrue(np.all(b.heights_m >= -1e-9))
-        # Steeper bounces fly higher and land closer
-        ranges = [b.landing_distance_m for b in bounces]
-        self.assertEqual(ranges, sorted(ranges))
-        self.assertLess(bounces[0].heights_m.max(), bounces[-1].heights_m.max())
+        first_speed, chains = ballistics.compute_ricochet_trajectories(cartridge)
+        self.assertEqual([c.bounce_angle_deg for c in chains], list(range(1, 21)))
+        for chain in chains:
+            # The horizontal shot starts 1 m up and first touches the ground at about 348 m
+            self.assertAlmostEqual(chain.heights_m[0], 1.0, places=6)
+            self.assertAlmostEqual(chain.impact_distances_m[0], 348.0, delta=2.0)
+            self.assertTrue(np.all(chain.heights_m >= -1e-9))
+            # Steep chains run until an impact is at or below the harm limit; shallow
+            # chains can stop earlier because the bullet no longer rises off the ground
+            self.assertLess(len(chain.impact_distances_m) - 1, ballistics.RICOCHET_MAX_BOUNCES)
+            if chain.bounce_angle_deg >= 10.0:
+                self.assertLess(chain.impact_energies_j[-1], ballistics.AIR_RIFLE_HARM_LIMIT_J)
+                self.assertGreaterEqual(
+                    chain.impact_energies_j[-2], ballistics.AIR_RIFLE_HARM_LIMIT_J
+                )
+            # Each ricochet keeps the previous impact energy; only drag removes energy
+            self.assertGreater(len(chain.impact_distances_m), 2)
+            self.assertTrue(np.all(np.diff(chain.impact_energies_j) <= 1e-6))
+            self.assertTrue(np.all(np.diff(chain.impact_distances_m) > 0))
+        # Shallow ricochets lose speed to drag over more impacts than steep ones
+        self.assertGreater(len(chains[0].impact_distances_m), len(chains[-1].impact_distances_m))
 
     def test_ricochet_plot_labels_are_localised(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
         svg = ballistics.generate_ricochet_plot_svg(cartridge)
-        self.assertIn("Bounces off the ground after a vertical drop from 1 m", svg)
-        self.assertIn("1° bounce", svg)
-        self.assertIn("20° bounce", svg)
+        self.assertIn("Horizontal shot from 1 m, ricocheting at each ground impact", svg)
+        self.assertIn("1° ricochet:", svg)
+        self.assertIn("20° ricochet:", svg)
         german = ballistics.generate_ricochet_plot_svg(cartridge, language="de")
-        self.assertIn("Abpraller vom Boden nach senkrechtem Fall", german)
+        self.assertIn("Horizontaler Schuss aus 1 m", german)
 
     def test_max_effective_crosswind_for_camera(self):
         # Camera facing North (0 deg) with 60 deg FOV (-30 deg to +30 deg)
@@ -497,7 +505,7 @@ class TestBallisticsWebPage(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(len(svgs), 1)
                     self.assertEqual(len(user.find(marker="ballistics-angle-svg").elements), 1)
                     self.assertEqual(len(user.find(marker="ballistics-ricochet-svg").elements), 1)
-                    await user.should_see("Ricochet after a vertical drop")
+                    await user.should_see("Ricochet after a horizontal shot from 1 m")
 
                     tables = user.find(marker="ballistics-table").elements
                     self.assertEqual(len(tables), 1)
