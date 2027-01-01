@@ -1510,12 +1510,6 @@ class LabelReviewTests(unittest.TestCase):
                 self.addCleanup(container.delete)
                 expected = "🏷️ 🦌 roe deer · Predicted: ♀ female"
                 self.assertEqual(app.prediction.text, expected)
-                self.assertEqual(app.unsexed_button.text, "Roe deer without sex (1)")
-                self.assertTrue(app.unsexed_button.visible)
-                app.show_unsexed()
-                self.assertEqual(app.review.mode, "Roe deer without sex")
-                self.assertFalse(app.unsexed_button.visible)
-                app.change_mode("Unseen")
                 row = app.review.rows[0]
                 overlay = review_app_module.box_overlay_svg(row, (4000, 3000))
                 root = ET.fromstring(f"<svg>{overlay}</svg>")

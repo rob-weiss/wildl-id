@@ -281,9 +281,6 @@ class ReviewApp:
         with ui.column().classes("w-full min-h-screen p-4 gap-3"):
             with ui.row().classes("w-full items-center justify-between gap-4"):
                 ui.label(self.text("title")).classes("text-xl font-semibold")
-                self.unsexed_button = ui.button(
-                    icon="pets", on_click=self.show_unsexed
-                ).props("outline no-caps")
                 run_name = self.review.latest_model_name or self.text("no_validation")
                 self.run_label = ui.label(run_name).classes("text-sm text-gray-600")
                 self.mode_select = (
@@ -457,11 +454,6 @@ class ReviewApp:
 
     def refresh(self):
         self.run_label.set_visibility(self.review.mode.startswith("Latest model"))
-        unsexed = len(self.review.filtered_indices(mode=MODE_OPTIONS[5]))
-        self.unsexed_button.set_text(f"{self.text('mode_unsexed')} ({unsexed})")
-        self.unsexed_button.set_visibility(
-            unsexed > 0 and self.review.mode != MODE_OPTIONS[5]
-        )
         self.exclude_true_labels_select.set_visibility(
             self.review.mode == "Latest model incorrect"
         )
@@ -695,10 +687,6 @@ class ReviewApp:
     def change_mode(self, mode):
         self.review.set_mode(mode)
         self.refresh()
-
-    def show_unsexed(self):
-        # Setting the dropdown triggers change_mode.
-        self.mode_select.set_value(MODE_OPTIONS[5])
 
     def change_excluded_true_labels(self, labels):
         self.review.set_excluded_true_labels(labels)
