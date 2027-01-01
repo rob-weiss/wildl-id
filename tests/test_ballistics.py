@@ -271,6 +271,17 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertLess(best, 45.0)
         self.assertGreater(ranges[3], 1000.0)
 
+    def test_angle_trajectories_include_crosswind(self):
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        calm = ballistics.compute_angle_trajectories(cartridge, wind_speed_kmh=0.0)
+        windy = ballistics.compute_angle_trajectories(cartridge, wind_speed_kmh=15.0)
+        self.assertIsNone(ballistics.crosswind(0.0))
+        self.assertEqual(len(ballistics.crosswind(15.0)), 1)
+        # A sideways wind changes the vertical-plane drag, so the energy profile differs
+        self.assertFalse(
+            np.allclose(calm[2].energies_j, windy[2].energies_j, rtol=0.0, atol=1e-3)
+        )
+
     def test_angle_trajectory_panel_labels_are_localised(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
         result = ballistics.compute_trajectory(cartridge, wind_speed_kmh=0.0)

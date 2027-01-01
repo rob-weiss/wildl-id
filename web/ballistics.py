@@ -455,10 +455,14 @@ def fire_to_ground(
     launch_height_m: float,
     max_range_m: float,
     step_m: float,
+    wind_speed_kmh: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """Fire from (0, launch height) to y = 0; return x, y (m), energy (J) and impact angle (deg)."""
     shot = pbc.Shot(
-        weapon=pbc.Weapon(), ammo=ammo, relative_angle=Angular.Degree(angle_deg)
+        weapon=pbc.Weapon(),
+        ammo=ammo,
+        relative_angle=Angular.Degree(angle_deg),
+        winds=crosswind(wind_speed_kmh),
     )
     hit = calc.fire(
         shot,
@@ -484,19 +488,32 @@ def fire_to_ground(
     return xs, ys, energies, impact_angle
 
 
+def crosswind(wind_speed_kmh: float) -> list[pbc.Wind] | None:
+    """Full 90 degree crosswind from the side, as used by the seat forecast."""
+    if wind_speed_kmh <= 0:
+        return None
+    return [
+        pbc.Wind(
+            velocity=Velocity.KMH(wind_speed_kmh),
+            direction_from=Angular.Degree(90),
+        )
+    ]
+
+
 @functools.lru_cache(maxsize=32)
 def compute_angle_trajectories(
     cartridge: Cartridge,
     angles_deg: tuple[float, ...] = ANGLE_TRAJECTORY_DEGREES,
     launch_height_m: float = ANGLE_TRAJECTORY_LAUNCH_HEIGHT_M,
+    wind_speed_kmh: float = 0.0,
 ) -> tuple[AngleTrajectory, ...]:
-    """Trajectories with drag, fired from (0, launch height) until ground impact."""
+    """Trajectories with drag and wind, fired from (0, launch height) until ground impact."""
     calc = ground_calculator(launch_height_m)
     ammo = cartridge_ammo(cartridge)
     trajectories = []
     for angle in angles_deg:
         xs, ys, energies, _ = fire_to_ground(
-            calc, ammo, angle, launch_height_m, 50_000, 10
+            calc, ammo, angle, launch_height_m, 50_000, 10, wind_speed_kmh
         )
         trajectories.append(
             AngleTrajectory(
@@ -517,6 +534,7 @@ def compute_seat_shots(
     cartridge: Cartridge,
     seat_height_m: float = DEFAULT_SEAT_HEIGHT_M,
     angles_deg: tuple[float, ...] = SEAT_SHOT_DEGREES,
+    wind_speed_kmh: float = 0.0,
 ) -> tuple[SeatShot, ...]:
     """Shots from a raised seat, from horizontal downwards, until ground impact."""
     calc = ground_calculator(seat_height_m)
@@ -530,7 +548,7 @@ def compute_seat_shots(
             max_range = 5_000.0
         step = max_range / 60.0 if angle < 0 else 2.0
         xs, ys, _, impact_angle = fire_to_ground(
-            calc, ammo, angle, seat_height_m, max_range, step
+            calc, ammo, angle, seat_height_m, max_range, step, wind_speed_kmh
         )
         shots.append(
             SeatShot(
@@ -762,7 +780,7 @@ def generate_ballistics_plot_svg(
         ax4.legend(loc="upper right")
 
         # Plot 5: Trajectories at several launch angles from 1 m above ground
-        angle_trajectories = compute_angle_trajectories(cartridge)
+        angle_trajectories = compute_angle_trajectories(cartridge, wind_speed_kmh=wind_speed_kmh)
         cmap = plt.get_cmap("viridis")
         for i, trajectory in enumerate(angle_trajectories):
             color = cmap(i / max(len(angle_trajectories) - 1, 1))
@@ -880,10 +898,11 @@ def generate_seat_shot_plot_svg(
     cartridge: Cartridge,
     seat_height_m: float = DEFAULT_SEAT_HEIGHT_M,
     language: str = i18n.DEFAULT_LANGUAGE,
+    wind_speed_kmh: float = 0.0,
 ) -> str:
     """Plot shots from a raised seat with their ground impact angles."""
     translate = i18n.default_catalogue().translate
-    shots = compute_seat_shots(cartridge, float(seat_height_m))
+    shots = compute_seat_shots(cartridge, float(seat_height_m), wind_speed_kmh=wind_speed_kmh)
     flat_index = first_flat_impact_index(shots)
     cmap = plt.get_cmap("plasma")
     colors = [cmap(0.85 * i / max(len(shots) - 1, 1)) for i in range(len(shots))]
@@ -1089,7 +1108,11 @@ async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
                 state["selected_cartridge_id"], default_cartridge
             )
             svg_content = await run.cpu_bound(
-                generate_seat_shot_plot_svg, cartridge, state["seat_height_m"], language
+                generate_seat_shot_plot_svg,
+                cartridge,
+                state["seat_height_m"],
+                language,
+                state["wind_speed_kmh"],
             )
             seat_plot_container.clear()
             with seat_plot_container:
