@@ -2767,6 +2767,26 @@
     "en-GB": "Height (m)",
     "de": "Höhe (m)"
   },
+  "ballistics.seat_height": {
+    "en-GB": "Seat height (m)",
+    "de": "Ansitzhöhe (m)"
+  },
+  "ballistics.plot.seat_title": {
+    "en-GB": "Shots from a {height} m seat and ground impact angles",
+    "de": "Schüsse vom {height} m hohen Ansitz und Auftreffwinkel am Boden"
+  },
+  "ballistics.plot.seat_shot": {
+    "en-GB": "{angle}° → hits ground at {impact}° after {distance} m",
+    "de": "{angle}° → trifft Boden mit {impact}° nach {distance} m"
+  },
+  "ballistics.plot.seat_flat": {
+    "en-GB": "first below {threshold}°",
+    "de": "erster unter {threshold}°"
+  },
+  "ballistics.plot.seat": {
+    "en-GB": "Seat ({height} m)",
+    "de": "Ansitz ({height} m)"
+  },
   "hunting.title": {
     "en-GB": "Hunting seasons",
     "de": "Jagdzeiten",

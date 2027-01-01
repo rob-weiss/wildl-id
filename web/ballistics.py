@@ -206,6 +206,22 @@ ANGLE_TRAJECTORY_DEGREES = tuple(range(10, 81, 10))
 ANGLE_TRAJECTORY_LAUNCH_HEIGHT_M = 1.0
 
 
+@dataclass(frozen=True)
+class SeatShot:
+    angle_deg: float
+    distances_m: np.ndarray
+    heights_m: np.ndarray
+    impact_distance_m: float
+    impact_angle_deg: float
+
+
+SEAT_SHOT_DEGREES = tuple(range(0, -51, -5))
+DEFAULT_SEAT_HEIGHT_M = 4.0
+MIN_SEAT_HEIGHT_M = 1.0
+MAX_SEAT_HEIGHT_M = 30.0
+RICOCHET_ANGLE_DEG = 10.0
+
+
 def configured_ballistics_path() -> Path:
     return Path(
         os.environ.get("WILDL_ID_BALLISTICS_CONFIG", str(DEFAULT_BALLISTICS_CONFIG))
@@ -419,6 +435,50 @@ def cartridge_ammo(cartridge: Cartridge) -> pbc.Ammo:
     return pbc.Ammo(dm, Velocity.MPS(cartridge.muzzle_velocity_mps))
 
 
+def ground_calculator(launch_height_m: float) -> pbc.Calculator:
+    # A coarser integration step keeps these multi-shot plots near 1 s while
+    # changing impact distances by less than 0.1 %. Altitudes are in feet.
+    return pbc.Calculator(
+        config=pbc.BaseEngineConfigDict(
+            cMinimumAltitude=-((launch_height_m + 10.0) * 100.0 / 30.48),
+            cStepMultiplier=10.0,
+        )
+    )
+
+
+def fire_to_ground(
+    calc: pbc.Calculator,
+    ammo: pbc.Ammo,
+    angle_deg: float,
+    launch_height_m: float,
+    max_range_m: float,
+    step_m: float,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Fire from (0, launch height); return x, y (m) and impact angle (deg) at y = 0."""
+    shot = pbc.Shot(
+        weapon=pbc.Weapon(), ammo=ammo, relative_angle=Angular.Degree(angle_deg)
+    )
+    hit = calc.fire(
+        shot,
+        trajectory_range=Distance.Meter(max_range_m),
+        trajectory_step=Distance.Meter(step_m),
+        raise_range_error=False,
+    )
+    xs = np.array([r.distance >> Distance.Meter for r in hit.records])
+    ys = np.array([r.height >> Distance.Meter for r in hit.records]) + launch_height_m
+    slopes = np.array([r.angle >> Angular.Degree for r in hit.records])
+    impact_angle = float(slopes[-1])
+    below = np.flatnonzero(ys <= 0.0)
+    if below.size and below[0] > 0:
+        i = int(below[0])
+        fraction = ys[i - 1] / (ys[i - 1] - ys[i])
+        impact = float(xs[i - 1] + fraction * (xs[i] - xs[i - 1]))
+        impact_angle = float(slopes[i - 1] + fraction * (slopes[i] - slopes[i - 1]))
+        xs = np.append(xs[:i], impact)
+        ys = np.append(ys[:i], 0.0)
+    return xs, ys, impact_angle
+
+
 @functools.lru_cache(maxsize=32)
 def compute_angle_trajectories(
     cartridge: Cartridge,
@@ -426,35 +486,11 @@ def compute_angle_trajectories(
     launch_height_m: float = ANGLE_TRAJECTORY_LAUNCH_HEIGHT_M,
 ) -> tuple[AngleTrajectory, ...]:
     """Trajectories with drag, fired from (0, launch height) until ground impact."""
-    # A coarser integration step keeps eight multi-kilometre shots near 1 s
-    # while changing impact distances by less than 0.1 %.
-    calc = pbc.Calculator(
-        config=pbc.BaseEngineConfigDict(
-            cMinimumAltitude=-((launch_height_m + 10.0) * 100.0 / 30.48),
-            cStepMultiplier=10.0,
-        )
-    )
+    calc = ground_calculator(launch_height_m)
     ammo = cartridge_ammo(cartridge)
     trajectories = []
     for angle in angles_deg:
-        shot = pbc.Shot(
-            weapon=pbc.Weapon(), ammo=ammo, relative_angle=Angular.Degree(angle)
-        )
-        hit = calc.fire(
-            shot,
-            trajectory_range=Distance.Meter(50_000),
-            trajectory_step=Distance.Meter(10),
-            raise_range_error=False,
-        )
-        xs = np.array([r.distance >> Distance.Meter for r in hit.records])
-        ys = np.array([r.height >> Distance.Meter for r in hit.records]) + launch_height_m
-        below = np.flatnonzero(ys <= 0.0)
-        if below.size and below[0] > 0:
-            i = int(below[0])
-            fraction = ys[i - 1] / (ys[i - 1] - ys[i])
-            impact = float(xs[i - 1] + fraction * (xs[i] - xs[i - 1]))
-            xs = np.append(xs[:i], impact)
-            ys = np.append(ys[:i], 0.0)
+        xs, ys, _ = fire_to_ground(calc, ammo, angle, launch_height_m, 50_000, 10)
         trajectories.append(
             AngleTrajectory(
                 angle_deg=float(angle),
@@ -465,6 +501,48 @@ def compute_angle_trajectories(
             )
         )
     return tuple(trajectories)
+
+
+@functools.lru_cache(maxsize=64)
+def compute_seat_shots(
+    cartridge: Cartridge,
+    seat_height_m: float = DEFAULT_SEAT_HEIGHT_M,
+    angles_deg: tuple[float, ...] = SEAT_SHOT_DEGREES,
+) -> tuple[SeatShot, ...]:
+    """Shots from a raised seat, from horizontal downwards, until ground impact."""
+    calc = ground_calculator(seat_height_m)
+    ammo = cartridge_ammo(cartridge)
+    shots = []
+    for angle in angles_deg:
+        if angle < 0:
+            # Bullet drop is negligible over these short distances
+            max_range = 1.5 * seat_height_m / math.tan(math.radians(-angle)) + 2.0
+        else:
+            max_range = 5_000.0
+        step = max_range / 60.0 if angle < 0 else 2.0
+        xs, ys, impact_angle = fire_to_ground(
+            calc, ammo, angle, seat_height_m, max_range, step
+        )
+        shots.append(
+            SeatShot(
+                angle_deg=float(angle),
+                distances_m=xs,
+                heights_m=ys,
+                impact_distance_m=float(xs[-1]),
+                impact_angle_deg=abs(impact_angle),
+            )
+        )
+    return tuple(shots)
+
+
+def first_flat_impact_index(
+    shots: tuple[SeatShot, ...], threshold_deg: float = RICOCHET_ANGLE_DEG
+) -> int | None:
+    """Index of the first shot, from steepest to horizontal, hitting the ground below the threshold."""
+    for i in sorted(range(len(shots)), key=lambda i: shots[i].angle_deg):
+        if shots[i].impact_angle_deg < threshold_deg:
+            return i
+    return None
 
 
 def compute_trajectory(
@@ -721,15 +799,163 @@ def generate_ballistics_plot_svg(
             loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=4, fontsize=9
         )
 
-        plt.tight_layout()
-        buffer = io.StringIO()
-        fig.savefig(buffer, format="svg", bbox_inches="tight")
-        plt.close(fig)
-        svg_text = buffer.getvalue()
-        # Make SVG responsive while preserving aspect ratio
-        svg_text = re.sub(r'width="[^"]+"', 'width="100%"', svg_text, count=1)
-        svg_text = re.sub(r'height="[^"]+"', 'height="auto"', svg_text, count=1)
-        return svg_text
+        return figure_to_responsive_svg(fig)
+
+
+def figure_to_responsive_svg(fig, tight_layout: bool = True) -> str:
+    if tight_layout:
+        fig.tight_layout()
+    buffer = io.StringIO()
+    fig.savefig(buffer, format="svg", bbox_inches="tight")
+    plt.close(fig)
+    svg_text = buffer.getvalue()
+    # Make SVG responsive while preserving aspect ratio
+    svg_text = re.sub(r'width="[^"]+"', 'width="100%"', svg_text, count=1)
+    svg_text = re.sub(r'height="[^"]+"', 'height="auto"', svg_text, count=1)
+    return svg_text
+
+
+def spread_label_positions(xs: list[float], min_gap: float, lo: float, hi: float) -> list[float]:
+    """Spread sorted x positions so neighbouring labels keep a minimum gap."""
+    positions = []
+    for x in xs:
+        positions.append(max(x, positions[-1] + min_gap) if positions else max(x, lo))
+    for i in range(len(positions) - 1, -1, -1):
+        limit = hi if i == len(positions) - 1 else positions[i + 1] - min_gap
+        positions[i] = min(positions[i], limit)
+    return positions
+
+
+def generate_seat_shot_plot_svg(
+    cartridge: Cartridge,
+    seat_height_m: float = DEFAULT_SEAT_HEIGHT_M,
+    language: str = i18n.DEFAULT_LANGUAGE,
+) -> str:
+    """Plot shots from a raised seat with their ground impact angles."""
+    translate = i18n.default_catalogue().translate
+    shots = compute_seat_shots(cartridge, float(seat_height_m))
+    flat_index = first_flat_impact_index(shots)
+    cmap = plt.get_cmap("plasma")
+    colors = [cmap(0.85 * i / max(len(shots) - 1, 1)) for i in range(len(shots))]
+
+    # Steep shots land within metres, a horizontal shot hundreds of metres away:
+    # show far impacts in a narrow second panel instead of compressing the rest.
+    near_impacts = [s.impact_distance_m for s in shots if s.angle_deg < 0]
+    split = max(near_impacts) * 1.15 if near_impacts else None
+    far = [i for i, s in enumerate(shots) if split and s.impact_distance_m > split * 1.5]
+    label_y = -0.2 * seat_height_m
+
+    with plt.rc_context({"svg.fonttype": "none"}):
+        if far:
+            fig, (ax, ax_far) = plt.subplots(
+                1, 2, figsize=(10, 6), sharey=True,
+                gridspec_kw={"width_ratios": [4, 1], "wspace": 0.06},
+            )
+        else:
+            fig, ax = plt.subplots(figsize=(10, 6))
+            ax_far = None
+        axes = [ax] if ax_far is None else [ax, ax_far]
+        near_limit = split if far else max(s.impact_distance_m for s in shots) * 1.08
+        ax.set_xlim(0, near_limit)
+        if ax_far is not None:
+            far_min = min(shots[i].impact_distance_m for i in far)
+            far_max = max(shots[i].impact_distance_m for i in far)
+            ax_far.set_xlim(max(near_limit, far_min * 0.6), far_max * 1.06)
+
+        for i, shot in enumerate(shots):
+            bold = i == flat_index
+            label = translate(
+                language,
+                "ballistics.plot.seat_shot",
+                angle=f"{shot.angle_deg:.0f}",
+                impact=f"{shot.impact_angle_deg:.1f}",
+                distance=f"{shot.impact_distance_m:.1f}",
+            )
+            if bold:
+                label += " – " + translate(
+                    language,
+                    "ballistics.plot.seat_flat",
+                    threshold=f"{RICOCHET_ANGLE_DEG:.0f}",
+                )
+            for target in axes:
+                target.plot(
+                    shot.distances_m,
+                    shot.heights_m,
+                    color=colors[i],
+                    lw=4.0 if bold else 1.4,
+                    zorder=3 if bold else 2,
+                    label=label if target is ax else None,
+                )
+                target.plot(
+                    shot.impact_distance_m, 0.0, "v",
+                    color=colors[i], ms=7 if bold else 5, zorder=4,
+                )
+
+        for target in axes:
+            left, right = target.get_xlim()
+            members = [
+                i for i, s in enumerate(shots)
+                if left <= s.impact_distance_m <= right
+            ]
+            members.sort(key=lambda i: shots[i].impact_distance_m)
+            width = right - left
+            gap = 0.07 * width if target is ax else 0.3 * width
+            positions = spread_label_positions(
+                [shots[i].impact_distance_m for i in members],
+                gap, left + 0.02 * width, right - 0.02 * width,
+            )
+            for i, x_label in zip(members, positions):
+                bold = i == flat_index
+                target.annotate(
+                    f"{shots[i].impact_angle_deg:.1f}°",
+                    (shots[i].impact_distance_m, 0.0),
+                    xytext=(x_label, label_y),
+                    textcoords="data",
+                    ha="center",
+                    va="top",
+                    fontsize=9 if bold else 8,
+                    fontweight="bold" if bold else "normal",
+                    color=colors[i],
+                    arrowprops={"arrowstyle": "-", "color": colors[i], "lw": 0.7},
+                )
+            target.axhline(
+                0, color="saddlebrown", linewidth=1.2,
+                label=translate(language, "ballistics.plot.ground")
+                if target is ax else None,
+            )
+            target.grid(True, linestyle=":", alpha=0.6)
+
+        ax.plot(
+            0.0, seat_height_m, "ks", ms=7, clip_on=False, zorder=5,
+            label=translate(
+                language, "ballistics.plot.seat", height=f"{seat_height_m:g}"
+            ),
+        )
+        ax.set_ylim(-0.45 * seat_height_m, seat_height_m * 1.3)
+        if ax_far is not None:
+            ax.spines["right"].set_visible(False)
+            ax_far.spines["left"].set_visible(False)
+            ax_far.tick_params(left=False)
+            marks = {"marker": [(-1, -1.5), (1, 1.5)], "markersize": 10,
+                     "linestyle": "none", "color": "k", "mec": "k",
+                     "mew": 1, "clip_on": False}
+            ax.plot([1, 1], [0, 1], transform=ax.transAxes, **marks)
+            ax_far.plot([0, 0], [0, 1], transform=ax_far.transAxes, **marks)
+        fig.suptitle(
+            translate(
+                language, "ballistics.plot.seat_title", height=f"{seat_height_m:g}"
+            ),
+            fontsize=12,
+            fontweight="bold",
+        )
+        fig.supxlabel(translate(language, "ballistics.plot.distance_axis"), fontsize=12)
+        ax.set_ylabel(translate(language, "ballistics.plot.height_axis"), fontsize=11)
+        handles, labels = ax.get_legend_handles_labels()
+        fig.legend(
+            handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.0),
+            ncol=2, fontsize=9,
+        )
+        return figure_to_responsive_svg(fig, tight_layout=False)
 
 
 async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
@@ -744,6 +970,7 @@ async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
         "forecast_hours": 5,
         "wind_speed_kmh": 0.0,
         "seat_count": 0,
+        "seat_height_m": DEFAULT_SEAT_HEIGHT_M,
         "svg": "",
         "result": None,
     }
@@ -792,7 +1019,33 @@ async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
 
         metrics_container = ui.row().classes("w-full gap-4 flex-wrap")
         plot_container = ui.card().classes("w-full p-2 sm:p-4 overflow-hidden")
+        with ui.card().classes("w-full p-2 sm:p-4 gap-2 overflow-hidden"):
+            seat_height_input = (
+                ui.number(
+                    label=translate(language, "ballistics.seat_height"),
+                    value=state["seat_height_m"],
+                    min=MIN_SEAT_HEIGHT_M,
+                    max=MAX_SEAT_HEIGHT_M,
+                    step=0.5,
+                )
+                .classes("w-44")
+                .mark("ballistics-seat-height-input")
+            )
+            seat_plot_container = ui.column().classes("w-full")
         table_container = ui.column().classes("w-full gap-6")
+
+        async def update_seat_plot() -> None:
+            cartridge = cartridge_by_id.get(
+                state["selected_cartridge_id"], default_cartridge
+            )
+            svg_content = await run.cpu_bound(
+                generate_seat_shot_plot_svg, cartridge, state["seat_height_m"], language
+            )
+            seat_plot_container.clear()
+            with seat_plot_container:
+                ui.html(svg_content).classes("w-full block").mark(
+                    "ballistics-seat-svg"
+                )
 
         async def update_view() -> None:
             cartridge = cartridge_by_id.get(
@@ -877,6 +1130,7 @@ async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
             plot_container.clear()
             with plot_container:
                 ui.html(svg_content).classes("w-full block").mark("ballistics-svg")
+            await update_seat_plot()
 
             # Render Table
             table_container.clear()
@@ -1017,9 +1271,22 @@ async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
             state["seat_count"] = seats
             await update_view()
 
+        async def on_seat_height_change(event) -> None:
+            try:
+                height = float(event.value)
+            except (ValueError, TypeError):
+                return
+            if not math.isfinite(height):
+                return
+            state["seat_height_m"] = min(
+                max(height, MIN_SEAT_HEIGHT_M), MAX_SEAT_HEIGHT_M
+            )
+            await update_seat_plot()
+
         cartridge_select.on_value_change(on_cartridge_change)
         cartridge_select.on("input-value", on_cartridge_input)
         cartridge_select.on("popup-show", on_cartridge_popup_show)
         hours_input.on_value_change(on_hours_change)
+        seat_height_input.on_value_change(on_seat_height_change)
 
         await update_view()

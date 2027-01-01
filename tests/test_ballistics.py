@@ -1,5 +1,6 @@
 """Tests for ballistics calculations, cartridge configuration, and web interface."""
 
+import asyncio
 import json
 import tempfile
 import unittest
@@ -272,6 +273,54 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Höhe (m)", german)
         self.assertNotIn("Height (m)", german)
 
+    def test_seat_shots_fall_from_seat_height_to_ground(self):
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        shots = ballistics.compute_seat_shots(cartridge, 4.0)
+
+        self.assertEqual([s.angle_deg for s in shots], list(range(0, -51, -5)))
+        for s in shots:
+            self.assertAlmostEqual(s.distances_m[0], 0.0, places=6)
+            self.assertAlmostEqual(s.heights_m[0], 4.0, places=6)
+            self.assertAlmostEqual(s.heights_m[-1], 0.0, places=6)
+            self.assertAlmostEqual(s.impact_distance_m, s.distances_m[-1])
+        by_angle = {s.angle_deg: s for s in shots}
+        # Steep shots are nearly straight lines over a few metres
+        self.assertAlmostEqual(by_angle[-45.0].impact_distance_m, 4.0, delta=0.1)
+        self.assertAlmostEqual(by_angle[-30.0].impact_angle_deg, 30.0, delta=0.2)
+        # A horizontal shot drops 4 m over hundreds of metres and lands flat
+        self.assertGreater(by_angle[0.0].impact_distance_m, 300.0)
+        self.assertLess(by_angle[0.0].impact_angle_deg, 3.0)
+        impact_angles = [s.impact_angle_deg for s in shots]
+        self.assertEqual(impact_angles, sorted(impact_angles))
+
+    def test_first_flat_impact_scans_from_steepest_shot(self):
+        def shot(angle, impact):
+            return ballistics.SeatShot(angle, np.zeros(2), np.zeros(2), 1.0, impact)
+
+        shots = (shot(0, 0.9), shot(-5, 5.04), shot(-10, 10.02), shot(-15, 15.0))
+        self.assertEqual(ballistics.first_flat_impact_index(shots), 1)
+        self.assertIsNone(
+            ballistics.first_flat_impact_index((shot(-10, 10.02), shot(-15, 15.0)))
+        )
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        real = ballistics.compute_seat_shots(cartridge, 4.0)
+        self.assertEqual(real[ballistics.first_flat_impact_index(real)].angle_deg, -5.0)
+
+    def test_seat_shot_plot_marks_flat_shot_and_ground_angles(self):
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        shots = ballistics.compute_seat_shots(cartridge, 4.0)
+        svg = ballistics.generate_seat_shot_plot_svg(cartridge, 4.0)
+        self.assertIn("Shots from a 4 m seat", svg)
+        self.assertIn("Seat (4 m)", svg)
+        self.assertEqual(svg.count("first below 10°"), 1)
+        self.assertIn("-5° → hits ground at 5.0°", svg)
+        for s in shots:
+            self.assertIn(f">{s.impact_angle_deg:.1f}°<", svg)
+
+        german = ballistics.generate_seat_shot_plot_svg(cartridge, 8.0, language="de")
+        self.assertIn("Schüsse vom 8 m hohen Ansitz", german)
+        self.assertIn("erster unter 10°", german)
+
     def test_max_effective_crosswind_for_camera(self):
         # Camera facing North (0 deg) with 60 deg FOV (-30 deg to +30 deg)
         cam = Camera("Seat_North", 48.0, 9.0, view_direction=0.0, view_angle=60.0)
@@ -371,6 +420,21 @@ class TestBallisticsWebPage(unittest.IsolatedAsyncioTestCase):
 
                     seat_tables = user.find(marker="ballistics-seat-table").elements
                     self.assertEqual(len(seat_tables), 1)
+
+                    await user.should_see("Seat height (m)")
+                    seat_svg = next(iter(user.find(marker="ballistics-seat-svg").elements))
+                    self.assertIn("Shots from a 4 m seat", seat_svg.content)
+                    seat_input = next(
+                        iter(user.find(marker="ballistics-seat-height-input").elements)
+                    )
+                    seat_input.set_value(8)
+                    for _ in range(100):
+                        seat_svgs = user.find(marker="ballistics-seat-svg").elements
+                        if seat_svgs and "Shots from a 8 m seat" in next(iter(seat_svgs)).content:
+                            break
+                        await asyncio.sleep(0.1)
+                    seat_svg = next(iter(user.find(marker="ballistics-seat-svg").elements))
+                    self.assertIn("Shots from a 8 m seat", seat_svg.content)
 
     async def test_ballistics_page_and_plot_use_browser_language(self):
         with (
