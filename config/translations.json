@@ -2743,10 +2743,6 @@
     "en-GB": "Energy (J)",
     "de": "Energie (J)"
   },
-  "hunting.title": {
-    "en-GB": "Hunting seasons",
-    "de": "Jagdzeiten",
-    "swabian": "Jagdzeita",
   "ballistics.plot.angles_title": {
     "en-GB": "Trajectories by launch angle (with air drag)",
     "de": "Flugbahnen nach Abschusswinkel (mit Luftwiderstand)"
@@ -2767,6 +2763,10 @@
     "en-GB": "Height (m)",
     "de": "Höhe (m)"
   },
+  "hunting.title": {
+    "en-GB": "Hunting seasons",
+    "de": "Jagdzeiten",
+    "swabian": "Jagdzeita",
     "ravensberg": "Jagdtuin"
   },
   "hunting.roe_bucks": {
