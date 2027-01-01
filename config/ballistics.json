@@ -365,6 +365,34 @@
             "description": "Estimated ballistic data, no verified factory load found."
         },
         {
+            "id": "estimate-22-lr-40gr",
+            "name": ".22 LR (2,6g / 40grs)",
+            "caliber": ".22 LR",
+            "bullet_weight_g": 2.6,
+            "muzzle_velocity_mps": 330.0,
+            "ballistic_coefficient": 0.13,
+            "bullet_diameter_mm": 5.69,
+            "drag_table": "G1",
+            "sight_height_cm": 5.0,
+            "zero_distance_m": 100.0,
+            "zero_height_cm": 4.0,
+            "description": "Estimated ballistic data, no verified factory load found."
+        },
+        {
+            "id": "estimate-air-rifle-22-7-5j",
+            "name": ".22 air rifle pellet at 7,5 J (0,93g)",
+            "caliber": "Air rifle 7.5 J",
+            "bullet_weight_g": 0.93,
+            "muzzle_velocity_mps": 127.0,
+            "ballistic_coefficient": 0.03,
+            "bullet_diameter_mm": 5.5,
+            "drag_table": "G1",
+            "sight_height_cm": 5.0,
+            "zero_distance_m": 100.0,
+            "zero_height_cm": 4.0,
+            "description": "Estimated pellet data for an air rifle at the 7,5 J limit, no verified load found."
+        },
+        {
             "id": "rws-30-06-spring-hit",
             "name": "RWS .30-06 Spring. HIT (10.7g / 165gr)",
             "caliber": ".30-06 Spring.",
