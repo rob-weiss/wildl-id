@@ -202,6 +202,7 @@ class AngleTrajectory:
     energies_j: np.ndarray
     velocities_mps: np.ndarray
     impact_distance_m: float
+    impact_angle_deg: float
     apex_height_m: float
     impact_energy_j: float
     impact_velocity_mps: float
@@ -528,7 +529,7 @@ def compute_angle_trajectories(
     ammo = cartridge_ammo(cartridge)
     trajectories = []
     for angle in angles_deg:
-        xs, ys, energies, velocities, _ = fire_to_ground(
+        xs, ys, energies, velocities, impact_angle = fire_to_ground(
             calc, ammo, angle, launch_height_m, 50_000, 10, wind_speed_kmh
         )
         trajectories.append(
@@ -539,6 +540,7 @@ def compute_angle_trajectories(
                 energies_j=energies,
                 velocities_mps=velocities,
                 impact_distance_m=float(xs[-1]),
+                impact_angle_deg=abs(impact_angle),
                 apex_height_m=float(ys.max()),
                 impact_energy_j=float(energies[-1]),
                 impact_velocity_mps=float(velocities[-1]),
@@ -831,6 +833,7 @@ def generate_angle_plot_svg(
                     "ballistics.plot.angle",
                     angle=f"{trajectory.angle_deg:.0f}",
                     distance=f"{trajectory.impact_distance_m:.0f}",
+                    impact=f"{trajectory.impact_angle_deg:.1f}",
                     energy=f"{trajectory.impact_energy_j:.0f}",
                 ),
             )
@@ -939,9 +942,8 @@ def generate_angle_plot_svg(
 
 
 RICOCHET_BOUNCE_DEGREES = tuple(range(1, 21))
+# The first flight is fired horizontally from this height above the ground
 RICOCHET_SHOT_HEIGHT_M = 1.0
-# Follow a ricochet chain until its impact energy drops to the harmless limit
-RICOCHET_MAX_BOUNCES = 1_000
 
 
 @dataclass(frozen=True)
@@ -951,8 +953,13 @@ class RicochetChain:
     heights_m: np.ndarray
     energies_j: np.ndarray
     velocities_mps: np.ndarray
-    impact_distances_m: np.ndarray
-    impact_energies_j: np.ndarray
+    first_impact_distance_m: float
+    first_impact_angle_deg: float
+    first_impact_energy_j: float
+    end_distance_m: float
+    end_impact_angle_deg: float
+    end_energy_j: float
+    rebounded: bool
 
 
 @functools.lru_cache(maxsize=16)
@@ -961,71 +968,67 @@ def compute_ricochet_trajectories(
     wind_speed_kmh: float = 0.0,
     angles_deg: tuple[float, ...] = RICOCHET_BOUNCE_DEGREES,
 ) -> tuple[float, tuple[RicochetChain, ...]]:
-    """Horizontal shot from 1 m, then ricochets at each ground impact without energy loss.
+    """A horizontal shot from 1 m, a ricochet at its first ground impact, ending at the next impact.
 
-    Each ricochet leaves the ground at the bounce angle with the speed of the
-    previous impact, so only air drag removes energy between impacts. The chain
-    runs until an impact drops below the air rifle harm limit.
+    The ricochet leaves the ground at each bounce angle with the first impact speed,
+    so only air drag removes energy. If the ricochet never rises off the ground,
+    the chain ends at the first impact.
     """
-    first_xs, first_ys, first_es, first_vs, _ = fire_to_ground(
+    ammo = cartridge_ammo(cartridge)
+    calc = ground_calculator(0.0)
+    xs, ys, es, vs, impact_angle = fire_to_ground(
         ground_calculator(RICOCHET_SHOT_HEIGHT_M),
-        cartridge_ammo(cartridge),
+        ammo,
         0.0,
         RICOCHET_SHOT_HEIGHT_M,
         50_000,
         10,
         wind_speed_kmh,
     )
-    first_impact_speed = float(first_vs[-1])
-    first_impact_distance = float(first_xs[-1])
-    calc = ground_calculator(0.0)
-    first_impact_energy = float(first_es[-1])
-
+    first_speed = float(vs[-1])
+    first_distance = float(xs[-1])
+    first_energy = float(es[-1])
+    first_angle = abs(impact_angle)
     chains = []
     for angle in angles_deg:
-        speed = first_impact_speed
-        offset = first_impact_distance
-        xs_all = [first_xs]
-        ys_all = [first_ys]
-        es_all = [first_es]
-        vs_all = [first_vs]
-        impacts = [first_impact_distance]
-        impact_energies = [first_impact_energy]
-        for _ in range(RICOCHET_MAX_BOUNCES):
-            if impact_energies[-1] < AIR_RIFLE_HARM_LIMIT_J:
-                break
-            bxs, bys, bes, bvs, _ = fire_to_ground(
-                calc,
-                cartridge_ammo(dataclasses.replace(cartridge, muzzle_velocity_mps=speed)),
-                angle,
-                0.0,
-                10_000,
-                10,
-                wind_speed_kmh,
-            )
-            if not np.any(bys > 0.0):
-                # The bullet never leaves the ground again, so the chain ends here
-                break
-            xs_all.append(bxs + offset)
-            ys_all.append(bys)
-            es_all.append(bes)
-            vs_all.append(bvs)
-            offset += float(bxs[-1])
-            impacts.append(offset)
-            speed = float(bvs[-1])
-            impact_energies.append(float(bes[-1]))
+        bxs, bys, bes, bvs, bangle = fire_to_ground(
+            calc,
+            cartridge_ammo(dataclasses.replace(cartridge, muzzle_velocity_mps=first_speed)),
+            angle,
+            0.0,
+            10_000,
+            10,
+            wind_speed_kmh,
+        )
+        rebounded = bool(np.any(bys > 0.0))
+        if rebounded:
+            chain_xs = np.concatenate([xs, bxs + first_distance])
+            chain_ys = np.concatenate([ys, bys])
+            chain_es = np.concatenate([es, bes])
+            chain_vs = np.concatenate([vs, bvs])
+            end_distance = first_distance + float(bxs[-1])
+            end_angle = abs(bangle)
+            end_energy = float(bes[-1])
+        else:
+            chain_xs, chain_ys, chain_es, chain_vs = xs, ys, es, vs
+            end_distance, end_angle, end_energy = first_distance, first_angle, first_energy
         chains.append(
             RicochetChain(
                 bounce_angle_deg=float(angle),
-                distances_m=np.concatenate(xs_all),
-                heights_m=np.concatenate(ys_all),
-                energies_j=np.concatenate(es_all),
-                velocities_mps=np.concatenate(vs_all),
-                impact_distances_m=np.array(impacts),
-                impact_energies_j=np.array(impact_energies),
+                distances_m=chain_xs,
+                heights_m=chain_ys,
+                energies_j=chain_es,
+                velocities_mps=chain_vs,
+                first_impact_distance_m=first_distance,
+                first_impact_angle_deg=first_angle,
+                first_impact_energy_j=first_energy,
+                end_distance_m=end_distance,
+                end_impact_angle_deg=end_angle,
+                end_energy_j=end_energy,
+                rebounded=rebounded,
             )
         )
-    return first_impact_speed, tuple(chains)
+    return first_speed, tuple(chains)
 
 
 def generate_ricochet_plot_svg(
@@ -1033,7 +1036,7 @@ def generate_ricochet_plot_svg(
     language: str = i18n.DEFAULT_LANGUAGE,
     wind_speed_kmh: float = 0.0,
 ) -> str:
-    """Trajectory, velocity and energy of ricochet chains after a horizontal shot from 1 m."""
+    """Trajectory, velocity and energy of each ricochet chain, ending at the next impact."""
     translate = i18n.default_catalogue().translate
     first_speed, chains = compute_ricochet_trajectories(cartridge, wind_speed_kmh)
     cmap = plt.get_cmap("viridis")
@@ -1054,25 +1057,22 @@ def generate_ricochet_plot_svg(
                 language,
                 "ballistics.ricochet.chain",
                 angle=f"{chain.bounce_angle_deg:.0f}",
-                bounces=f"{len(chain.impact_distances_m) - 1}",
-                energy=f"{chain.impact_energies_j[-1]:.0f}",
+                distance=f"{chain.end_distance_m:.0f}",
+                impact=f"{chain.end_impact_angle_deg:.1f}",
+                energy=f"{chain.end_energy_j:.0f}",
             )
-            ax_t.plot(chain.distances_m, chain.heights_m, color=color, lw=1.2, label=label)
-            ax_t.plot(
-                chain.impact_distances_m, np.zeros_like(chain.impact_distances_m),
-                "v", color=color, ms=3,
-            )
-            ax_v.plot(chain.distances_m, chain.velocities_mps, color=color, lw=1.2)
-            ax_e.plot(chain.distances_m, chain.energies_j, color=color, lw=1.2)
+            ax_t.plot(chain.distances_m, chain.heights_m, color=color, lw=1.4, label=label)
+            ax_t.plot(chain.first_impact_distance_m, 0.0, "o", color=color, ms=4)
+            ax_t.plot(chain.end_distance_m, 0.0, "v", color=color, ms=6)
+            ax_v.plot(chain.distances_m, chain.velocities_mps, color=color, lw=1.4)
+            ax_e.plot(chain.distances_m, chain.energies_j, color=color, lw=1.4)
 
-        max_range = max(c.distances_m[-1] for c in chains)
+        max_range = max(c.end_distance_m for c in chains)
         max_height = max(c.heights_m.max() for c in chains)
-        ax_t.set_xlim(0, max_range * 1.02)
+        ax_t.set_xlim(0, max_range * 1.05)
         ax_t.set_ylim(-0.05 * max_height, max_height * 1.1)
         ax_t.set_title(
-            translate(
-                language, "ballistics.ricochet.title", speed=f"{first_speed:.0f}"
-            ),
+            translate(language, "ballistics.ricochet.title", speed=f"{first_speed:.0f}"),
             fontsize=12, fontweight="bold",
         )
         ax_t.set_ylabel(translate(language, "ballistics.plot.height_axis"), fontsize=11)

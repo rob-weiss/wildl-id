@@ -317,7 +317,9 @@ class TestBallisticsTrajectory(unittest.TestCase):
             svg,
         )
         self.assertIn(f"Impact energy: {farthest.impact_energy_j:.0f} J", svg)
-        self.assertIn(f"m, {farthest.impact_energy_j:.0f} J)", svg)
+        self.assertIn(
+            f"m, {farthest.impact_angle_deg:.1f}°, {farthest.impact_energy_j:.0f} J)", svg
+        )
 
         german = ballistics.generate_angle_plot_svg(cartridge, language="de")
         self.assertIn("Flugbahnen nach Abschusswinkel", german)
@@ -382,36 +384,31 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Schüsse vom 8 m hohen Ansitz", german)
         self.assertIn("Max. sichere Entfernung:", german)
 
-    def test_ricochet_chains_bounce_at_each_angle_without_energy_loss(self):
+    def test_ricochet_ends_at_second_impact_without_energy_loss(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
         first_speed, chains = ballistics.compute_ricochet_trajectories(cartridge)
         self.assertEqual([c.bounce_angle_deg for c in chains], list(range(1, 21)))
         for chain in chains:
-            # The horizontal shot starts 1 m up and first touches the ground at about 348 m
             self.assertAlmostEqual(chain.heights_m[0], 1.0, places=6)
-            self.assertAlmostEqual(chain.impact_distances_m[0], 348.0, delta=2.0)
+            self.assertAlmostEqual(chain.first_impact_distance_m, 348.0, delta=2.0)
             self.assertTrue(np.all(chain.heights_m >= -1e-9))
-            # Steep chains run until an impact is at or below the harm limit; shallow
-            # chains can stop earlier because the bullet no longer rises off the ground
-            self.assertLess(len(chain.impact_distances_m) - 1, ballistics.RICOCHET_MAX_BOUNCES)
-            if chain.bounce_angle_deg >= 10.0:
-                self.assertLess(chain.impact_energies_j[-1], ballistics.AIR_RIFLE_HARM_LIMIT_J)
-                self.assertGreaterEqual(
-                    chain.impact_energies_j[-2], ballistics.AIR_RIFLE_HARM_LIMIT_J
-                )
-            # Each ricochet keeps the previous impact energy; only drag removes energy
-            self.assertGreater(len(chain.impact_distances_m), 2)
-            self.assertTrue(np.all(np.diff(chain.impact_energies_j) <= 1e-6))
-            self.assertTrue(np.all(np.diff(chain.impact_distances_m) > 0))
-        # Shallow ricochets lose speed to drag over more impacts than steep ones
-        self.assertGreater(len(chains[0].impact_distances_m), len(chains[-1].impact_distances_m))
+            self.assertTrue(chain.rebounded)
+            # The chain ends at the second impact, beyond the first one
+            self.assertGreater(chain.end_distance_m, chain.first_impact_distance_m)
+            self.assertAlmostEqual(chain.distances_m[-1], chain.end_distance_m, delta=1.0)
+            # Drag is the only energy loss: the second impact carries less energy
+            self.assertLess(chain.end_energy_j, chain.first_impact_energy_j)
+            self.assertGreater(chain.end_impact_angle_deg, 0.0)
+            self.assertLess(chain.end_impact_angle_deg, 90.0)
+        # Steeper ricochets give a steeper second impact
+        angles = [c.end_impact_angle_deg for c in chains]
+        self.assertGreater(angles[-1], angles[0])
 
     def test_ricochet_plot_labels_are_localised(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
         svg = ballistics.generate_ricochet_plot_svg(cartridge)
-        self.assertIn("Horizontal shot from 1 m, ricocheting at each ground impact", svg)
-        self.assertIn("1° ricochet:", svg)
-        self.assertIn("20° ricochet:", svg)
+        self.assertIn("Horizontal shot from 1 m, one ricochet", svg)
+        self.assertIn("1° ricochet: ends at", svg)
         german = ballistics.generate_ricochet_plot_svg(cartridge, language="de")
         self.assertIn("Horizontaler Schuss aus 1 m", german)
 

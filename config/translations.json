@@ -2752,8 +2752,8 @@
     "de": "Flugbahnen nach Abschusswinkel"
   },
   "ballistics.plot.angle": {
-    "en-GB": "{angle}° (impact at {distance} m, {energy} J)",
-    "de": "{angle}° (Aufschlag bei {distance} m, {energy} J)"
+    "en-GB": "{angle}° (impact at {distance} m, {impact}°, {energy} J)",
+    "de": "{angle}° (Aufschlag bei {distance} m, {impact}°, {energy} J)"
   },
   "ballistics.plot.ground": {
     "en-GB": "Ground",
@@ -2788,8 +2788,8 @@
     "de": "Abpraller nach horizontalem Schuss aus 1 m"
   },
   "ballistics.ricochet.title": {
-    "en-GB": "Horizontal shot from 1 m, ricocheting at each ground impact without energy loss ({speed} m/s at first impact)",
-    "de": "Horizontaler Schuss aus 1 m, Abpraller bei jedem Bodenaufschlag ohne Energieverlust ({speed} m/s beim ersten Aufschlag)"
+    "en-GB": "Horizontal shot from 1 m, one ricochet at the first impact without energy loss, ending at the next impact ({speed} m/s at first impact)",
+    "de": "Horizontaler Schuss aus 1 m, ein Abpraller beim ersten Aufschlag ohne Energieverlust, Ende beim nächsten Aufschlag ({speed} m/s beim ersten Aufschlag)"
   },
   "ballistics.ricochet.velocity_title": {
     "en-GB": "Velocity after each bounce",
@@ -2800,8 +2800,8 @@
     "de": "Energie nach jedem Abpraller"
   },
   "ballistics.ricochet.chain": {
-    "en-GB": "{angle}° ricochet: {bounces} impacts, {energy} J at last impact",
-    "de": "{angle}° Abpraller: {bounces} Aufschläge, {energy} J beim letzten Aufschlag"
+    "en-GB": "{angle}° ricochet: ends at {distance} m, impact {impact}°, {energy} J",
+    "de": "{angle}° Abpraller: endet bei {distance} m, Aufschlag {impact}°, {energy} J"
   },
   "ballistics.plot.air_rifle_limit": {
     "en-GB": "Air rifle limit ({energy} J, generally not harmful below)",
