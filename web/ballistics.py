@@ -10,6 +10,7 @@ import logging
 import math
 import os
 import re
+import dataclasses
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -483,9 +484,11 @@ def fire_to_ground(
     energies = np.array([r.energy >> Energy.Joule for r in hit.records])
     velocities = np.array([r.velocity >> Velocity.MPS for r in hit.records])
     impact_angle = float(slopes[-1])
-    below = np.flatnonzero(ys <= 0.0)
-    if below.size and below[0] > 0:
-        i = int(below[0])
+    # Stop at the first return to the ground after the bullet has risen above it
+    above = np.flatnonzero(ys > 0.0)
+    below = np.flatnonzero(ys[above[0]:] <= 0.0) if above.size else np.array([])
+    if below.size:
+        i = int(above[0] + below[0])
         fraction = ys[i - 1] / (ys[i - 1] - ys[i])
         impact = float(xs[i - 1] + fraction * (xs[i] - xs[i - 1]))
         impact_angle = float(slopes[i - 1] + fraction * (slopes[i] - slopes[i - 1]))
@@ -686,13 +689,7 @@ def generate_ballistics_plot_svg(
     """Generate multi-panel ballistic curves matching the reference design."""
     translate = i18n.default_catalogue().translate
     with plt.rc_context({"svg.fonttype": "none"}):
-        fig, (ax1, ax2, ax3, ax4, ax5, ax_vel, ax6) = plt.subplots(
-            7, 1, figsize=(10, 24)
-        )
-        ax_vel.sharex(ax5)
-        ax6.sharex(ax5)
-        ax5.tick_params(labelbottom=False)
-        ax_vel.tick_params(labelbottom=False)
+        fig, (ax1, ax2, ax3, ax4) = plt.subplots(4, 1, figsize=(10, 13))
 
         for ax in (ax1, ax2, ax3, ax4):
             if ax is not ax1:
@@ -801,6 +798,23 @@ def generate_ballistics_plot_svg(
         ax4.set_ylabel(translate(language, "ballistics.plot.energy_axis"), fontsize=11)
         ax4.grid(True, linestyle=":", alpha=0.6)
         ax4.legend(loc="upper right")
+
+        return figure_to_responsive_svg(fig)
+
+
+def generate_angle_plot_svg(
+    cartridge: Cartridge,
+    language: str = i18n.DEFAULT_LANGUAGE,
+    wind_speed_kmh: float = 0.0,
+) -> str:
+    """Trajectories, velocity and energy for launch angles from 1 m above the ground."""
+    translate = i18n.default_catalogue().translate
+    with plt.rc_context({"svg.fonttype": "none"}):
+        fig, (ax5, ax_vel, ax6) = plt.subplots(3, 1, figsize=(10, 17))
+        ax_vel.sharex(ax5)
+        ax6.sharex(ax5)
+        ax5.tick_params(labelbottom=False)
+        ax_vel.tick_params(labelbottom=False)
 
         # Plot 5: Trajectories at several launch angles from 1 m above ground
         angle_trajectories = compute_angle_trajectories(cartridge, wind_speed_kmh=wind_speed_kmh)
@@ -921,6 +935,164 @@ def generate_ballistics_plot_svg(
             loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=3, fontsize=9,
         )
 
+        return figure_to_responsive_svg(fig)
+
+
+RICOCHET_BOUNCE_DEGREES = tuple(range(1, 21))
+RICOCHET_DROP_HEIGHT_M = 1.0
+
+
+@dataclass(frozen=True)
+class RicochetTrajectory:
+    bounce_angle_deg: float
+    distances_m: np.ndarray
+    heights_m: np.ndarray
+    energies_j: np.ndarray
+    velocities_mps: np.ndarray
+    landing_distance_m: float
+    landing_energy_j: float
+
+
+def vertical_impact_speed(
+    cartridge: Cartridge,
+    wind_speed_kmh: float = 0.0,
+    height_m: float = RICOCHET_DROP_HEIGHT_M,
+) -> float:
+    """Speed (m/s) when a shot fired straight down from height_m reaches the ground."""
+    # Distance does not change on a vertical fall, so sample by time instead
+    shot = pbc.Shot(
+        weapon=pbc.Weapon(),
+        ammo=cartridge_ammo(cartridge),
+        relative_angle=Angular.Degree(-90),
+        winds=crosswind(wind_speed_kmh),
+    )
+    hit = ground_calculator(height_m).fire(
+        shot,
+        trajectory_range=Distance.Meter(1000),
+        time_step=1e-4,
+        raise_range_error=False,
+    )
+    ys = np.array([r.height >> Distance.Meter for r in hit.records]) + height_m
+    vs = np.array([r.velocity >> Velocity.MPS for r in hit.records])
+    i = int(np.flatnonzero(ys <= 0.0)[0])
+    fraction = ys[i - 1] / (ys[i - 1] - ys[i])
+    return float(vs[i - 1] + fraction * (vs[i] - vs[i - 1]))
+
+
+@functools.lru_cache(maxsize=16)
+def compute_ricochet_trajectories(
+    cartridge: Cartridge,
+    wind_speed_kmh: float = 0.0,
+    angles_deg: tuple[float, ...] = RICOCHET_BOUNCE_DEGREES,
+) -> tuple[float, tuple[RicochetTrajectory, ...]]:
+    """Bounces leaving the ground at each angle with the impact speed, without energy loss."""
+    impact_speed = vertical_impact_speed(cartridge, wind_speed_kmh)
+    bounce_cartridge = dataclasses.replace(cartridge, muzzle_velocity_mps=impact_speed)
+    ammo = cartridge_ammo(bounce_cartridge)
+    calc = ground_calculator(0.0)
+    bounces = []
+    for angle in angles_deg:
+        xs, ys, energies, velocities, _ = fire_to_ground(
+            calc, ammo, angle, 0.0, 10_000, 10, wind_speed_kmh
+        )
+        bounces.append(
+            RicochetTrajectory(
+                bounce_angle_deg=float(angle),
+                distances_m=xs,
+                heights_m=ys,
+                energies_j=energies,
+                velocities_mps=velocities,
+                landing_distance_m=float(xs[-1]),
+                landing_energy_j=float(energies[-1]),
+            )
+        )
+    return impact_speed, tuple(bounces)
+
+
+def generate_ricochet_plot_svg(
+    cartridge: Cartridge,
+    language: str = i18n.DEFAULT_LANGUAGE,
+    wind_speed_kmh: float = 0.0,
+) -> str:
+    """Trajectory, velocity and energy of bounces after a vertical drop from 1 m."""
+    translate = i18n.default_catalogue().translate
+    impact_speed, bounces = compute_ricochet_trajectories(cartridge, wind_speed_kmh)
+    cmap = plt.get_cmap("viridis")
+    with plt.rc_context({"svg.fonttype": "none"}):
+        fig, (ax_t, ax_v, ax_e) = plt.subplots(3, 1, figsize=(10, 15))
+        ax_v.sharex(ax_t)
+        ax_e.sharex(ax_t)
+        ax_t.tick_params(labelbottom=False)
+        ax_v.tick_params(labelbottom=False)
+
+        ax_t.plot(
+            [0.0, 0.0],
+            [RICOCHET_DROP_HEIGHT_M, 0.0],
+            color="black",
+            lw=3,
+            label=translate(
+                language,
+                "ballistics.ricochet.drop",
+                height=f"{RICOCHET_DROP_HEIGHT_M:.0f}",
+                speed=f"{impact_speed:.0f}",
+            ),
+        )
+        ax_t.axhline(
+            0, color="saddlebrown", linewidth=1.2,
+            label=translate(language, "ballistics.plot.ground"),
+        )
+        for i, bounce in enumerate(bounces):
+            color = cmap(i / max(len(bounces) - 1, 1))
+            label = translate(
+                language,
+                "ballistics.ricochet.bounce",
+                angle=f"{bounce.bounce_angle_deg:.0f}",
+                distance=f"{bounce.landing_distance_m:.0f}",
+                energy=f"{bounce.landing_energy_j:.0f}",
+            )
+            ax_t.plot(bounce.distances_m, bounce.heights_m, color=color, lw=1.8, label=label)
+            ax_v.plot(bounce.distances_m, bounce.velocities_mps, color=color, lw=1.8)
+            ax_e.plot(bounce.distances_m, bounce.energies_j, color=color, lw=1.8)
+
+        max_range = max(b.landing_distance_m for b in bounces)
+        max_height = max(b.heights_m.max() for b in bounces)
+        ax_t.set_xlim(-0.02 * max_range, max_range * 1.05)
+        ax_t.set_ylim(-0.05 * max_height, max_height * 1.1)
+        ax_t.set_title(
+            translate(language, "ballistics.ricochet.title"), fontsize=12, fontweight="bold"
+        )
+        ax_t.set_ylabel(translate(language, "ballistics.plot.height_axis"), fontsize=11)
+        ax_t.grid(True, linestyle=":", alpha=0.6)
+        ax_t.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
+
+        ax_v.set_title(
+            translate(language, "ballistics.ricochet.velocity_title"),
+            fontsize=12, fontweight="bold",
+        )
+        ax_v.set_ylabel(translate(language, "ballistics.plot.velocity_axis"), fontsize=11)
+        ax_v.set_ylim(0, impact_speed * 1.05)
+        ax_v.grid(True, linestyle=":", alpha=0.6)
+
+        ax_e.set_yscale("log")
+        ax_e.set_title(
+            translate(language, "ballistics.ricochet.energy_title"),
+            fontsize=12, fontweight="bold",
+        )
+        ax_e.set_xlabel(translate(language, "ballistics.plot.distance_axis"), fontsize=12)
+        ax_e.set_ylabel(translate(language, "ballistics.plot.energy_log_axis"), fontsize=11)
+        ax_e.axhline(
+            AIR_RIFLE_HARM_LIMIT_J,
+            color="firebrick",
+            linestyle="--",
+            linewidth=1.2,
+            label=translate(
+                language,
+                "ballistics.plot.air_rifle_limit",
+                energy=f"{AIR_RIFLE_HARM_LIMIT_J:g}",
+            ),
+        )
+        ax_e.grid(True, which="both", linestyle=":", alpha=0.6)
+        ax_e.legend(loc="upper right", fontsize=9)
         return figure_to_responsive_svg(fig)
 
 
@@ -1159,8 +1331,13 @@ async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
                 )
 
         metrics_container = ui.row().classes("w-full gap-4 flex-wrap")
-        plot_container = ui.card().classes("w-full p-2 sm:p-4 overflow-hidden")
-        with ui.card().classes("w-full p-2 sm:p-4 gap-2 overflow-hidden"):
+        tile_classes = "w-full p-2 sm:p-4 gap-2 overflow-hidden"
+        plot_container = ui.card().classes(tile_classes)
+        angle_container = ui.card().classes(tile_classes)
+        with ui.card().classes(tile_classes):
+            ui.label(translate(language, "ballistics.tile.seat")).classes(
+                "text-lg font-semibold"
+            )
             seat_height_input = (
                 ui.number(
                     label=translate(language, "ballistics.seat_height"),
@@ -1173,6 +1350,7 @@ async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
                 .mark("ballistics-seat-height-input")
             )
             seat_plot_container = ui.column().classes("w-full")
+        ricochet_container = ui.card().classes(tile_classes)
         table_container = ui.column().classes("w-full gap-6")
 
         async def update_seat_plot() -> None:
@@ -1274,8 +1452,32 @@ async def build_ballistics_page(language: str = i18n.DEFAULT_LANGUAGE) -> None:
             # Render Plot
             plot_container.clear()
             with plot_container:
+                ui.label(translate(language, "ballistics.tile.sight_line")).classes(
+                    "text-lg font-semibold"
+                )
                 ui.html(svg_content).classes("w-full block").mark("ballistics-svg")
+
+            angle_svg = await run.cpu_bound(
+                generate_angle_plot_svg, cartridge, language, wind_speed
+            )
+            angle_container.clear()
+            with angle_container:
+                ui.label(translate(language, "ballistics.tile.angles")).classes(
+                    "text-lg font-semibold"
+                )
+                ui.html(angle_svg).classes("w-full block").mark("ballistics-angle-svg")
+
             await update_seat_plot()
+
+            ricochet_svg = await run.cpu_bound(
+                generate_ricochet_plot_svg, cartridge, language, wind_speed
+            )
+            ricochet_container.clear()
+            with ricochet_container:
+                ui.label(translate(language, "ballistics.tile.ricochet")).classes(
+                    "text-lg font-semibold"
+                )
+                ui.html(ricochet_svg).classes("w-full block").mark("ballistics-ricochet-svg")
 
             # Render Table
             table_container.clear()

@@ -2771,6 +2771,42 @@
     "en-GB": "Velocity along trajectories by launch angle",
     "de": "Geschwindigkeit entlang der Flugbahnen nach Abschusswinkel"
   },
+  "ballistics.tile.sight_line": {
+    "en-GB": "Sight line and drop",
+    "de": "Visierlinie und Fallkurve"
+  },
+  "ballistics.tile.angles": {
+    "en-GB": "Launch angles to the ground",
+    "de": "Abschusswinkel bis zum Boden"
+  },
+  "ballistics.tile.seat": {
+    "en-GB": "Seat height and maximum safe distance",
+    "de": "Ansitzhöhe und maximale sichere Entfernung"
+  },
+  "ballistics.tile.ricochet": {
+    "en-GB": "Ricochet after a vertical drop",
+    "de": "Abpraller nach senkrechtem Fall"
+  },
+  "ballistics.ricochet.title": {
+    "en-GB": "Bounces off the ground after a vertical drop from 1 m (no energy loss)",
+    "de": "Abpraller vom Boden nach senkrechtem Fall aus 1 m (ohne Energieverlust)"
+  },
+  "ballistics.ricochet.velocity_title": {
+    "en-GB": "Velocity after each bounce",
+    "de": "Geschwindigkeit nach jedem Abpraller"
+  },
+  "ballistics.ricochet.energy_title": {
+    "en-GB": "Energy after each bounce",
+    "de": "Energie nach jedem Abpraller"
+  },
+  "ballistics.ricochet.drop": {
+    "en-GB": "Vertical drop from {height} m ({speed} m/s at ground)",
+    "de": "Senkrechter Fall aus {height} m ({speed} m/s am Boden)"
+  },
+  "ballistics.ricochet.bounce": {
+    "en-GB": "{angle}° bounce → lands at {distance} m, {energy} J",
+    "de": "{angle}° Abpraller → landet bei {distance} m, {energy} J"
+  },
   "ballistics.plot.air_rifle_limit": {
     "en-GB": "Air rifle limit ({energy} J, generally not harmful below)",
     "de": "Luftgewehr-Grenze ({energy} J, in der Regel unterhalb ungefährlich)"

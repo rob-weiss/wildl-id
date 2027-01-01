@@ -290,8 +290,7 @@ class TestBallisticsTrajectory(unittest.TestCase):
 
     def test_angle_trajectory_panel_labels_are_localised(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
-        result = ballistics.compute_trajectory(cartridge, wind_speed_kmh=0.0)
-        svg = ballistics.generate_ballistics_plot_svg(cartridge, result)
+        svg = ballistics.generate_angle_plot_svg(cartridge)
         self.assertIn("Trajectories by launch angle", svg)
         self.assertIn("Height (m)", svg)
         self.assertIn("Launch point (1 m)", svg)
@@ -313,7 +312,7 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn(f"Impact energy: {farthest.impact_energy_j:.0f} J", svg)
         self.assertIn(f"m, {farthest.impact_energy_j:.0f} J)", svg)
 
-        german = ballistics.generate_ballistics_plot_svg(cartridge, result, language="de")
+        german = ballistics.generate_angle_plot_svg(cartridge, language="de")
         self.assertIn("Flugbahnen nach Abschusswinkel", german)
         self.assertIn("Max. Aufschlagentfernung:", german)
         self.assertIn("Aufschlagenergie:", german)
@@ -375,6 +374,33 @@ class TestBallisticsTrajectory(unittest.TestCase):
         german = ballistics.generate_seat_shot_plot_svg(cartridge, 8.0, language="de")
         self.assertIn("Schüsse vom 8 m hohen Ansitz", german)
         self.assertIn("Max. sichere Entfernung:", german)
+
+    def test_ricochet_bounces_keep_impact_speed_and_energy(self):
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        impact_speed, bounces = ballistics.compute_ricochet_trajectories(cartridge)
+        # A 1 m vertical drop costs almost no speed
+        self.assertAlmostEqual(impact_speed, cartridge.muzzle_velocity_mps, delta=5.0)
+        self.assertEqual([b.bounce_angle_deg for b in bounces], list(range(1, 21)))
+        for b in bounces:
+            self.assertAlmostEqual(b.heights_m[0], 0.0, places=6)
+            self.assertAlmostEqual(b.heights_m[-1], 0.0, places=6)
+            self.assertAlmostEqual(b.velocities_mps[0], impact_speed, delta=0.5)
+            expected_energy = 0.5 * cartridge.bullet_weight_g / 1000 * impact_speed**2
+            self.assertAlmostEqual(b.energies_j[0], expected_energy, delta=expected_energy * 0.01)
+            self.assertTrue(np.all(b.heights_m >= -1e-9))
+        # Steeper bounces fly higher and land closer
+        ranges = [b.landing_distance_m for b in bounces]
+        self.assertEqual(ranges, sorted(ranges))
+        self.assertLess(bounces[0].heights_m.max(), bounces[-1].heights_m.max())
+
+    def test_ricochet_plot_labels_are_localised(self):
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        svg = ballistics.generate_ricochet_plot_svg(cartridge)
+        self.assertIn("Bounces off the ground after a vertical drop from 1 m", svg)
+        self.assertIn("1° bounce", svg)
+        self.assertIn("20° bounce", svg)
+        german = ballistics.generate_ricochet_plot_svg(cartridge, language="de")
+        self.assertIn("Abpraller vom Boden nach senkrechtem Fall", german)
 
     def test_max_effective_crosswind_for_camera(self):
         # Camera facing North (0 deg) with 60 deg FOV (-30 deg to +30 deg)
@@ -469,6 +495,9 @@ class TestBallisticsWebPage(unittest.IsolatedAsyncioTestCase):
                     # Verify SVG and tables exist
                     svgs = user.find(marker="ballistics-svg").elements
                     self.assertEqual(len(svgs), 1)
+                    self.assertEqual(len(user.find(marker="ballistics-angle-svg").elements), 1)
+                    self.assertEqual(len(user.find(marker="ballistics-ricochet-svg").elements), 1)
+                    await user.should_see("Ricochet after a vertical drop")
 
                     tables = user.find(marker="ballistics-table").elements
                     self.assertEqual(len(tables), 1)
