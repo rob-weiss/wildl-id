@@ -55,6 +55,11 @@ class TestBallisticsConfig(unittest.TestCase):
             ".17 Hornet",
             "9 mm Luger",
             ".357 Magnum",
+            "6.5x55 SE",
+            "9.3x74R",
+            ".375 H&H Mag.",
+            ".44 Rem. Mag.",
+            ".30-30 Win.",
         ):
             self.assertIn(expected, calibers)
 
