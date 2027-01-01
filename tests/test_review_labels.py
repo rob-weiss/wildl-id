@@ -631,6 +631,15 @@ class LabelReviewTests(unittest.TestCase):
         review = LabelReview(human)
         self.assertEqual(review.pending, [0, 1])
 
+        review.set_mode("Roe deer without sex")
+        self.assertEqual(review.pending, [0, 1, 2])
+        review.position = 2
+        review.choose_sex("female")
+        self.assertEqual(review.pending, [0, 1])
+        review.undo()
+        review.position = 0
+        review.set_mode("Unseen")
+
         review.choose("roe deer")
         self.assertEqual(saved_sexes(), ["male", "", ""])
         self.assertEqual(review.pending, [1])

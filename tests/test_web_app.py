@@ -1369,13 +1369,13 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     base_url="http://test",
                 ) as german:
                     await german.post("/language/de")
-                    for client, heading, mode_label, unseen, latest, empty, zoom, fox in (
+                    for client, heading, mode_label, unseen, latest, unsexed, empty, zoom, fox in (
                         (english, "Wildlife label review", "Review mode", "Unseen",
-                         "Latest model incorrect", "No images match this review mode",
-                         "Zoom in", "fox"),
+                         "Latest model incorrect", "Roe deer without sex",
+                         "No images match this review mode", "Zoom in", "fox"),
                         (german, "Wildtierbilder prüfen", "Prüfmodus", "Ungesehen",
-                         "Neueste Modellfehler", "Keine Bilder für diesen Prüfmodus",
-                         "Vergrößern", "Fuchs"),
+                         "Neueste Modellfehler", "Rehe ohne Geschlecht",
+                         "Keine Bilder für diesen Prüfmodus", "Vergrößern", "Fuchs"),
                     ):
                         user = User(client)
                         await user.open("/review")
@@ -1388,6 +1388,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         )
                         self.assertEqual(options, {
                             "Unseen": unseen, "Latest model incorrect": latest,
+                            "Roe deer without sex": unsexed,
                         })
                         zoom_button = next(
                             button for button in user.find(kind=ui.button).elements
@@ -1481,7 +1482,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(toggle.props.get("icon"), "chevron_right")
             mode = next(iter(user.find(kind=ui.select, content="Review mode").elements))
             self.assertEqual(mode.options, {
-                "Unseen": "Unseen", "Latest model incorrect": "Latest model incorrect"
+                "Unseen": "Unseen", "Latest model incorrect": "Latest model incorrect",
+                "Roe deer without sex": "Roe deer without sex",
             })
 
     async def test_page_shows_missing_csv_error(self):

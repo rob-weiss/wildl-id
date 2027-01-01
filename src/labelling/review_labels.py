@@ -34,6 +34,7 @@ MODE_OPTIONS = (
     "Unseen + errors",
     "Seen",
     "All",
+    "Roe deer without sex",
 )
 SHORTCUTS = {
     "r": "roe deer",
@@ -403,6 +404,9 @@ class LabelReview:
                 or mode == "Seen"
                 and not is_unseen
                 or mode == "All"
+                or mode == "Roe deer without sex"
+                and label_data.sexed_species(row)
+                and not str(row.get("manual_sex") or "").strip()
             ):
                 indices.append(index)
         return sorted(indices, key=self.capture_rank.__getitem__)

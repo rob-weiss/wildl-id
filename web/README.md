@@ -100,6 +100,9 @@ images have a human decision:
 uv run src/labelling/train_sex.py
 ```
 
+`--min-per-sex N` (at least 5) trains on fewer images for a trial run; do not
+trust such a model.
+
 It trains a small head on the frozen species classifier, so species predictions
 do not change. It prints cross-validated accuracy and saves the head to
 `models/sex_roe_deer_<date>/`. New images are not yet labelled by it.
@@ -444,8 +447,9 @@ mount, and records removals in `labels/deleted_images.csv` so old predictions
 do not reappear when inference refreshes image metadata. The organizer reserves
 deleted image numbers so new photos cannot inherit those records.
 Model files remain read-only. The app does not mount `data/`, credentials, or the
-Docker socket. Browser review offers only **Unseen**, **Latest model incorrect**, and
-**Latest model correct**.
+Docker socket. Browser review offers **Unseen**, **Latest model incorrect**, and
+**Roe deer without sex**. The last lists every roe deer image that has no human
+sex decision; choose ♂, ♀ or unknown to remove an image from it.
 
 On the Pi, Status reads a host-published systemd snapshot and the mail job's
 shared logs. The Linux startup command configures the publisher and Compose

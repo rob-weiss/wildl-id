@@ -6,11 +6,16 @@ import io
 import os
 import re
 import shutil
+import sys
 import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unicodedata import normalize
 from zoneinfo import ZoneInfo
+
+# Scripts run by path start with only their own directory on the import path.
+if not __package__:
+    sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from src import i18n
 

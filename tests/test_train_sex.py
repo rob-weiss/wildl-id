@@ -38,6 +38,7 @@ class TrainSexTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "female 3, male 3"):
             train_sex.check_enough(reviewed_rows(3))
         train_sex.check_enough(reviewed_rows(train_sex.MIN_PER_SEX))
+        train_sex.check_enough(reviewed_rows(5), 5)
 
     def test_head_learns_separable_crops_and_is_saved(self):
         targets = np.array([0, 1] * 50)

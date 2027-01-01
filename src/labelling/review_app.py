@@ -288,6 +288,7 @@ class ReviewApp:
                         {
                             MODE_OPTIONS[0]: self.text("mode_unseen"),
                             MODE_OPTIONS[1]: self.text("mode_incorrect"),
+                            MODE_OPTIONS[5]: self.text("mode_unsexed"),
                         },
                         value=self.review.mode,
                         label=self.text("mode"),
@@ -524,7 +525,11 @@ class ReviewApp:
         else:
             manual_label = str(row.get("manual_label") or "").strip()
             predicted_label = str(row.get("class") or "").strip()
-            if manual_label and not predicted_label or needs_sex_review(row):
+            if (
+                manual_label and not predicted_label
+                or needs_sex_review(row)
+                or self.review.mode == "Roe deer without sex"
+            ):
                 label = format_annotation(manual_label, predicted_label, self.language)
             elif manual_label:
                 heading = i18n.default_catalogue().translate(

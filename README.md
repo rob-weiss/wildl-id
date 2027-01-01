@@ -671,8 +671,8 @@ Additional labels receive their own displayed shortcut.
 Each choice is saved immediately in a new `manual_label` column in the same CSV.
 The original `class` column remains unchanged: an empty manual label means unchecked,
 a matching label means confirmed, and a different label means corrected. By default,
-the reviewer shows unchecked rows. The browser mode dropdown offers **Unseen**
-and **Latest model incorrect**. The latter shares its pending-error rule with the
+the reviewer shows unchecked rows. The browser mode dropdown offers **Unseen**,
+**Latest model incorrect** and **Roe deer without sex**. The second shares its pending-error rule with the
 gallery's **Misclassified** filter: current inference mismatches and unresolved
 saved validation errors for the newest completed model. Images marked `reviewed`
 for that model are excluded from both views. Confirming a label hides the image

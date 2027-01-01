@@ -1871,6 +1871,10 @@
     "swabian": "No net gseha",
     "ravensberg": "Nau nich soen"
   },
+  "review.mode_unsexed": {
+    "en-GB": "Roe deer without sex",
+    "de": "Rehe ohne Geschlecht"
+  },
   "review.mode_incorrect": {
     "en-GB": "Latest model incorrect",
     "de": "Neueste Modellfehler",
