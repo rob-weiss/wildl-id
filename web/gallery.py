@@ -1234,11 +1234,11 @@ def image_details(row, language="en-GB"):
 def image_caption(row, label=None, language="en-GB"):
     taken = row_datetime(row)
     capture_time = format_datetime(taken, language) if taken else "unknown date"
-    first_line = (
-        f"{label or display_label(row_label(row), language)} · "
-        f"{label_data.sex_label(label_data.effective_sex(row), language)}\u00a0\u00a0\u00a0"
-        f"📍 {row['location_id']}"
-    )
+    species = label or display_label(row_label(row), language)
+    sex = label_data.effective_sex(row)
+    if sex != "unknown":
+        species += f" · {label_data.sex_label(sex, language)}"
+    first_line = f"{species}\u00a0\u00a0\u00a0📍 {row['location_id']}"
     second_line = capture_time
     if temperature := format_temperature(row):
         second_line += f"\u00a0\u00a0\u00a0{temperature}"

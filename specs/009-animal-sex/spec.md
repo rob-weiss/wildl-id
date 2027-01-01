@@ -13,7 +13,7 @@
   appear on the review page.
 - A human can confirm or change the sex on the review page and in the large
   gallery view. Visitors can only read it.
-- Thumbnails and the large view show the sex.
+- Thumbnails and the large view show `male` or `female`, never `unknown`.
 
 ## Out of scope
 

@@ -4135,15 +4135,15 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     warm_timestamp = now - timedelta(minutes=1)
                     cool_timestamp = now - timedelta(minutes=2)
                     warm_details = (
-                        f"🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\n"
+                        f"🦊 fox\u00a0\u00a0\u00a0📍 camera1\n"
                         f"{format_datetime(warm_timestamp)}\u00a0\u00a0\u00a0🌡️ 10 °C"
                     )
                     cool_details = (
-                        f"🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\n"
+                        f"🦊 fox\u00a0\u00a0\u00a0📍 camera1\n"
                         f"{format_datetime(cool_timestamp)}\u00a0\u00a0\u00a0🌡️ 8 °C"
                     )
                     missing_temperature_details = (
-                        f"🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\n{format_datetime(now)}"
+                        f"🦊 fox\u00a0\u00a0\u00a0📍 camera1\n{format_datetime(now)}"
                     )
                     self.assertEqual(
                         {label.text for label in thumbnail_details.elements},
@@ -4179,21 +4179,21 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertNotIn("\n", caption.text)
                     self.assertIn(
-                        "🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
+                        "🦊 fox\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
                         + format_datetime(now),
                         caption.text,
                     )
                     self.assertNotIn("🦊 fox · 📍", caption.text)
                     user.find(marker=next_marker).click()
                     self.assertIn(
-                        "🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
+                        "🦊 fox\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
                         + format_datetime(warm_timestamp)
                         + "\u00a0\u00a0\u00a0🌡️ 10 °C",
                         caption.text,
                     )
                     user.find(marker=next_marker).click()
                     self.assertIn(
-                        "🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
+                        "🦊 fox\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
                         + format_datetime(cool_timestamp)
                         + "\u00a0\u00a0\u00a0🌡️ 8 °C",
                         caption.text,
@@ -5098,7 +5098,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         )
         async with self.app_user("/") as user:
             await user.should_see(
-                f"🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\n{format_datetime(taken)}"
+                f"🦊 fox\u00a0\u00a0\u00a0📍 camera1\n{format_datetime(taken)}"
             )
 
     async def test_home_hides_unlabelled_photos_and_does_not_create_labels(self):
@@ -5534,7 +5534,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             async with self.app_user("/gallery") as user:
                 user.find(kind=ui.interactive_image).click()
                 await user.should_see(
-                    "1 / 1 · 🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1"
+                    "1 / 1 · 🦊 fox\u00a0\u00a0\u00a0📍 camera1"
                     "\u00a0\u00a0\u00a0🕒 1. Jan 25"
                 )
                 await user.should_not_see("Manual:")

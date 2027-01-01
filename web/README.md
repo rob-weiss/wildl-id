@@ -62,9 +62,9 @@ home page; browse them in the Gallery. Capture times come only from
 has no valid time. Camera filenames and file modification times are not used.
 `temperature_celsius` is a historical Open-Meteo estimate interpolated from
 hourly values to the capture time, not a camera sensor reading. Thumbnails show
-the manual label, or the automatic label when there is none, with sex and
+the manual label, or the automatic label when there is none, with known sex and
 location on the first line and capture time plus available temperature on the
-second: `🦊 fox · sex unknown   📍 Location` then `🕒 2. Nov 26 14:25   🌡️ 5 °C`.
+second: `🦌 roe deer · ♀ female   📍 Location` then `🕒 2. Nov 26 14:25   🌡️ 5 °C`.
 Temperatures round to whole degrees. Hover details include visit and capture
 details. Boxes appear when present.
 
@@ -72,7 +72,7 @@ details. Boxes appear when present.
 
 Each image has one sex, for its highest-confidence animal: `male`, `female`, or
 `unknown` (the default for all species). Thumbnails and the enlarged view show
-it. Agent findings are stored in the `sex` column of `labels/image_metadata.csv`
+`male` or `female`, and nothing for `unknown`. Agent findings are stored in the `sex` column of `labels/image_metadata.csv`
 and apply only to roe deer. A human decision is stored in `manual_sex` of
 `labels/human_labels.csv` and always wins.
 
@@ -81,9 +81,9 @@ Review under **Unseen**. Use the ♂, ♀ and unknown buttons (keys `,`, `.` and
 `-`) to set it. Confirming or choosing the species also confirms the shown sex.
 The admin Gallery label editor can change the sex too.
 
-The Review label shows the sex after the species, for roe deer and for any image
-with a known sex. An automatic finding reads `Predicted: ♀ female` until a human
-decides, and stays in brackets if the human disagrees. Below the image, Review
+The Review label shows a known sex after the species. An automatic finding reads
+`Predicted: ♀ female` until a human decides, and stays in brackets if the human
+chooses the other sex. Below the image, Review
 lists every non-empty CSV value of that image under **Metadata**.
 
 Click an image to

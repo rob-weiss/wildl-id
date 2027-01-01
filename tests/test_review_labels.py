@@ -1524,6 +1524,10 @@ class LabelReviewTests(unittest.TestCase):
                     "🏷️ 🦌 roe deer · ♂ male (Predicted: ♀ female)",
                 )
 
+                row["manual_sex"] = "unknown"
+                app.refresh()
+                self.assertEqual(app.prediction.text, "🏷️ 🦌 roe deer")
+
     def test_missing_model_prediction_is_not_shown_as_predicted_in_sidebar(self):
         csv_path = Path(self.temp_dir.name) / "missing-prediction.csv"
         with csv_path.open("w", newline="", encoding="utf-8") as target:

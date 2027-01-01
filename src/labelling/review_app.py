@@ -20,7 +20,6 @@ from .label_data import (
     needs_model_review,
     needs_sex_review,
     sex_label,
-    sexed_species,
 )
 from .remove_empty_images import (
     IRRELEVANT_KEEP_SPECIES,
@@ -68,10 +67,10 @@ def format_annotation(true_label, predicted_label, language="en-GB"):
 
 
 def with_sex(label, row, language="en-GB"):
-    """Append the row's sex to an annotation, marking the unreviewed or replaced
-    automatic finding as predicted."""
+    """Append the row's known sex to an annotation, marking the unreviewed or
+    replaced automatic finding as predicted."""
     shown = effective_sex(row)
-    if not label or (shown == "unknown" and not sexed_species(row)):
+    if not label or shown == "unknown":
         return label
     automatic = effective_sex({**row, "manual_sex": ""})
     text = sex_label(shown, language)
