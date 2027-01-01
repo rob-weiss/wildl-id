@@ -607,6 +607,46 @@ class LabelReviewTests(unittest.TestCase):
         self.assertEqual(review.mode, "Unseen")
         self.assertEqual(review.pending, [0])
 
+    def test_unreviewed_sex_is_queued_until_confirmed_changed_or_undone(self):
+        root = Path(self.temp_dir.name)
+        labels = root / "labels"
+        labels.mkdir()
+        human = labels / "human_labels.csv"
+        human.write_text(
+            "location_id,image_file,box,manual_label\n"
+            "camera,a.jpg,,roe deer\ncamera,b.jpg,,roe deer\ncamera,c.jpg,,roe deer\n",
+            encoding="utf-8",
+        )
+        (labels / "image_metadata.csv").write_text(
+            "location_id,image_file,timestamp_exif,sex\n"
+            "camera,a.jpg,2025-01-01T01:00:00,male\n"
+            "camera,b.jpg,2025-01-01T02:00:00,female\n"
+            "camera,c.jpg,2025-01-01T03:00:00,unknown\n",
+            encoding="utf-8",
+        )
+
+        def saved_sexes():
+            return [row.get("manual_sex", "") for row in LabelReview(human).rows]
+
+        review = LabelReview(human)
+        self.assertEqual(review.pending, [0, 1])
+
+        review.choose("roe deer")
+        self.assertEqual(saved_sexes(), ["male", "", ""])
+        self.assertEqual(review.pending, [1])
+
+        review.choose_sex("unknown")
+        self.assertEqual(saved_sexes(), ["male", "unknown", ""])
+        self.assertEqual(review.pending, [])
+
+        review.undo()
+        self.assertEqual(saved_sexes(), ["male", "", ""])
+        self.assertEqual(review.pending, [1])
+
+        review.choose("fox")
+        self.assertEqual(saved_sexes(), ["male", "", ""])
+        self.assertEqual(review.pending, [])
+
     def test_latest_incorrect_excludes_true_labels_with_manual_precedence(self):
         review = LabelReview(self.csv_path)
         review.latest_predictions.update(
@@ -880,7 +920,7 @@ class LabelReviewTests(unittest.TestCase):
 
         saved = review_module.label_data.read_records(human_csv)
         self.assertNotIn("reviewed_model", saved[0])
-        self.assertEqual(tuple(saved[0]), review_module.label_data.HUMAN_COLUMNS)
+        self.assertEqual(tuple(saved[0]), review_module.label_data.LEGACY_HUMAN_COLUMNS)
         first_predictions = review_module.label_data.predictions_path(
             human_csv.parent.parent, first_run
         )

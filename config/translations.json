@@ -3365,5 +3365,21 @@
   "status.finding_differing_annotations": {
     "en-GB": "{count} images with conflicting annotations",
     "de": "{count} Bilder mit widersprüchlichen Annotationen"
+  },
+  "sex.male": {
+    "en-GB": "male",
+    "de": "männlich"
+  },
+  "sex.female": {
+    "en-GB": "female",
+    "de": "weiblich"
+  },
+  "sex.unknown": {
+    "en-GB": "sex unknown",
+    "de": "Geschlecht unbekannt"
+  },
+  "gallery.sex_input": {
+    "en-GB": "Sex",
+    "de": "Geschlecht"
   }
 }

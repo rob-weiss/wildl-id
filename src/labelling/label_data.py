@@ -19,8 +19,15 @@ EXIF_TIMEZONE = timezone(timedelta(hours=1))
 DISPLAY_TIMEZONE = ZoneInfo("Europe/Berlin")
 LEGACY_HUMAN_COLUMNS = ("location_id", "image_file", "box", "manual_label")
 REVIEWED_MODEL_COLUMN = "reviewed_model"
-HUMAN_COLUMNS = LEGACY_HUMAN_COLUMNS
-REVIEWED_HUMAN_COLUMNS = (*HUMAN_COLUMNS, REVIEWED_MODEL_COLUMN)
+HUMAN_COLUMNS = (*LEGACY_HUMAN_COLUMNS, "manual_sex")
+REVIEWED_HUMAN_COLUMNS = (*LEGACY_HUMAN_COLUMNS, REVIEWED_MODEL_COLUMN)
+HUMAN_SCHEMAS = (
+    list(HUMAN_COLUMNS),
+    list(LEGACY_HUMAN_COLUMNS),
+    list(REVIEWED_HUMAN_COLUMNS),
+)
+SEXES = ("male", "female", "unknown")
+SEXED_SPECIES = "roe deer"
 
 
 def format_date(value: date, language: str = "en-GB") -> str:
@@ -40,6 +47,7 @@ METADATA_COLUMNS = (
     "timestamp_exif",
     "lighting",
     "temperature_celsius",
+    "sex",
 )
 PREDICTION_COLUMNS = (
     "location_id",
@@ -233,26 +241,64 @@ def write_records(path, rows, columns, quoting=csv.QUOTE_MINIMAL):
             temporary_path.unlink(missing_ok=True)
 
 
+def sexed_species(row):
+    species = str(row.get("manual_label") or "").strip() or str(row.get("class") or "")
+    return species.strip().casefold().replace("_", " ") == SEXED_SPECIES
+
+
+def effective_sex(row):
+    manual = str(row.get("manual_sex") or "").strip().casefold()
+    if manual in SEXES:
+        return manual
+    automatic = str(row.get("sex") or "").strip().casefold()
+    return automatic if automatic in SEXES and sexed_species(row) else "unknown"
+
+
+def needs_sex_review(row):
+    return (
+        not str(row.get("manual_sex") or "").strip()
+        and effective_sex(row) != "unknown"
+    )
+
+
+def sex_label(sex, language="en-GB"):
+    symbol = {"male": "♂ ", "female": "♀ "}.get(sex, "")
+    return symbol + i18n.default_catalogue().translate(language, f"sex.{sex}")
+
+
 def set_manual_label(csv_path, location_id, image_file, label):
     """Set manual_label for one image in human_labels.csv, keeping all other rows."""
-    csv_path = Path(csv_path)
     label = label.strip()
     if not label:
         raise ValueError("Label must not be empty")
+    _set_human_value(csv_path, location_id, image_file, "manual_label", label)
+
+
+def set_manual_sex(csv_path, location_id, image_file, sex):
+    """Set manual_sex for one image in human_labels.csv, keeping all other rows."""
+    if sex not in SEXES:
+        raise ValueError(f"Unknown sex: {sex}")
+    _set_human_value(csv_path, location_id, image_file, "manual_sex", sex)
+
+
+def _set_human_value(csv_path, location_id, image_file, column, value):
+    csv_path = Path(csv_path)
     with csv_path.open(newline="", encoding="utf-8") as source:
         reader = csv.DictReader(source)
         columns = list(reader.fieldnames or [])
         rows = list(reader)
     if "manual_label" not in columns:
         raise ValueError(f"{csv_path.name} has no manual_label column")
+    if column not in columns:
+        columns.append(column)
     key = image_key({"location_id": location_id, "image_file": image_file})
     matches = [row for row in rows if image_key(row) == key]
     if matches:
         for row in matches:
-            row["manual_label"] = label
+            row[column] = value
     else:
         rows.append(
-            {"location_id": location_id, "image_file": image_file, "manual_label": label}
+            {"location_id": location_id, "image_file": image_file, column: value}
         )
     backup_csv(csv_path, "review")
     write_records(csv_path, rows, columns)
@@ -339,10 +385,7 @@ def migrate_human_labels(repo_dir=REPO_DIR):
     if human_path.exists():
         with human_path.open(newline="", encoding="utf-8") as source:
             reader = csv.DictReader(source)
-            if reader.fieldnames in (
-                list(HUMAN_COLUMNS),
-                list(REVIEWED_HUMAN_COLUMNS),
-            ):
+            if reader.fieldnames in HUMAN_SCHEMAS:
                 migrate_review_status(repo_dir)
                 return human_path
             if not {*LEGACY_HUMAN_COLUMNS, "class", "classifier_model"}.issubset(
@@ -393,7 +436,7 @@ def load_rows(csv_path):
         return read_records(csv_path)
     with csv_path.open(newline="", encoding="utf-8") as source:
         fieldnames = csv.DictReader(source).fieldnames
-        if fieldnames not in (list(HUMAN_COLUMNS), list(REVIEWED_HUMAN_COLUMNS)):
+        if fieldnames not in HUMAN_SCHEMAS:
             raise ValueError("Human-label CSV must use the current or legacy schema")
     repo_dir = csv_path.parent.parent
     humans = read_records(csv_path)
@@ -412,7 +455,9 @@ def load_rows(csv_path):
     for human in humans:
         key = image_key(human)
         prediction = predictions.get(key, {})
-        row = dict.fromkeys((*PREDICTION_COLUMNS, "manual_label"), "")
+        row = dict.fromkeys(
+            (*PREDICTION_COLUMNS, "manual_label", "manual_sex", "sex"), ""
+        )
         row.update(metadata.get(key, {}))
         row.update(
             {column: value for column, value in prediction.items() if value != ""}
@@ -430,5 +475,12 @@ def load_rows(csv_path):
         seen.add(key)
     for key, prediction in predictions.items():
         if key not in seen and key not in deleted:
-            rows.append({**metadata.get(key, {}), **prediction, "manual_label": ""})
+            rows.append(
+                {
+                    **metadata.get(key, {}),
+                    **prediction,
+                    "manual_label": "",
+                    "manual_sex": "",
+                }
+            )
     return rows

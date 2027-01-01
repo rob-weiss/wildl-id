@@ -237,7 +237,12 @@ class LabelReview:
             label_data.migrate_review_status(repo_dir)
             self._human_rows = label_data.read_records(self.csv_path)
             self.rows = label_data.load_rows(self.csv_path)
-            self.columns = [*label_data.PREDICTION_COLUMNS, "manual_label"]
+            self.columns = [
+                *label_data.PREDICTION_COLUMNS,
+                "manual_label",
+                "sex",
+                "manual_sex",
+            ]
         else:
             with self.csv_path.open(newline="", encoding="utf-8") as source:
                 reader = csv.DictReader(source)
@@ -366,6 +371,7 @@ class LabelReview:
                 image_name not in self.resolved_incorrect
                 and label_data.needs_model_review(row, validation)
             )
+            is_unseen_or_unsexed = is_unseen or label_data.needs_sex_review(row)
             if mode == "Latest model incorrect":
                 if (
                     apply_exclusions
@@ -378,11 +384,11 @@ class LabelReview:
                 continue
             if (
                 mode == "Unseen"
-                and is_unseen
+                and is_unseen_or_unsexed
                 or mode == "Latest model incorrect"
                 and is_latest_error
                 or mode == "Unseen + errors"
-                and (is_unseen or is_latest_error)
+                and (is_unseen_or_unsexed or is_latest_error)
                 or mode == "Seen"
                 and not is_unseen
                 or mode == "All"
@@ -427,6 +433,7 @@ class LabelReview:
                 if (
                     previous is None
                     and not row.get("manual_label", "").strip()
+                    and not row.get("manual_sex", "").strip()
                     and not changed_box
                 ):
                     continue
@@ -438,7 +445,10 @@ class LabelReview:
                 {column: row.get(column, "") for column in label_data.HUMAN_COLUMNS}
                 for row in annotations
             ]
-            existing = label_data.read_records(self.csv_path)
+            existing = [
+                {column: row.get(column, "") for column in label_data.HUMAN_COLUMNS}
+                for row in label_data.read_records(self.csv_path)
+            ]
             human_changed = projected != existing
             reviews_changed = self.resolved_incorrect != self._saved_resolved
             if not human_changed and not reviews_changed:
@@ -521,36 +531,59 @@ class LabelReview:
 
     def choose(self, label):
         label = label.strip()
-        if not label or self.position >= len(self.pending):
+        if label:
+            self._annotate(label=label)
+
+    def choose_sex(self, sex):
+        if sex not in label_data.SEXES:
+            raise ValueError(f"Unknown sex: {sex}")
+        self._annotate(sex=sex)
+
+    def _annotate(self, label=None, sex=None):
+        if self.position >= len(self.pending):
             return
         index = self.pending[self.position]
         old_position = self.position
         row = self.rows[index]
         previous = row["manual_label"]
+        previous_sex = row.get("manual_sex", "")
         image_name = f"{row['location_id']}_{row['image_file']}"
         was_resolved = image_name in self.resolved_incorrect
-        reviewing_error = self.mode == "Latest model incorrect" or (
-            self.mode == "Unseen + errors"
+        reviewing_error = label is not None and (
+            self.mode == "Latest model incorrect"
+            or self.mode == "Unseen + errors"
             and label_data.needs_model_review(
                 row, self.latest_predictions.get(image_name)
             )
         )
-        row["manual_label"] = label
+        if label is not None:
+            row["manual_label"] = label
+            # Labelling the species also confirms the sex shown with it.
+            if label_data.needs_sex_review(row):
+                sex = label_data.effective_sex(row)
+        if sex is not None:
+            if "manual_sex" not in self.columns:
+                self.columns.append("manual_sex")
+                for other in self.rows:
+                    other.setdefault("manual_sex", "")
+            row["manual_sex"] = sex
         if reviewing_error:
             self.resolved_incorrect.add(image_name)
         try:
             self.save()
         except Exception:
             row["manual_label"] = previous
+            if sex is not None:
+                row["manual_sex"] = previous_sex
             if was_resolved:
                 self.resolved_incorrect.add(image_name)
             else:
                 self.resolved_incorrect.discard(image_name)
             raise
-        self.history.append((index, previous, was_resolved))
+        self.history.append((index, previous, was_resolved, previous_sex))
         self.pending = self.filtered_indices()
         if index in self.pending:
-            self.position = self.pending.index(index) + 1
+            self.position = self.pending.index(index) + (label is not None)
         else:
             self.position = next(
                 (
@@ -570,8 +603,11 @@ class LabelReview:
         row = self.rows[index]
         image_name = f"{row['location_id']}_{row['image_file']}"
         current = row["manual_label"]
+        current_sex = row.get("manual_sex", "")
         resolved_before_undo = image_name in self.resolved_incorrect
         row["manual_label"] = previous
+        if len(entry) > 3 and "manual_sex" in row:
+            row["manual_sex"] = entry[3]
         if was_resolved is not None:
             if was_resolved:
                 self.resolved_incorrect.add(image_name)
@@ -581,6 +617,8 @@ class LabelReview:
             self.save()
         except Exception:
             row["manual_label"] = current
+            if "manual_sex" in row:
+                row["manual_sex"] = current_sex
             if resolved_before_undo:
                 self.resolved_incorrect.add(image_name)
             else:

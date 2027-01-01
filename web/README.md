@@ -62,11 +62,25 @@ home page; browse them in the Gallery. Capture times come only from
 has no valid time. Camera filenames and file modification times are not used.
 `temperature_celsius` is a historical Open-Meteo estimate interpolated from
 hourly values to the capture time, not a camera sensor reading. Thumbnails show
-the manual label, or the automatic label when there is none, with location on
-the first line and capture time plus available temperature on the second:
-`🦊 fox   📍 Location` then `🕒 2. Nov 26 14:25   🌡️ 5 °C`. Temperatures round
-to whole degrees. Hover details include visit and capture details. Boxes appear
-when present.
+the manual label, or the automatic label when there is none, with sex and
+location on the first line and capture time plus available temperature on the
+second: `🦊 fox · sex unknown   📍 Location` then `🕒 2. Nov 26 14:25   🌡️ 5 °C`.
+Temperatures round to whole degrees. Hover details include visit and capture
+details. Boxes appear when present.
+
+## Sex
+
+Each image has one sex, for its highest-confidence animal: `male`, `female`, or
+`unknown` (the default for all species). Thumbnails and the enlarged view show
+it. Agent findings are stored in the `sex` column of `labels/image_metadata.csv`
+and apply only to roe deer. A human decision is stored in `manual_sex` of
+`labels/human_labels.csv` and always wins.
+
+An image whose `sex` is male or female without a human decision appears in
+Review under **Unseen**. Use the ♂, ♀ and unknown buttons (keys `,`, `.` and
+`-`) to set it. Confirming or choosing the species also confirms the shown sex.
+The admin Gallery label editor can change the sex too.
+
 Click an image to
 enlarge it. The viewer has previous/next controls and an image counter;
 the caption stays on one line and uses extra spacing between species, location,

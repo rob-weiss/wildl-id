@@ -14,7 +14,13 @@ from PIL import Image
 from src import i18n
 
 from .colours import GOLD, GREEN, RED
-from .label_data import needs_model_review
+from .label_data import (
+    SEXES,
+    effective_sex,
+    needs_model_review,
+    needs_sex_review,
+    sex_label,
+)
 from .remove_empty_images import (
     IRRELEVANT_KEEP_SPECIES,
     non_game_images,
@@ -30,6 +36,8 @@ from .review_labels import (
 from .species import GAME_SPECIES, LABEL_EMOJIS, emoji_font_css, species_emoji, species_name
 
 IMAGES_DIR = Path(__file__).resolve().parents[2] / "images"
+# Keys that never collide with the letter and digit species shortcuts.
+SEX_KEYS = (",", ".", "-")
 
 
 def display_label(label, language="en-GB"):
@@ -201,6 +209,7 @@ class ReviewApp:
         self.drag_start = None
         self.box_history = []
         self.label_buttons = []
+        self.sex_buttons = {}
         self.cleanup_dialog_open = False
         self.focus_subject = False
         self.image_mode = "box"
@@ -340,6 +349,12 @@ class ReviewApp:
                     self.counter = ui.label()
                     self.image_name = ui.label().classes("font-medium break-all")
                     self.prediction = ui.label().classes("text-gray-700")
+                    with ui.row().classes("w-full gap-1"):
+                        for sex, key in zip(SEXES, SEX_KEYS):
+                            self.sex_buttons[sex] = ui.button(
+                                f"{sex_label(sex, self.language)} [{key}]",
+                                on_click=lambda sex=sex: self.choose_sex(sex),
+                            ).props("outline no-caps dense")
                     with ui.row().classes("w-full gap-2"):
                         self.accept_button = ui.button(
                             self.text("accept"), icon="check", on_click=self.accept
@@ -427,6 +442,7 @@ class ReviewApp:
             self.review.mode == "Latest model incorrect"
         )
         self.undo_button.set_enabled(bool(self.review.history))
+        self.show_sex(None)
         if not self.review.pending:
             self.current_index = None
             self.current_image_path = None
@@ -481,8 +497,8 @@ class ReviewApp:
         else:
             manual_label = str(row.get("manual_label") or "").strip()
             predicted_label = str(row.get("class") or "").strip()
-            if manual_label and not predicted_label:
-                label = format_annotation(manual_label, "", self.language)
+            if manual_label and not predicted_label or needs_sex_review(row):
+                label = format_annotation(manual_label, predicted_label, self.language)
             elif manual_label:
                 heading = i18n.default_catalogue().translate(
                     self.language, "annotation.predicted"
@@ -527,6 +543,24 @@ class ReviewApp:
         )
         for button in self.label_buttons:
             button.enable()
+        self.show_sex(effective_sex(row))
+
+    def show_sex(self, selected):
+        """Highlight the shown sex, or disable the buttons when there is no image."""
+        for sex, button in self.sex_buttons.items():
+            active = sex == selected
+            button.props(
+                "unelevated" if active else "outline",
+                remove="outline" if active else "unelevated",
+            ).props(f"aria-pressed={str(active).lower()}")
+            button.set_enabled(selected is not None)
+
+    def choose_sex(self, sex):
+        try:
+            self.review.choose_sex(sex)
+        except (OSError, RuntimeError) as error:
+            ui.notify(self.text("label_not_saved", error=str(error)), type="negative")
+        self.refresh()
 
     def prediction_for_row(self, row):
         image_name = f"{row['location_id']}_{row['image_file']}"
@@ -633,6 +667,9 @@ class ReviewApp:
             self.custom_label.run_method("focus")
         elif event.key.name.lower() == "z":
             self.toggle_subject_focus()
+        elif event.key.name in SEX_KEYS:
+            if self.current_index is not None:
+                self.choose_sex(SEXES[SEX_KEYS.index(event.key.name)])
         else:
             label = self.review.shortcuts.get(event.key.name.lower())
             if label:
@@ -650,6 +687,9 @@ class ReviewApp:
             row = self.review.rows[self.current_index]
             prediction = self.prediction_for_row(row)
             label = prediction["predicted_label"] if prediction else row["class"]
+            # A sex-only review must not replace the human species label.
+            if self.review.mode != "Latest model incorrect" and needs_sex_review(row):
+                label = row["manual_label"] or label
             if not label.strip():
                 ui.notify(self.text("no_prediction"), type="warning")
                 return

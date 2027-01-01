@@ -9,7 +9,7 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from ..labelling.label_data import HUMAN_COLUMNS, METADATA_COLUMNS, image_key
+from ..labelling.label_data import LEGACY_HUMAN_COLUMNS, METADATA_COLUMNS, image_key
 from ..labelling.organize_images import image_paths
 from ..labelling.publish_images import DEFAULT_PROFILE, DEFAULT_REGION, DEFAULT_STACK_NAME
 from ..labelling.remove_empty_images import irrelevant_image_keys
@@ -48,8 +48,12 @@ def _finding(values):
 def check_local(root):
     root = Path(root)
     labels = root / "labels"
-    human = _records(labels / "human_labels.csv", HUMAN_COLUMNS)
-    metadata = _records(labels / "image_metadata.csv", METADATA_COLUMNS)
+    human = _records(labels / "human_labels.csv", LEGACY_HUMAN_COLUMNS)
+    # "sex" is optional so files written before it existed stay valid.
+    metadata = _records(
+        labels / "image_metadata.csv",
+        [column for column in METADATA_COLUMNS if column != "sex"],
+    )
     deleted = _records(labels / "deleted_images.csv", ("location_id", "image_file"))
     identities = image_paths(root / "images")
     annotations = Counter(tuple(sorted(row.items())) for row in human)

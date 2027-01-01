@@ -243,10 +243,38 @@ class LabelDataTests(unittest.TestCase):
 
         self.assertEqual(
             path.read_text(encoding="utf-8"),
-            "location_id,image_file,box,manual_label\n"
-            'camera,photo.jpg,"[0.5, 0.5, 0.2, 0.2]",fox \n',
+            "location_id,image_file,box,manual_label,manual_sex\n"
+            'camera,photo.jpg,"[0.5, 0.5, 0.2, 0.2]",fox ,\n',
         )
         self.assertEqual(label_data.read_records(path)[0]["manual_label"], "fox ")
+
+    def test_effective_sex_prefers_human_and_limits_automatic_to_roe_deer(self):
+        cases = (
+            ({"class": "roe deer", "sex": "male"}, "male"),
+            ({"class": "roe deer", "sex": "male", "manual_sex": "female"}, "female"),
+            ({"class": "roe deer", "sex": "male", "manual_sex": "unknown"}, "unknown"),
+            ({"class": "roe deer", "manual_label": "fox", "sex": "male"}, "unknown"),
+            ({"class": "fox", "manual_label": "roe deer", "sex": "female"}, "female"),
+            ({"class": "roe deer"}, "unknown"),
+        )
+        for row, expected in cases:
+            with self.subTest(row=row):
+                self.assertEqual(label_data.effective_sex(row), expected)
+
+    def test_set_manual_sex_adds_column_and_keeps_labels(self):
+        self.human.parent.mkdir(parents=True, exist_ok=True)
+        self.human.write_text(
+            "location_id,image_file,box,manual_label\ncamera,photo.jpg,,roe deer\n",
+            encoding="utf-8",
+        )
+
+        label_data.set_manual_sex(self.human, "camera", "photo.jpg", "female")
+        label_data.set_manual_label(self.human, "camera", "photo.jpg", "roe deer")
+
+        row = label_data.load_rows(self.human)[0]
+        self.assertEqual((row["manual_label"], row["manual_sex"]), ("roe deer", "female"))
+        with self.assertRaises(ValueError):
+            label_data.set_manual_sex(self.human, "camera", "photo.jpg", "stag")
 
     def test_load_rows_accepts_legacy_human_csv_without_review_status(self):
         self.write(
@@ -300,7 +328,7 @@ class LabelDataTests(unittest.TestCase):
         self.assertEqual(
             label_data.read_records(self.human),
             [
-                {column: row[column] for column in label_data.HUMAN_COLUMNS}
+                {column: row.get(column, "") for column in label_data.HUMAN_COLUMNS}
                 for row in humans
             ],
         )

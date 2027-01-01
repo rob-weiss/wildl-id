@@ -1084,7 +1084,7 @@ def load_rows(csv_path):
         if canonical is None:
             row["lighting"] = ""
             continue
-        for column in ("lighting", "temperature_celsius"):
+        for column in ("lighting", "temperature_celsius", "sex"):
             row[column] = canonical.get(column, "")
     return rows
 
@@ -1235,14 +1235,14 @@ def image_caption(row, label=None, language="en-GB"):
     taken = row_datetime(row)
     capture_time = format_datetime(taken, language) if taken else "unknown date"
     first_line = (
-        f"{label or display_label(row_label(row), language)}\u00a0\u00a0\u00a0"
+        f"{label or display_label(row_label(row), language)} · "
+        f"{label_data.sex_label(label_data.effective_sex(row), language)}\u00a0\u00a0\u00a0"
         f"📍 {row['location_id']}"
     )
     second_line = capture_time
     if temperature := format_temperature(row):
         second_line += f"\u00a0\u00a0\u00a0{temperature}"
     return f"{first_line}\n{second_line}"
-
 
 def focus_scale(row, enabled):
     boxes = row_boxes(row) if enabled else []
@@ -1406,12 +1406,14 @@ class ImageToggle:
 
 
 def label_editor_for(csv_path, editable):
-    """Return save(row, label) for admin label edits, or None when not allowed."""
+    """Return save(row, label, sex) for admin label edits, or None when not allowed."""
     if not editable or Path(csv_path).name != "human_labels.csv":
         return None
 
-    def save(row, label):
+    def save(row, label, sex=None):
         label_data.set_manual_label(csv_path, row["location_id"], row["image_file"], label)
+        if sex is not None:
+            label_data.set_manual_sex(csv_path, row["location_id"], row["image_file"], sex)
 
     return save
 
@@ -1443,6 +1445,7 @@ def build_image_viewer(
         row, _ = visible_items[current_index]
         manual, automatic = _manual_and_automatic(row)
         label_input.value = manual or automatic
+        sex_input.value = label_data.effective_sex(row)
         label_dialog.open()
 
     def save_label():
@@ -1453,8 +1456,14 @@ def build_image_viewer(
         if not label:
             ui.notify(translate(language, "gallery.label_empty"), type="warning")
             return
+        sex = sex_input.value
+        # An unchanged default is not a human decision, unless it confirms a finding.
+        if sex == label_data.effective_sex(row) and not label_data.needs_sex_review(
+            {**row, "manual_label": label}
+        ):
+            sex = None
         try:
-            edit_label(row, label)
+            edit_label(row, label, sex)
         except (OSError, ValueError, csv.Error) as error:
             ui.notify(
                 translate(language, "gallery.label_not_saved", error=str(error)),
@@ -1462,6 +1471,8 @@ def build_image_viewer(
             )
             return
         row["manual_label"] = label
+        if sex is not None:
+            row["manual_sex"] = sex
         label_dialog.close()
         ui.notify(translate(language, "gallery.label_saved"), type="positive")
         show_image(current_index)
@@ -1533,6 +1544,18 @@ def build_image_viewer(
                 .mark(f"{marker}-label-input")
             )
             label_input.on("keydown.enter", lambda event: save_label())
+            sex_input = (
+                ui.select(
+                    {
+                        sex: label_data.sex_label(sex, language)
+                        for sex in label_data.SEXES
+                    },
+                    label=translate(language, "gallery.sex_input"),
+                    value="unknown",
+                )
+                .classes("w-full")
+                .mark(f"{marker}-sex-input")
+            )
             with ui.row().classes("w-full justify-end gap-2"):
                 ui.button(
                     translate(language, "gallery.cancel"), on_click=label_dialog.close

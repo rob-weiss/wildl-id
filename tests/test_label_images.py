@@ -238,9 +238,9 @@ class AutomaticLabelTests(unittest.TestCase):
             self.assertEqual(
                 (repo_root / "labels/image_metadata.csv").read_text(encoding="utf-8"),
                 '"location_id","image_file","timestamp_exif",'
-                '"lighting","temperature_celsius"\n'
+                '"lighting","temperature_celsius","sex"\n'
                 '"camera","photo.jpg","2026-11-02T12:00:00",'
-                '"bright","12.0"\n',
+                '"bright","12.0",""\n',
             )
 
     def test_ocr_helpers_are_removed_and_exif_timestamp_is_retained(self):

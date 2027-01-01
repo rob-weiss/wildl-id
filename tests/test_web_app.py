@@ -4135,15 +4135,15 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     warm_timestamp = now - timedelta(minutes=1)
                     cool_timestamp = now - timedelta(minutes=2)
                     warm_details = (
-                        f"🦊 fox\u00a0\u00a0\u00a0📍 camera1\n"
+                        f"🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\n"
                         f"{format_datetime(warm_timestamp)}\u00a0\u00a0\u00a0🌡️ 10 °C"
                     )
                     cool_details = (
-                        f"🦊 fox\u00a0\u00a0\u00a0📍 camera1\n"
+                        f"🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\n"
                         f"{format_datetime(cool_timestamp)}\u00a0\u00a0\u00a0🌡️ 8 °C"
                     )
                     missing_temperature_details = (
-                        f"🦊 fox\u00a0\u00a0\u00a0📍 camera1\n{format_datetime(now)}"
+                        f"🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\n{format_datetime(now)}"
                     )
                     self.assertEqual(
                         {label.text for label in thumbnail_details.elements},
@@ -4179,21 +4179,21 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertNotIn("\n", caption.text)
                     self.assertIn(
-                        "🦊 fox\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
+                        "🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
                         + format_datetime(now),
                         caption.text,
                     )
                     self.assertNotIn("🦊 fox · 📍", caption.text)
                     user.find(marker=next_marker).click()
                     self.assertIn(
-                        "🦊 fox\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
+                        "🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
                         + format_datetime(warm_timestamp)
                         + "\u00a0\u00a0\u00a0🌡️ 10 °C",
                         caption.text,
                     )
                     user.find(marker=next_marker).click()
                     self.assertIn(
-                        "🦊 fox\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
+                        "🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\u00a0\u00a0\u00a0"
                         + format_datetime(cool_timestamp)
                         + "\u00a0\u00a0\u00a0🌡️ 8 °C",
                         caption.text,
@@ -5098,7 +5098,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         )
         async with self.app_user("/") as user:
             await user.should_see(
-                f"🦊 fox\u00a0\u00a0\u00a0📍 camera1\n{format_datetime(taken)}"
+                f"🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1\n{format_datetime(taken)}"
             )
 
     async def test_home_hides_unlabelled_photos_and_does_not_create_labels(self):
@@ -5462,6 +5462,32 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         }
         self.assertEqual(rows, {"fox.jpg": "marten", "other.jpg": "fox"})
 
+    async def test_admin_gallery_shows_and_corrects_sex(self):
+        (self.root / "labels").mkdir()
+        human = self.root / "labels" / "human_labels.csv"
+        human.write_text(
+            "location_id,image_file,box,manual_label\ncamera1,fox.jpg,,roe deer\n",
+            encoding="utf-8",
+        )
+        (human.parent / "image_metadata.csv").write_text(
+            "location_id,image_file,timestamp_exif,lighting,temperature_celsius,sex\n"
+            "camera1,fox.jpg,2025-01-01T00:00:00,dark,,male\n",
+            encoding="utf-8",
+        )
+        with (
+            patch.object(web_app, "DEFAULT_CSV", human),
+            patch.dict(os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}),
+        ):
+            async with self.app_user("/gallery") as user:
+                await user.should_see("♂ male")
+                user.find(kind=ui.interactive_image).click()
+                user.find(marker="gallery-image-edit-label").click()
+                next(iter(user.find(marker="gallery-image-sex-input").elements)).set_value("female")
+                user.find(marker="gallery-image-label-save").click()
+                await user.should_see("♀ female")
+        row = next(csv.DictReader(human.open(encoding="utf-8")))
+        self.assertEqual((row["manual_label"], row["manual_sex"]), ("roe deer", "female"))
+
     async def test_visitor_gallery_has_no_label_edit_button(self):
         (self.root / "labels").mkdir()
         human = self.root / "labels" / "human_labels.csv"
@@ -5508,7 +5534,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             async with self.app_user("/gallery") as user:
                 user.find(kind=ui.interactive_image).click()
                 await user.should_see(
-                    "1 / 1 · 🦊 fox\u00a0\u00a0\u00a0📍 camera1"
+                    "1 / 1 · 🦊 fox · sex unknown\u00a0\u00a0\u00a0📍 camera1"
                     "\u00a0\u00a0\u00a0🕒 1. Jan 25"
                 )
                 await user.should_not_see("Manual:")
