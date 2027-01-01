@@ -50,7 +50,9 @@ search field, guide or examples on home.
 Thumbnails and enlarged photos retain their original aspect ratios.
 Toggling bounding boxes changes only the overlay, not the carousel frame. Boxes
 are yellow before review, green when a human label agrees with the prediction,
-and red when it disagrees. Gallery pagination uses bounded page links, ellipses,
+and red when it disagrees. A predicted roe deer sex follows the same rule: the
+box stays yellow until a human decides the sex, and turns red if the human
+chooses another one. Gallery pagination uses bounded page links, ellipses,
 and first/last controls for large datasets.
 These status colours use the same muted red, gold, and green as the hunting
 season chart and wind analysis throughout the app.

@@ -2246,6 +2246,27 @@ class LabelReviewTests(unittest.TestCase):
                     expected,
                 )
 
+    def test_bounding_box_color_includes_the_sex_decision(self):
+        gold, green, red = "#b9a565", "#6c9b64", "#a84235"
+        roe = {"class": "roe deer", "sex": "female"}
+        for row, manual_label, expected in (
+            (roe, "roe deer", gold),
+            ({**roe, "manual_sex": "female"}, "roe deer", green),
+            ({**roe, "manual_sex": "male"}, "roe deer", red),
+            ({**roe, "manual_sex": "unknown"}, "roe deer", red),
+            ({**roe, "sex": "unknown", "manual_sex": "male"}, "roe deer", green),
+            ({**roe, "sex": ""}, "roe deer", green),
+            ({**roe, "manual_sex": "female"}, "", gold),
+            ({**roe, "manual_sex": "male"}, "", red),
+        ):
+            with self.subTest(row=row, manual_label=manual_label):
+                self.assertEqual(
+                    review_module.bounding_box_color(
+                        "roe deer", manual_label, {**row, "manual_label": manual_label}
+                    ),
+                    expected,
+                )
+
     def test_unchecked_boxes_are_yellow_in_static_and_browser_viewers(self):
         review = LabelReview(self.csv_path)
         row = {**review.rows[0], "box": "[0.5, 0.5, 0.4, 0.4]", "manual_label": ""}

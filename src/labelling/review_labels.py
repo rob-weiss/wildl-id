@@ -83,7 +83,18 @@ def shortcuts_for_labels(labels):
     return shortcuts
 
 
-def bounding_box_color(predicted_label, manual_label=""):
+def bounding_box_color(predicted_label, manual_label="", row=None):
+    """Colour for the species decision, overridden by an open or rejected sex."""
+    if row and label_data.sexed_species(row):
+        predicted_sex = str(row.get("sex") or "").strip().casefold()
+        manual_sex = str(row.get("manual_sex") or "").strip().casefold()
+        if predicted_sex in ("female", "male"):
+            if manual_sex and manual_sex != predicted_sex:
+                return RED
+            if not manual_sex:
+                # A wrong species stays red even while the sex is still open.
+                species_color = bounding_box_color(predicted_label, manual_label)
+                return RED if species_color == RED else GOLD
     manual = str(manual_label or "").strip().casefold().replace("_", " ")
     predicted = str(predicted_label or "").strip().casefold().replace("_", " ")
     if not manual:
@@ -766,7 +777,7 @@ class LabelReview:
         top = max(0, (y_center - height / 2) * image_height)
         manual_label = str(row.get("manual_label") or "").strip()
         predicted_label = str(row.get("class") or "").strip()
-        color = bounding_box_color(predicted_label, manual_label)
+        color = bounding_box_color(predicted_label, manual_label, row)
         self.image_axes.add_patch(
             Rectangle(
                 (left, top),

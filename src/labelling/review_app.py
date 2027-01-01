@@ -153,7 +153,7 @@ def box_overlay_svg(
     else:
         true_label = manual_label
         predicted_label = row["class"]
-    color = bounding_box_color(predicted_label, true_label)
+    color = bounding_box_color(predicted_label, true_label, row)
     stroke_width = 4 / zoom_scale
     outline = "".join(
         f'<rect x="{(box_x - box_w / 2) * image_width:.1f}" '
