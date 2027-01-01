@@ -27,6 +27,7 @@ from web.ballistics import build_ballistics_page
 from web.branding import brand_icon_png, brand_svg
 from web.camera_map import MAX_SIGHTING_DAYS, build_best_seats, build_camera_map_page
 from web.connection_recovery import connection_recovery_head_html
+from web.page_loading import page_loading_head_html
 from web.gallery import LOCAL_IMAGE_ROUTE, build_gallery_page, build_recent_gallery
 from web.predictions import build_predictions_page
 from web.visualisations import (
@@ -217,6 +218,7 @@ def add_navigation(current_path: str) -> None:
     )
     ui.add_head_html(f"<style>{species_config.emoji_font_css()}</style>")
     ui.add_head_html(connection_recovery_head_html(language))
+    ui.add_head_html(page_loading_head_html(language))
     with (
         ui.left_drawer(value=True, bordered=True)
         .props("mini mini-width=64 width=240 behavior=desktop")

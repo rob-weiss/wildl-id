@@ -7,8 +7,11 @@ network error. socket.io then retries forever and the "Connection lost" popup
 never clears, typically after a computer sleeps or iOS suspends the tab.
 
 This script waits for a prolonged disconnect, then probes ``/health`` without
-following redirects. An Access redirect triggers a reload to show the login;
-otherwise socket.io keeps retrying without an unnecessary page reload.
+following redirects. An Access redirect, or a healthy server that the socket
+still cannot reach, triggers a reload so the user does not have to click
+"Reload page". At most one automatic reload runs per tab every two minutes, so
+a socket blocked by a proxy cannot cause a reload loop; after that the manual
+button remains.
 """
 
 import json
@@ -17,12 +20,25 @@ from src import i18n
 
 RECOVERY_DELAY_MS = 10_000
 CHECK_INTERVAL_MS = 2_000
+AUTO_RELOAD_WINDOW_MS = 120_000
 
 _CONNECTION_RECOVERY_SCRIPT = f"""
 (() => {{
   const RECOVERY_DELAY_MS = {RECOVERY_DELAY_MS};
+  const AUTO_RELOAD_WINDOW_MS = {AUTO_RELOAD_WINDOW_MS};
+  const AUTO_RELOAD_KEY = "wildlAutoReloadAt";
   let disconnectedSince = null;
   let probing = false;
+
+  function autoReloadAllowed() {{
+    const last = Number(sessionStorage.getItem(AUTO_RELOAD_KEY) || 0);
+    return last === 0 || Date.now() - last > AUTO_RELOAD_WINDOW_MS;
+  }}
+
+  function reloadAutomatically() {{
+    sessionStorage.setItem(AUTO_RELOAD_KEY, String(Date.now()));
+    window.location.reload();
+  }}
 
   async function check() {{
     const socket = window.socket;
@@ -40,8 +56,10 @@ _CONNECTION_RECOVERY_SCRIPT = f"""
         credentials: "same-origin",
         redirect: "manual",
       }});
-      if (!window.socket.connected && response.type === "opaqueredirect") {{
-        window.location.reload();
+      const accessRedirect = response.type === "opaqueredirect";
+      // A healthy server with a dead socket will not recover by itself; reload now.
+      if (!window.socket.connected && (accessRedirect || response.ok) && autoReloadAllowed()) {{
+        reloadAutomatically();
       }}
     }} catch {{
       // The server or network is unavailable; socket.io keeps retrying.

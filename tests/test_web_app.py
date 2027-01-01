@@ -212,6 +212,11 @@ global.document = {
   createElement: () => ({ style: {}, addEventListener(type, callback) { this[type] = callback; } }),
   addEventListener: (type, callback) => { listeners[type] = callback; },
 };
+global.sessionStorage = {
+  store: scenario.lastAutoReloadAt ? { wildlAutoReloadAt: String(scenario.lastAutoReloadAt) } : {},
+  getItem(key) { return key in this.store ? this.store[key] : null; },
+  setItem(key, value) { this.store[key] = value; },
+};
 global.window = {
   socket: { connected: scenario.connected },
   location: { reload: () => { result.reloads += 1; } },
@@ -278,10 +283,18 @@ class ConnectionRecoveryScriptTests(unittest.TestCase):
         self.assertEqual(result["reloads"], 1)
         self.assertEqual(result["fetches"], [{"url": "/health", "redirect": "manual"}])
 
-    def test_does_not_reload_when_server_is_reachable_after_prolonged_disconnect(self):
+    def test_reloads_when_server_is_healthy_but_socket_stays_disconnected(self):
         result = self.run_script(probe="ok")
         self.assertEqual(result["fetches"], [{"url": "/health", "redirect": "manual"}])
+        self.assertEqual(result["reloads"], 1)
+
+    def test_automatic_reload_is_rate_limited_per_tab(self):
+        result = self.run_script(probe="ok", lastAutoReloadAt=1000)
         self.assertEqual(result["reloads"], 0)
+
+    def test_manual_reload_button_is_not_rate_limited(self):
+        result = self.run_script(connected=True, clickButton=True, lastAutoReloadAt=1000)
+        self.assertEqual(result["reloads"], 1)
 
     def test_does_not_reload_if_connection_returns_during_redirect_probe(self):
         result = self.run_script(probe="redirect", reconnectDuringProbe=True)
@@ -301,6 +314,18 @@ class ConnectionRecoveryScriptTests(unittest.TestCase):
 
         self.assertEqual(result["buttons"], 1)
         self.assertEqual(result["reloads"], 1)
+
+    def test_page_loading_bar_uses_translated_label_and_escapes_markup(self):
+        from web import page_loading
+
+        html = page_loading.page_loading_head_html("de")
+        self.assertIn('window.wildlPageLoadingLabel = "Seite wird geladen"', html)
+        self.assertIn("page-loading-bar", html)
+        catalogue = web_app.i18n.Catalogue(
+            {"connection.page_loading": {"en-GB": "Loading", "de": "</script><img>"}}
+        )
+        with patch.object(web_app.i18n, "default_catalogue", return_value=catalogue):
+            self.assertNotIn("</script><img>", page_loading.page_loading_head_html("de"))
 
 
 def call_cloud_image_url(image_path, images_root, base_url):

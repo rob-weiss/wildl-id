@@ -2115,6 +2115,11 @@
     "swabian": "Seit neu lada",
     "ravensberg": "Suit nuigg lan"
   },
+  "connection.page_loading": {
+    "en-GB": "Loading page",
+    "de": "Seite wird geladen",
+    "swabian": "Seit wird gelade"
+  },
   "navigation.expand": {
     "en-GB": "Expand navigation",
     "de": "Navigation ausklappen",

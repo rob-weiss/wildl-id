@@ -13,6 +13,7 @@
 !web/ballistics.py
 !web/branding.py
 !web/connection_recovery.py
+!web/page_loading.py
 !config/
 config/*
 !config/ballistics.json
