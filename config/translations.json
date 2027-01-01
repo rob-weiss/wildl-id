@@ -2771,6 +2771,10 @@
     "en-GB": "Velocity along trajectories by launch angle",
     "de": "Geschwindigkeit entlang der Flugbahnen nach Abschusswinkel"
   },
+  "ballistics.plot.air_rifle_limit": {
+    "en-GB": "Air rifle limit ({energy} J, generally not harmful below)",
+    "de": "Luftgewehr-Grenze ({energy} J, in der Regel unterhalb ungefährlich)"
+  },
   "ballistics.plot.angles_energy_title": {
     "en-GB": "Energy along trajectories by launch angle",
     "de": "Energie entlang der Flugbahnen nach Abschusswinkel"

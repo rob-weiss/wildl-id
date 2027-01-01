@@ -224,6 +224,8 @@ DEFAULT_SEAT_HEIGHT_M = 4.0
 MIN_SEAT_HEIGHT_M = 1.0
 MAX_SEAT_HEIGHT_M = 30.0
 RICOCHET_ANGLE_DEG = 10.0
+# Air rifle energy below which a shot is generally considered not harmful
+AIR_RIFLE_HARM_LIMIT_J = 7.5
 
 
 def configured_ballistics_path() -> Path:
@@ -899,7 +901,21 @@ def generate_ballistics_plot_svg(
             translate(language, "ballistics.plot.energy_log_axis"), fontsize=11
         )
         ax6.grid(True, which="both", linestyle=":", alpha=0.6)
+        ax6.axhline(
+            AIR_RIFLE_HARM_LIMIT_J,
+            color="firebrick",
+            linestyle="--",
+            linewidth=1.2,
+            label=translate(
+                language,
+                "ballistics.plot.air_rifle_limit",
+                energy=f"{AIR_RIFLE_HARM_LIMIT_J:g}",
+            ),
+        )
         handles, labels = ax5.get_legend_handles_labels()
+        extra_handles, extra_labels = ax6.get_legend_handles_labels()
+        handles += extra_handles
+        labels += extra_labels
         ax6.legend(
             handles, labels,
             loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=3, fontsize=9,

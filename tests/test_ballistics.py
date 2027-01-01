@@ -299,6 +299,7 @@ class TestBallisticsTrajectory(unittest.TestCase):
             self.assertIn(f"{angle}° (impact at", svg)
         self.assertIn("Velocity along trajectories by launch angle", svg)
         self.assertIn("Energy along trajectories by launch angle", svg)
+        self.assertIn("Air rifle limit (7.5 J, generally not harmful below)", svg)
         self.assertIn("Energy (J, logarithmic)", svg)
         farthest = max(
             ballistics.compute_angle_trajectories(cartridge),
