@@ -6,6 +6,7 @@ import csv
 import logging
 import math
 import re
+import threading
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -403,9 +404,15 @@ def with_visit_groups(rows):
     return annotated
 
 
+RECENT_WINDOW_HOURS = 24
+RECENT_GROUPING_MARGIN_HOURS = 6
+
+
 def recent_rows(rows, now=None):
     return filter_rows(
-        rows, GalleryFilter(labels=set(RECENT_SPECIES), hours=24), now=now
+        rows,
+        GalleryFilter(labels=set(RECENT_SPECIES), hours=RECENT_WINDOW_HOURS),
+        now=now,
     )
 
 
@@ -900,36 +907,81 @@ def set_image_fallback(image, source, fallback):
     image.update()
 
 
+_HUMAN_ROWS_CACHE: dict[Path, tuple[tuple, list[dict]]] = {}
+_HUMAN_ROWS_CACHE_LOCK = threading.Lock()
+
+
+def _file_signature(path):
+    try:
+        stat = Path(path).stat()
+    except FileNotFoundError:
+        return (None,)
+    return (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+
+
+def _read_human_rows(csv_path):
+    rows = label_data.load_rows(csv_path)
+    metadata_path = csv_path.with_name("image_metadata.csv")
+    metadata = {
+        label_data.image_key(row): row
+        for row in label_data.read_records(metadata_path)
+    }
+    for row in rows:
+        canonical = metadata.get(label_data.image_key(row))
+        if canonical is None:
+            row["lighting"] = ""
+            continue
+        for column in ("lighting", "temperature_celsius"):
+            row[column] = canonical.get(column, "")
+    return rows
+
+
+def _cached_human_rows(csv_path):
+    """Return parsed label rows, refreshing when any source file changes."""
+    # Stat before reading so a concurrent write forces a reload on the next call.
+    repo_dir = csv_path.parent.parent
+    sources = (
+        csv_path,
+        csv_path.with_name("image_metadata.csv"),
+        label_data.predictions_path(repo_dir),
+        csv_path.with_name("deleted_images.csv"),
+    )
+    signature = tuple((path, _file_signature(path)) for path in sources)
+    with _HUMAN_ROWS_CACHE_LOCK:
+        cached = _HUMAN_ROWS_CACHE.get(csv_path)
+    if cached is None or cached[0] != signature:
+        cached = (signature, _read_human_rows(csv_path))
+        with _HUMAN_ROWS_CACHE_LOCK:
+            _HUMAN_ROWS_CACHE[csv_path] = cached
+    return [dict(row) for row in cached[1]]
+
+
 def load_rows(csv_path):
     csv_path = Path(csv_path)
-    if Path(csv_path).name == "human_labels.csv":
-        repo_dir = Path(csv_path).parent.parent
+    if csv_path.name == "human_labels.csv":
+        repo_dir = csv_path.parent.parent
         run_name = label_data.predictions_path(repo_dir).parent.name.removeprefix(
             "labels_"
         )
         validation = load_validation_predictions(run_name, repo_dir / "models")
-        rows = label_data.load_rows(csv_path)
+        rows = _cached_human_rows(csv_path)
         for row in rows:
             image_name = f"{row['location_id']}_{row['image_file']}"
             if image_name in validation:
                 row["_validation_prediction"] = validation[image_name]
-    else:
-        with csv_path.open(newline="", encoding="utf-8") as source:
-            reader = csv.DictReader(source)
-            if not {"location_id", "image_file", "class"}.issubset(
-                reader.fieldnames or []
-            ):
-                raise ValueError("CSV needs location_id, image_file, and class columns")
-            rows = list(reader)
-
-    metadata_path = (
-        csv_path.parent / "image_metadata.csv"
-        if csv_path.name == "human_labels.csv"
-        else csv_path.parent.parent / "image_metadata.csv"
-    )
+        return rows
+    with csv_path.open(newline="", encoding="utf-8") as source:
+        reader = csv.DictReader(source)
+        if not {"location_id", "image_file", "class"}.issubset(
+            reader.fieldnames or []
+        ):
+            raise ValueError("CSV needs location_id, image_file, and class columns")
+        rows = list(reader)
     metadata = {
         label_data.image_key(row): row
-        for row in label_data.read_records(metadata_path)
+        for row in label_data.read_records(
+            csv_path.parent.parent / "image_metadata.csv"
+        )
     }
     for row in rows:
         canonical = metadata.get(label_data.image_key(row))
@@ -1765,10 +1817,21 @@ async def build_recent_gallery(
         merged = rows_with_originals(
             rows, local_images, deleted_image_keys(csv_path)
         )
-        visits = top_recent_visits(merged)
+        # The landing page only shows the last 24 hours, so group only rows near that
+        # window. The margin keeps visits that straddle the cutoff intact.
+        now = datetime.now(UTC)
+        window_start = now - timedelta(
+            hours=RECENT_WINDOW_HOURS + RECENT_GROUPING_MARGIN_HOURS
+        )
+        recent = []
+        for row in merged:
+            taken = row_datetime(row)
+            if taken is not None and taken >= window_start:
+                recent.append(row)
+        visits = top_recent_visits(recent, now=now)
         visit_keys = {key for visit in visits for key in visit.image_keys}
         detections = {}
-        for row in merged:
+        for row in recent:
             key = label_data.image_key(row)
             if key in visit_keys:
                 detections[key] = max(detections.get(key, 0), animal_count(row))
@@ -1780,7 +1843,7 @@ async def build_recent_gallery(
                 str(total) if all(per_image) else f"≥{total}" if total
                 else translate(language, "gallery.unknown")
             )
-        rows = recent_rows(with_visit_groups(merged))
+        rows = recent_rows(with_visit_groups(recent), now=now)
         available = gallery_available_items(rows, local_images, images_dir, image_base_url)
         return visits, counts, rows, available
 

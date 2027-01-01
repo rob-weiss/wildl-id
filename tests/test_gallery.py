@@ -84,6 +84,39 @@ class ViewerOverlayTests(unittest.TestCase):
                 )
 
 
+class CachedHumanRowsTests(unittest.TestCase):
+    def setUp(self):
+        gallery._HUMAN_ROWS_CACHE.clear()
+        self.addCleanup(gallery._HUMAN_ROWS_CACHE.clear)
+
+    def test_prediction_changes_invalidate_cached_rows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo_dir = Path(directory)
+            labels_dir = repo_dir / "labels"
+            labels_dir.mkdir()
+            human_path = labels_dir / "human_labels.csv"
+            label_data.write_records(human_path, [], label_data.HUMAN_COLUMNS)
+            predictions_path = label_data.predictions_path(repo_dir)
+            prediction = {
+                "location_id": "camera1",
+                "image_file": "photo.png",
+                "class": "fox",
+            }
+            label_data.write_records(
+                predictions_path, [prediction], label_data.PREDICTION_COLUMNS
+            )
+
+            with patch.object(gallery, "load_validation_predictions", return_value={}):
+                self.assertEqual(gallery.load_rows(human_path)[0]["class"], "fox")
+                label_data.write_records(
+                    predictions_path,
+                    [{**prediction, "class": "badger"}],
+                    label_data.PREDICTION_COLUMNS,
+                )
+
+                self.assertEqual(gallery.load_rows(human_path)[0]["class"], "badger")
+
+
 class VisitFrameTests(unittest.TestCase):
     def test_species_and_annotation_displays_translate_without_changing_unknown_labels(self):
         row = make_row("one.jpg", "fox", "2026-03-20T14:30:00", manual_label="wild boar")
