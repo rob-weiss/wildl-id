@@ -2748,8 +2748,8 @@
     "de": "Energie (J)"
   },
   "ballistics.plot.angles_title": {
-    "en-GB": "Trajectories by launch angle (with air drag and wind)",
-    "de": "Flugbahnen nach Abschusswinkel (mit Luftwiderstand und Wind)"
+    "en-GB": "Trajectories by launch angle",
+    "de": "Flugbahnen nach Abschusswinkel"
   },
   "ballistics.plot.angle": {
     "en-GB": "{angle}° (impact at {distance} m, {energy} J)",
