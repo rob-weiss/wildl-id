@@ -783,10 +783,28 @@ def generate_ballistics_plot_svg(
                 height=f"{ANGLE_TRAJECTORY_LAUNCH_HEIGHT_M:.0f}",
             ),
         )
-        max_range = max(t.impact_distance_m for t in angle_trajectories)
+        farthest = max(angle_trajectories, key=lambda t: t.impact_distance_m)
+        max_range = farthest.impact_distance_m
         max_apex = max(t.apex_height_m for t in angle_trajectories)
         ax5.set_xlim(0, max_range * 1.05)
         ax5.set_ylim(-max_apex * 0.02, max_apex * 1.08)
+        ax5.annotate(
+            translate(
+                language,
+                "ballistics.plot.max_impact",
+                distance=f"{max_range:.0f}",
+                angle=f"{farthest.angle_deg:.0f}",
+            ),
+            (max_range, 0.0),
+            xytext=(0.98, 0.95),
+            textcoords="axes fraction",
+            ha="right",
+            va="top",
+            fontsize=11,
+            fontweight="bold",
+            bbox={"boxstyle": "round", "fc": "white", "ec": "gray", "alpha": 0.9},
+            arrowprops={"arrowstyle": "->", "color": "gray", "lw": 1.0},
+        )
         ax5.set_title(
             translate(language, "ballistics.plot.angles_title"),
             fontsize=12,

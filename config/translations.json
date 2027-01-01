@@ -2767,6 +2767,10 @@
     "en-GB": "Height (m)",
     "de": "Höhe (m)"
   },
+  "ballistics.plot.max_impact": {
+    "en-GB": "Max. impact distance: {distance} m (at {angle}°)",
+    "de": "Max. Aufschlagentfernung: {distance} m (bei {angle}°)"
+  },
   "ballistics.seat_height": {
     "en-GB": "Seat height (m)",
     "de": "Ansitzhöhe (m)"

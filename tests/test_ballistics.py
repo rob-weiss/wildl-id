@@ -268,9 +268,19 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Launch point (1 m)", svg)
         for angle in range(10, 81, 10):
             self.assertIn(f"{angle}° (impact at", svg)
+        farthest = max(
+            ballistics.compute_angle_trajectories(cartridge),
+            key=lambda t: t.impact_distance_m,
+        )
+        self.assertIn(
+            f"Max. impact distance: {farthest.impact_distance_m:.0f} m "
+            f"(at {farthest.angle_deg:.0f}°)",
+            svg,
+        )
 
         german = ballistics.generate_ballistics_plot_svg(cartridge, result, language="de")
         self.assertIn("Flugbahnen nach Abschusswinkel", german)
+        self.assertIn("Max. Aufschlagentfernung:", german)
         self.assertIn("Höhe (m)", german)
         self.assertNotIn("Height (m)", german)
 
