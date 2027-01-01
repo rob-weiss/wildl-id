@@ -9,7 +9,8 @@ jobs are not failures. Visitor access to this page remains disabled.
 
 The home page at <http://127.0.0.1:8080> centres the logo and the summary
 "Explore wildlife sightings, camera images, activity trends, forecasts, maps,
-and ballistics." above recent sightings. The side navigation on
+and ballistics." above recent sightings. Clicking the logo at the top of any page
+opens the home page. The side navigation on
 the other pages links to Review, Gallery, Chat, Visualisations,
 Predictions, and Camera map. It starts collapsed to icons; hover for a page name and summary, or
 expand it to show the navigation labels.
@@ -179,6 +180,8 @@ A gap of **at least 30 minutes** since the previous detection starts another
 visit. Visits can span midnight and last longer than 30 minutes when detections
 continue. Other species do not end a visit. Colours repeat across the dataset;
 hover over a frame for the visit's species, site, interval and photo count.
+Touch devices without hover, such as iPhones and iPads, show the visit's image
+count and duration under each thumbnail of a multi-image visit instead.
 Frames remain consistent across filters, pagination and bounding-box toggles.
 Photo counts still count photos, not visits.
 

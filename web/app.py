@@ -155,7 +155,10 @@ def add_brand_image(name: str, alt: str, classes: str) -> None:
 
 
 def add_brand_logo() -> None:
-    add_brand_image("logo", "wildl-id logo", "w-64 max-w-full mx-auto")
+    link = ui.link(target="/").classes("block w-64 max-w-full mx-auto").mark("home-logo")
+    link.props["aria-label"] = "wildl-id home"
+    with link:
+        add_brand_image("logo", "wildl-id logo", "w-full")
 
 
 def current_language() -> str:
@@ -213,6 +216,8 @@ def add_navigation(current_path: str) -> None:
             outline: 3px solid var(--thumbnail-frame-colour);
             outline-offset: 0;
         }
+        .visit-summary { display: none; }
+        @media (hover: none) { .visit-summary { display: block; } }
         .q-drawer--mini .navigation-header {
             flex-direction: column;
             justify-content: center;

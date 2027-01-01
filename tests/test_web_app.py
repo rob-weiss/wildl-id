@@ -2392,12 +2392,7 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             await user.should_see(
                 "Explore wildlife sightings, camera images, activity trends, forecasts, maps, and ballistics."
             )
-            logo = next(
-                image
-                for image in user.find(kind=ui.image).elements
-                if image.props.get("alt") == "wildl-id logo"
-                and "mx-auto" in image.classes
-            )
+            logo = next(iter(user.find(marker="home-logo").elements))
             self.assertIn("mx-auto", logo.classes)
             recent_heading = next(
                 iter(user.find(kind=ui.label, content="Last 24 hours").elements)
@@ -3695,6 +3690,15 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                     long_description = by_image["last.jpg"].props["aria-label"]
                     self.assertIn(" – ", long_description)
                     self.assertIn("20 minutes", long_description)
+                    # Shown by CSS on touch devices, which have no hover.
+                    self.assertEqual(
+                        [
+                            label.text
+                            for label in user.find(marker="visit-summary").elements
+                        ],
+                        ["2 images · 20 minutes"] * 2,
+                    )
+                    self.assertIn("@media (hover: none)", user.client.head_html)
                     self.assertEqual(
                         [frame.props["data-image-file"] for frame in frames],
                         ["last.jpg", "boar.jpg", "first.jpg", "old.jpg"],
@@ -6696,6 +6700,8 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             for image in fallbacks.values():
                 self.assertEqual(image.parent_slot.name, "error")
             self.assertIn(".brand-image .q-img__content > div", user.client.head_html)
+            logo = next(iter(user.find(marker="home-logo").elements))
+            self.assertEqual(logo.props["href"], "/")
 
     async def test_unknown_route_returns_404(self):
         async with self.http_client() as client:

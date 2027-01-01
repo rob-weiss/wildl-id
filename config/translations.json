@@ -29,6 +29,16 @@
     "swabian": "{count} weder lokal no in dr Cloud verfügbar",
     "ravensberg": "{count} nich huir un nich inne Cloud"
   },
+  "gallery.image_count": {
+    "en-GB": {
+      "one": "{count} image",
+      "other": "{count} images"
+    },
+    "de": {
+      "one": "{count} Bild",
+      "other": "{count} Bilder"
+    }
+  },
   "gallery.animal_count": {
     "en-GB": {
       "one": "{count} animal",

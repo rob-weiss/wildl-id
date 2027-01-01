@@ -1362,6 +1362,17 @@ def gallery_card(
             ui.label(image_caption(row, label, language)).classes(
                 "text-xs text-gray-600 whitespace-pre-line"
             ).mark("thumbnail-info")
+            if visit is not None and visit.image_count > 1:
+                summary = i18n.default_catalogue().plural(
+                    language, "gallery.image_count", visit.image_count
+                )
+                if visit.observed_span_seconds > 0:
+                    summary += (
+                        f" · {format_observed_span(visit.observed_span_seconds, language)}"
+                    )
+                ui.label(summary).classes("visit-summary text-xs text-gray-600").mark(
+                    "visit-summary"
+                )
 
 
 class ImageToggle:
