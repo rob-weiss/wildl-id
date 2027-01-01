@@ -2747,6 +2747,26 @@
     "en-GB": "Hunting seasons",
     "de": "Jagdzeiten",
     "swabian": "Jagdzeita",
+  "ballistics.plot.angles_title": {
+    "en-GB": "Trajectories by launch angle (with air drag)",
+    "de": "Flugbahnen nach Abschusswinkel (mit Luftwiderstand)"
+  },
+  "ballistics.plot.angle": {
+    "en-GB": "{angle}° (impact at {distance} m)",
+    "de": "{angle}° (Aufschlag bei {distance} m)"
+  },
+  "ballistics.plot.ground": {
+    "en-GB": "Ground",
+    "de": "Boden"
+  },
+  "ballistics.plot.launch": {
+    "en-GB": "Launch point ({height} m)",
+    "de": "Abschusspunkt ({height} m)"
+  },
+  "ballistics.plot.height_axis": {
+    "en-GB": "Height (m)",
+    "de": "Höhe (m)"
+  },
     "ravensberg": "Jagdtuin"
   },
   "hunting.roe_bucks": {

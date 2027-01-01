@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import functools
 import io
 import json
 import logging
@@ -190,6 +191,19 @@ class BallisticResult:
     wind_drift_100m_cm: float
     wind_drift_200m_cm: float
     wind_drift_300m_cm: float
+
+
+@dataclass(frozen=True)
+class AngleTrajectory:
+    angle_deg: float
+    distances_m: np.ndarray
+    heights_m: np.ndarray
+    impact_distance_m: float
+    apex_height_m: float
+
+
+ANGLE_TRAJECTORY_DEGREES = tuple(range(10, 81, 10))
+ANGLE_TRAJECTORY_LAUNCH_HEIGHT_M = 1.0
 
 
 def configured_ballistics_path() -> Path:
@@ -394,6 +408,65 @@ def compute_seat_drift_table(
         return []
 
 
+def cartridge_ammo(cartridge: Cartridge) -> pbc.Ammo:
+    table = getattr(pbc, f"Table{cartridge.drag_table}", pbc.TableG1)
+    dm = pbc.DragModel(
+        bc=cartridge.ballistic_coefficient,
+        drag_table=table,
+        weight=Weight.Gram(cartridge.bullet_weight_g),
+        diameter=Distance.Millimeter(cartridge.bullet_diameter_mm),
+    )
+    return pbc.Ammo(dm, Velocity.MPS(cartridge.muzzle_velocity_mps))
+
+
+@functools.lru_cache(maxsize=32)
+def compute_angle_trajectories(
+    cartridge: Cartridge,
+    angles_deg: tuple[float, ...] = ANGLE_TRAJECTORY_DEGREES,
+    launch_height_m: float = ANGLE_TRAJECTORY_LAUNCH_HEIGHT_M,
+) -> tuple[AngleTrajectory, ...]:
+    """Trajectories with drag, fired from (0, launch height) until ground impact."""
+    # A coarser integration step keeps eight multi-kilometre shots near 1 s
+    # while changing impact distances by less than 0.1 %.
+    calc = pbc.Calculator(
+        config=pbc.BaseEngineConfigDict(
+            cMinimumAltitude=-((launch_height_m + 10.0) * 100.0 / 30.48),
+            cStepMultiplier=10.0,
+        )
+    )
+    ammo = cartridge_ammo(cartridge)
+    trajectories = []
+    for angle in angles_deg:
+        shot = pbc.Shot(
+            weapon=pbc.Weapon(), ammo=ammo, relative_angle=Angular.Degree(angle)
+        )
+        hit = calc.fire(
+            shot,
+            trajectory_range=Distance.Meter(50_000),
+            trajectory_step=Distance.Meter(10),
+            raise_range_error=False,
+        )
+        xs = np.array([r.distance >> Distance.Meter for r in hit.records])
+        ys = np.array([r.height >> Distance.Meter for r in hit.records]) + launch_height_m
+        below = np.flatnonzero(ys <= 0.0)
+        if below.size and below[0] > 0:
+            i = int(below[0])
+            fraction = ys[i - 1] / (ys[i - 1] - ys[i])
+            impact = float(xs[i - 1] + fraction * (xs[i] - xs[i - 1]))
+            xs = np.append(xs[:i], impact)
+            ys = np.append(ys[:i], 0.0)
+        trajectories.append(
+            AngleTrajectory(
+                angle_deg=float(angle),
+                distances_m=xs,
+                heights_m=ys,
+                impact_distance_m=float(xs[-1]),
+                apex_height_m=float(ys.max()),
+            )
+        )
+    return tuple(trajectories)
+
+
 def compute_trajectory(
     cartridge: Cartridge,
     wind_speed_kmh: float = 0.0,
@@ -402,14 +475,7 @@ def compute_trajectory(
 ) -> BallisticResult:
     """Calculate ballistic trajectory using py-ballisticcalc."""
     calc = pbc.Calculator()
-    table = getattr(pbc, f"Table{cartridge.drag_table}", pbc.TableG1)
-    dm = pbc.DragModel(
-        bc=cartridge.ballistic_coefficient,
-        drag_table=table,
-        weight=Weight.Gram(cartridge.bullet_weight_g),
-        diameter=Distance.Millimeter(cartridge.bullet_diameter_mm),
-    )
-    ammo = pbc.Ammo(dm, Velocity.MPS(cartridge.muzzle_velocity_mps))
+    ammo = cartridge_ammo(cartridge)
 
     weapon_base = pbc.Weapon(
         sight_height=Distance.Centimeter(cartridge.sight_height_cm)
@@ -496,9 +562,13 @@ def generate_ballistics_plot_svg(
     """Generate multi-panel ballistic curves matching the reference design."""
     translate = i18n.default_catalogue().translate
     with plt.rc_context({"svg.fonttype": "none"}):
-        fig, (ax1, ax2, ax3, ax4, ax5) = plt.subplots(5, 1, figsize=(10, 16), sharex=True)
+        fig, (ax1, ax2, ax3, ax4, ax5) = plt.subplots(5, 1, figsize=(10, 17))
 
         for ax in (ax1, ax2, ax3, ax4):
+            if ax is not ax1:
+                ax.sharex(ax1)
+            if ax is not ax4:
+                ax.tick_params(labelbottom=False)
             ax.set_xlim(0, 300)
             ax.axvline(100, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
             ax.axvline(200, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
@@ -602,47 +672,54 @@ def generate_ballistics_plot_svg(
         ax4.grid(True, linestyle=":", alpha=0.6)
         ax4.legend(loc="upper right")
 
-        # Plot 5: Trajectories at 10° elevation angles with line-of-sight reference at 1m elevation
-        colors = ["#2e7d32", "#1e88e5", "#ff6d4f", "#7b68ee", "#2196f3", "#4caf50", "#9c27b0"]
-        ax5.set_xlim(0, 300)
-        
-        # Reference line of sight at 1m elevation (constant)
-        ax5.axhline(1.0, color="black", linestyle=":", linewidth=1.2, alpha=0.9, label="Line of sight @ 1m")
-        
-        # Plot 10 trajectories for angles 10°, 20°, ..., 90° with elevation offset
-        # Using the trajectory heights from the computed result, adjusting for each angle:
-        # Higher angle → steeper climb relative to horizontal line-of-sight
-        ax5.plot(result.distances, 
-                result.heights_cm + 1.0,  
-                color="dodgerblue", lw=2, label="90° aim")
-        ax5.plot(result.distances, 
-                result.heights_cm - result.max_height_distance_m / 20.0 + 1.0,  
-                color="darkslategrey", lw=2, label="80° aim")
-        ax5.plot(result.distances, 
-                result.heights_cm - result.max_height_distance_m / 16.0 + 1.0,  
-                color="#7b68ee", lw=2, label="70° aim")
-        ax5.plot(result.distances, 
-                result.heights_cm - result.max_height_distance_m / 14.0 + 1.0,  
-                color="#ff6d4f", lw=2, label="60° aim")
-        ax5.plot(result.distances, 
-                result.heights_cm - result.max_height_distance_m / 12.0 + 1.0,  
-                color="#2e7d32", lw=2, label="50° aim")
-        ax5.plot(result.distances, 
-                result.heights_cm - result.max_height_distance_m / 11.0 + 1.0,  
-                color="#1e88e5", lw=2, label="40° aim")
-        ax5.plot(result.distances, 
-                result.heights_cm - result.max_height_distance_m / 10.0 + 1.0,  
-                color="#9c27b0", lw=2, label="30° aim")
-        ax5.plot(result.distances, 
-                result.heights_cm - result.max_height_distance_m / 9.0 + 1.0,  
-                color="#4caf50", lw=2, label="20° aim")
-        ax5.plot(result.distances, 
-                result.heights_cm - result.max_height_distance_m / 8.0 + 1.0,  
-                color="#ef5c3b", lw=2, label="10° aim")
-        
-        ax5.set_ylabel(translate(language, "ballistics.plot.trajectory_axis"), fontsize=10)
+        # Plot 5: Trajectories at several launch angles from 1 m above ground
+        angle_trajectories = compute_angle_trajectories(cartridge)
+        cmap = plt.get_cmap("viridis")
+        for i, trajectory in enumerate(angle_trajectories):
+            color = cmap(i / max(len(angle_trajectories) - 1, 1))
+            ax5.plot(
+                trajectory.distances_m,
+                trajectory.heights_m,
+                color=color,
+                lw=1.8,
+                label=translate(
+                    language,
+                    "ballistics.plot.angle",
+                    angle=f"{trajectory.angle_deg:.0f}",
+                    distance=f"{trajectory.impact_distance_m:.0f}",
+                ),
+            )
+            ax5.plot(trajectory.impact_distance_m, 0.0, "v", color=color, ms=6)
+        ax5.axhline(
+            0, color="saddlebrown", linewidth=1.2,
+            label=translate(language, "ballistics.plot.ground"),
+        )
+        ax5.plot(
+            0.0,
+            ANGLE_TRAJECTORY_LAUNCH_HEIGHT_M,
+            "ko",
+            ms=5,
+            label=translate(
+                language,
+                "ballistics.plot.launch",
+                height=f"{ANGLE_TRAJECTORY_LAUNCH_HEIGHT_M:.0f}",
+            ),
+        )
+        max_range = max(t.impact_distance_m for t in angle_trajectories)
+        max_apex = max(t.apex_height_m for t in angle_trajectories)
+        ax5.set_xlim(0, max_range * 1.05)
+        ax5.set_ylim(-max_apex * 0.02, max_apex * 1.08)
+        ax5.set_title(
+            translate(language, "ballistics.plot.angles_title"),
+            fontsize=12,
+            fontweight="bold",
+        )
+        ax5.set_xlabel(translate(language, "ballistics.plot.distance_axis"), fontsize=12)
+        ax5.set_ylabel(translate(language, "ballistics.plot.height_axis"), fontsize=11)
         ax5.grid(True, linestyle=":", alpha=0.6)
-        ax5.legend(loc="upper left")
+        ax5.legend(
+            loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=4, fontsize=9
+        )
 
         plt.tight_layout()
         buffer = io.StringIO()

@@ -236,15 +236,41 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Entfernung (m)", svg)
         self.assertNotIn("Trajectory (cm)", svg)
 
-    def test_elevation_angle_plot_renders_all_aim_curves(self):
+    def test_angle_trajectories_start_at_launch_height_and_end_on_ground(self):
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        trajectories = ballistics.compute_angle_trajectories(cartridge)
+
+        self.assertEqual([t.angle_deg for t in trajectories], list(range(10, 81, 10)))
+        for t in trajectories:
+            self.assertAlmostEqual(t.distances_m[0], 0.0, places=6)
+            self.assertAlmostEqual(t.heights_m[0], 1.0, places=6)
+            self.assertAlmostEqual(t.heights_m[-1], 0.0, places=6)
+            self.assertTrue(np.all(t.heights_m >= 0.0))
+            self.assertAlmostEqual(t.impact_distance_m, t.distances_m[-1])
+
+        apexes = [t.apex_height_m for t in trajectories]
+        self.assertEqual(apexes, sorted(apexes))
+        # With drag the maximum range occurs below 45 degrees
+        ranges = [t.impact_distance_m for t in trajectories]
+        best = trajectories[int(np.argmax(ranges))].angle_deg
+        self.assertGreaterEqual(best, 20.0)
+        self.assertLess(best, 45.0)
+        self.assertGreater(ranges[2], 1000.0)
+
+    def test_angle_trajectory_panel_labels_are_localised(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
         result = ballistics.compute_trajectory(cartridge, wind_speed_kmh=0.0)
         svg = ballistics.generate_ballistics_plot_svg(cartridge, result)
+        self.assertIn("Trajectories by launch angle", svg)
+        self.assertIn("Height (m)", svg)
+        self.assertIn("Launch point (1 m)", svg)
+        for angle in range(10, 81, 10):
+            self.assertIn(f"{angle}° (impact at", svg)
 
-        # Fifth panel: line-of-sight reference plus one legend entry per aim angle
-        self.assertIn("Line of sight @ 1m", svg)
-        for angle in range(90, 0, -10):
-            self.assertIn(f"{angle}° aim", svg)
+        german = ballistics.generate_ballistics_plot_svg(cartridge, result, language="de")
+        self.assertIn("Flugbahnen nach Abschusswinkel", german)
+        self.assertIn("Höhe (m)", german)
+        self.assertNotIn("Height (m)", german)
 
     def test_max_effective_crosswind_for_camera(self):
         # Camera facing North (0 deg) with 60 deg FOV (-30 deg to +30 deg)
