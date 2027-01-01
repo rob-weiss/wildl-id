@@ -258,6 +258,12 @@ class TestBallisticsTrajectory(unittest.TestCase):
             self.assertGreater(t.impact_energy_j, 1.0)
             if t.angle_deg >= 10:
                 self.assertLess(t.impact_energy_j, 0.5 * muzzle_energy)
+        muzzle_velocity = ballistics.compute_trajectory(cartridge).v0_mps
+        for t in trajectories:
+            self.assertEqual(len(t.velocities_mps), len(t.distances_m))
+            self.assertAlmostEqual(t.velocities_mps[0], muzzle_velocity, delta=1.0)
+            self.assertAlmostEqual(t.velocities_mps[-1], t.impact_velocity_mps)
+            self.assertLess(t.impact_velocity_mps, muzzle_velocity)
         # A horizontal shot from 1 m lands within a few hundred metres
         self.assertGreater(trajectories[0].impact_distance_m, 100.0)
         self.assertLess(trajectories[0].impact_distance_m, 1000.0)
@@ -291,6 +297,7 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Launch point (1 m)", svg)
         for angle in range(0, 81, 10):
             self.assertIn(f"{angle}° (impact at", svg)
+        self.assertIn("Velocity along trajectories by launch angle", svg)
         self.assertIn("Energy along trajectories by launch angle", svg)
         self.assertIn("Energy (J, logarithmic)", svg)
         farthest = max(
@@ -310,6 +317,7 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Max. Aufschlagentfernung:", german)
         self.assertIn("Aufschlagenergie:", german)
         self.assertIn("Energie entlang der Flugbahnen", german)
+        self.assertIn("Geschwindigkeit entlang der Flugbahnen", german)
         self.assertIn("Höhe (m)", german)
         self.assertNotIn("Height (m)", german)
 

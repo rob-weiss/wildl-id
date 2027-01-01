@@ -2767,6 +2767,10 @@
     "en-GB": "Height (m)",
     "de": "Höhe (m)"
   },
+  "ballistics.plot.angles_velocity_title": {
+    "en-GB": "Velocity along trajectories by launch angle",
+    "de": "Geschwindigkeit entlang der Flugbahnen nach Abschusswinkel"
+  },
   "ballistics.plot.angles_energy_title": {
     "en-GB": "Energy along trajectories by launch angle",
     "de": "Energie entlang der Flugbahnen nach Abschusswinkel"
