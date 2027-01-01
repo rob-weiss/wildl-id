@@ -2791,9 +2791,13 @@
     "en-GB": "{angle}° → hits ground at {impact}° after {distance} m",
     "de": "{angle}° → trifft Boden mit {impact}° nach {distance} m"
   },
-  "ballistics.plot.seat_flat": {
-    "en-GB": "first below {threshold}°",
-    "de": "erster unter {threshold}°"
+  "ballistics.plot.seat_safe_legend": {
+    "en-GB": "max. safe distance",
+    "de": "max. sichere Entfernung"
+  },
+  "ballistics.plot.max_safe": {
+    "en-GB": "Max. safe distance: {distance} m (impact {impact}°)",
+    "de": "Max. sichere Entfernung: {distance} m (Aufschlag {impact}°)"
   },
   "ballistics.plot.seat": {
     "en-GB": "Seat ({height} m)",

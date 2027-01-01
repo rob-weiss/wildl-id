@@ -217,7 +217,7 @@ class SeatShot:
     impact_angle_deg: float
 
 
-SEAT_SHOT_DEGREES = tuple(range(0, -51, -5))
+SEAT_SHOT_STEP_DEG = 1.0
 DEFAULT_SEAT_HEIGHT_M = 4.0
 MIN_SEAT_HEIGHT_M = 1.0
 MAX_SEAT_HEIGHT_M = 30.0
@@ -533,14 +533,18 @@ def compute_angle_trajectories(
 def compute_seat_shots(
     cartridge: Cartridge,
     seat_height_m: float = DEFAULT_SEAT_HEIGHT_M,
-    angles_deg: tuple[float, ...] = SEAT_SHOT_DEGREES,
     wind_speed_kmh: float = 0.0,
 ) -> tuple[SeatShot, ...]:
-    """Shots from a raised seat, from horizontal downwards, until ground impact."""
+    """Shots from a raised seat, from horizontal down in 1 degree steps.
+
+    Stops after the first shot whose ground impact angle reaches the ricochet
+    threshold; that shot lands at the maximum safe distance.
+    """
     calc = ground_calculator(seat_height_m)
     ammo = cartridge_ammo(cartridge)
     shots = []
-    for angle in angles_deg:
+    angle = 0.0
+    while True:
         if angle < 0:
             # Bullet drop is negligible over these short distances
             max_range = 1.5 * seat_height_m / math.tan(math.radians(-angle)) + 2.0
@@ -550,24 +554,24 @@ def compute_seat_shots(
         xs, ys, _, impact_angle = fire_to_ground(
             calc, ammo, angle, seat_height_m, max_range, step, wind_speed_kmh
         )
-        shots.append(
-            SeatShot(
-                angle_deg=float(angle),
-                distances_m=xs,
-                heights_m=ys,
-                impact_distance_m=float(xs[-1]),
-                impact_angle_deg=abs(impact_angle),
-            )
+        shot = SeatShot(
+            angle_deg=float(angle),
+            distances_m=xs,
+            heights_m=ys,
+            impact_distance_m=float(xs[-1]),
+            impact_angle_deg=abs(impact_angle),
         )
+        shots.append(shot)
+        if shot.impact_angle_deg >= RICOCHET_ANGLE_DEG or angle <= -89.0:
+            break
+        angle -= SEAT_SHOT_STEP_DEG
     return tuple(shots)
 
 
-def first_flat_impact_index(
-    shots: tuple[SeatShot, ...], threshold_deg: float = RICOCHET_ANGLE_DEG
-) -> int | None:
-    """Index of the first shot, from steepest to horizontal, hitting the ground below the threshold."""
-    for i in sorted(range(len(shots)), key=lambda i: shots[i].angle_deg):
-        if shots[i].impact_angle_deg < threshold_deg:
+def max_safe_shot_index(shots: tuple[SeatShot, ...]) -> int | None:
+    """Index of the shot that first reaches the ricochet threshold; its impact is the safe limit."""
+    for i, shot in enumerate(shots):
+        if shot.impact_angle_deg >= RICOCHET_ANGLE_DEG:
             return i
     return None
 
@@ -903,7 +907,7 @@ def generate_seat_shot_plot_svg(
     """Plot shots from a raised seat with their ground impact angles."""
     translate = i18n.default_catalogue().translate
     shots = compute_seat_shots(cartridge, float(seat_height_m), wind_speed_kmh=wind_speed_kmh)
-    flat_index = first_flat_impact_index(shots)
+    safe_index = max_safe_shot_index(shots)
     cmap = plt.get_cmap("plasma")
     colors = [cmap(0.85 * i / max(len(shots) - 1, 1)) for i in range(len(shots))]
 
@@ -932,7 +936,7 @@ def generate_seat_shot_plot_svg(
             ax_far.set_xlim(max(near_limit, far_min * 0.6), far_max * 1.06)
 
         for i, shot in enumerate(shots):
-            bold = i == flat_index
+            bold = i == safe_index
             label = translate(
                 language,
                 "ballistics.plot.seat_shot",
@@ -943,8 +947,7 @@ def generate_seat_shot_plot_svg(
             if bold:
                 label += " – " + translate(
                     language,
-                    "ballistics.plot.seat_flat",
-                    threshold=f"{RICOCHET_ANGLE_DEG:.0f}",
+                    "ballistics.plot.seat_safe_legend",
                 )
             for target in axes:
                 target.plot(
@@ -974,7 +977,7 @@ def generate_seat_shot_plot_svg(
                 gap, left + 0.02 * width, right - 0.02 * width,
             )
             for i, x_label in zip(members, positions):
-                bold = i == flat_index
+                bold = i == safe_index
                 target.annotate(
                     f"{shots[i].impact_angle_deg:.1f}°",
                     (shots[i].impact_distance_m, 0.0),
@@ -1000,6 +1003,25 @@ def generate_seat_shot_plot_svg(
                 language, "ballistics.plot.seat", height=f"{seat_height_m:g}"
             ),
         )
+        if safe_index is not None:
+            safe = shots[safe_index]
+            ax.annotate(
+                translate(
+                    language,
+                    "ballistics.plot.max_safe",
+                    distance=f"{safe.impact_distance_m:.1f}",
+                    impact=f"{safe.impact_angle_deg:.1f}",
+                ),
+                (safe.impact_distance_m, 0.0),
+                xytext=(0.98, 0.95),
+                textcoords="axes fraction",
+                ha="right",
+                va="top",
+                fontsize=11,
+                fontweight="bold",
+                bbox={"boxstyle": "round", "fc": "white", "ec": "gray", "alpha": 0.9},
+                arrowprops={"arrowstyle": "->", "color": "gray", "lw": 1.0},
+            )
         ax.set_ylim(-0.45 * seat_height_m, seat_height_m * 1.3)
         if ax_far is not None:
             ax.spines["right"].set_visible(False)

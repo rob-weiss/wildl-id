@@ -313,53 +313,59 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Höhe (m)", german)
         self.assertNotIn("Height (m)", german)
 
-    def test_seat_shots_fall_from_seat_height_to_ground(self):
+    def test_seat_shots_scan_in_one_degree_steps_to_safe_limit(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
         shots = ballistics.compute_seat_shots(cartridge, 4.0)
 
-        self.assertEqual([s.angle_deg for s in shots], list(range(0, -51, -5)))
+        angles = [s.angle_deg for s in shots]
+        self.assertEqual(angles, [float(a) for a in range(0, -11, -1)])
         for s in shots:
             self.assertAlmostEqual(s.distances_m[0], 0.0, places=6)
             self.assertAlmostEqual(s.heights_m[0], 4.0, places=6)
             self.assertAlmostEqual(s.heights_m[-1], 0.0, places=6)
             self.assertAlmostEqual(s.impact_distance_m, s.distances_m[-1])
-        by_angle = {s.angle_deg: s for s in shots}
-        # Steep shots are nearly straight lines over a few metres
-        self.assertAlmostEqual(by_angle[-45.0].impact_distance_m, 4.0, delta=0.1)
-        self.assertAlmostEqual(by_angle[-30.0].impact_angle_deg, 30.0, delta=0.2)
-        # A horizontal shot drops 4 m over hundreds of metres and lands flat
-        self.assertGreater(by_angle[0.0].impact_distance_m, 300.0)
-        self.assertLess(by_angle[0.0].impact_angle_deg, 3.0)
+        # Impact angle grows as the shot is angled down; the scan stops at the threshold
         impact_angles = [s.impact_angle_deg for s in shots]
         self.assertEqual(impact_angles, sorted(impact_angles))
+        self.assertLess(impact_angles[-2], ballistics.RICOCHET_ANGLE_DEG)
+        self.assertGreaterEqual(impact_angles[-1], ballistics.RICOCHET_ANGLE_DEG)
+        # Horizontal shot lands far away and flat; the limit shot lands close by
+        self.assertGreater(shots[0].impact_distance_m, 300.0)
+        self.assertLess(shots[0].impact_angle_deg, 3.0)
+        self.assertAlmostEqual(shots[-1].impact_distance_m, 22.7, delta=0.5)
 
-    def test_first_flat_impact_scans_from_steepest_shot(self):
+    def test_max_safe_distance_moves_with_seat_height(self):
+        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
+        low = ballistics.compute_seat_shots(cartridge, 4.0)
+        high = ballistics.compute_seat_shots(cartridge, 8.0)
+        self.assertGreater(
+            high[ballistics.max_safe_shot_index(high)].impact_distance_m,
+            low[ballistics.max_safe_shot_index(low)].impact_distance_m,
+        )
+
+    def test_max_safe_shot_index_finds_first_shot_at_threshold(self):
         def shot(angle, impact):
             return ballistics.SeatShot(angle, np.zeros(2), np.zeros(2), 1.0, impact)
 
-        shots = (shot(0, 0.9), shot(-5, 5.04), shot(-10, 10.02), shot(-15, 15.0))
-        self.assertEqual(ballistics.first_flat_impact_index(shots), 1)
-        self.assertIsNone(
-            ballistics.first_flat_impact_index((shot(-10, 10.02), shot(-15, 15.0)))
-        )
-        cartridge = ballistics.DEFAULT_CARTRIDGES[0]
-        real = ballistics.compute_seat_shots(cartridge, 4.0)
-        self.assertEqual(real[ballistics.first_flat_impact_index(real)].angle_deg, -5.0)
+        shots = (shot(0, 0.9), shot(-1, 5.0), shot(-2, 10.02), shot(-3, 15.0))
+        self.assertEqual(ballistics.max_safe_shot_index(shots), 2)
+        self.assertIsNone(ballistics.max_safe_shot_index((shot(0, 0.9), shot(-1, 5.0))))
 
-    def test_seat_shot_plot_marks_flat_shot_and_ground_angles(self):
+    def test_seat_shot_plot_highlights_max_safe_distance_and_ground_angles(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
         shots = ballistics.compute_seat_shots(cartridge, 4.0)
         svg = ballistics.generate_seat_shot_plot_svg(cartridge, 4.0)
         self.assertIn("Shots from a 4 m seat", svg)
         self.assertIn("Seat (4 m)", svg)
-        self.assertEqual(svg.count("first below 10°"), 1)
-        self.assertIn("-5° → hits ground at 5.0°", svg)
+        self.assertIn("Max. safe distance: 22.7 m (impact 10.0°)", svg)
+        self.assertEqual(svg.count("max. safe distance"), 1)
+        self.assertIn("-10° → hits ground at 10.0° after 22.7 m", svg)
         for s in shots:
             self.assertIn(f">{s.impact_angle_deg:.1f}°<", svg)
 
         german = ballistics.generate_seat_shot_plot_svg(cartridge, 8.0, language="de")
         self.assertIn("Schüsse vom 8 m hohen Ansitz", german)
-        self.assertIn("erster unter 10°", german)
+        self.assertIn("Max. sichere Entfernung:", german)
 
     def test_max_effective_crosswind_for_camera(self):
         # Camera facing North (0 deg) with 60 deg FOV (-30 deg to +30 deg)
