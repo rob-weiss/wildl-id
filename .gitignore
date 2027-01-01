@@ -181,6 +181,7 @@ models/*
 
 data/
 images/
+thumbnails/
 labels/**
 !labels/**/
 !labels/**/*.csv

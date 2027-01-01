@@ -28,7 +28,12 @@ from web.branding import brand_icon_png, brand_svg
 from web.camera_map import MAX_SIGHTING_DAYS, build_best_seats, build_camera_map_page
 from web.connection_recovery import connection_recovery_head_html
 from web.page_loading import page_loading_head_html
-from web.gallery import LOCAL_IMAGE_ROUTE, build_gallery_page, build_recent_gallery
+from web.gallery import (
+    LOCAL_IMAGE_ROUTE,
+    LOCAL_THUMBNAIL_ROUTE,
+    build_gallery_page,
+    build_recent_gallery,
+)
 from web.predictions import build_predictions_page
 from web.visualisations import (
     FILTERED_PLOT_TYPES,
@@ -47,6 +52,7 @@ filtered_plot_runs = FilteredPlotRunStore()
 logger = logging.getLogger(__name__)
 LOCAL_TIMEZONE = ZoneInfo("Europe/Berlin")
 ASSETS_DIRECTORY = Path(__file__).resolve().parent.parent / "docs" / "assets"
+THUMBNAILS_DIRECTORY = Path(__file__).resolve().parent.parent / "thumbnails"
 NOTIFICATION_TOPIC_FILE = topic_settings.TOPIC_PATHS["en-GB"]
 TRANSLATIONS = i18n.default_catalogue()
 LANGUAGE_COOKIE = "wildl_language"
@@ -130,6 +136,11 @@ app.mount(
     LOCAL_IMAGE_ROUTE,
     StaticFiles(directory=IMAGES_DIR, check_dir=False),
     name="local-images",
+)
+app.mount(
+    LOCAL_THUMBNAIL_ROUTE,
+    StaticFiles(directory=THUMBNAILS_DIRECTORY, check_dir=False),
+    name="local-thumbnails",
 )
 
 
@@ -555,6 +566,9 @@ async def home_page() -> None:
             show_review=not VISITOR_MODE,
             editable_labels=not VISITOR_MODE,
             language=language,
+            thumbnail_base_url=(
+                os.environ.get("WILDL_ID_THUMBNAIL_BASE_URL") or None
+            ),
         )
         ui.timer(5, progress_refresh, immediate=False)
         await build_best_seats(DEFAULT_CSV, language)
@@ -1103,6 +1117,9 @@ async def gallery_page(
         DEFAULT_CSV, image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
         location=location, search=q, hours=hours, language=current_language(),
         editable_labels=not VISITOR_MODE,
+        thumbnail_base_url=(
+            os.environ.get("WILDL_ID_THUMBNAIL_BASE_URL") or None
+        ),
     )
 
 

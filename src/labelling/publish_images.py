@@ -9,13 +9,17 @@ from pathlib import Path
 
 try:
     from .remove_empty_images import irrelevant_image_keys
+    from .thumbnails import generate_thumbnails
 except ImportError:
     from remove_empty_images import irrelevant_image_keys
+    from thumbnails import generate_thumbnails
 
 DEFAULT_PROFILE = "wildl-id"
 DEFAULT_REGION = "eu-central-1"
 DEFAULT_STACK_NAME = "wildl-id-images"
 IMAGES_DIRECTORY = Path(__file__).resolve().parents[2] / "images"
+THUMBNAILS_DIRECTORY = IMAGES_DIRECTORY.parent / "thumbnails"
+THUMBNAIL_MANIFEST = IMAGES_DIRECTORY.parent / "logs" / "thumbnails-manifest.json"
 
 
 def build_sync_command(
@@ -26,10 +30,11 @@ def build_sync_command(
     dry_run: bool,
     progress: bool = False,
     exclude_paths: tuple[str, ...] = (),
+    prefix: str = "images",
 ) -> list[str]:
     # Determine source and destination based on direction
     local_path = f"{source}/"
-    s3_path = f"s3://{bucket}/images/"
+    s3_path = f"s3://{bucket}/{prefix}/"
 
     if direction == "download":
         src, dst = s3_path, local_path
@@ -60,16 +65,16 @@ def build_sync_command(
 
 
 def build_force_upload_command(
-    source: Path, bucket: str, relative_path: str
+    source: Path, bucket: str, relative_path: str, prefix: str = "images"
 ) -> list[str]:
     source_root = source.resolve()
     relative = Path(relative_path)
     if relative.is_absolute() or not relative.parts or ".." in relative.parts:
-        raise ValueError("force-upload path must stay beneath the images directory")
+        raise ValueError("force-upload path must stay beneath its source directory")
 
     image_path = source / relative
     if not image_path.resolve().is_relative_to(source_root):
-        raise ValueError("force-upload path must stay beneath the images directory")
+        raise ValueError("force-upload path must stay beneath its source directory")
     if not image_path.is_file():
         raise FileNotFoundError(image_path)
 
@@ -78,7 +83,7 @@ def build_force_upload_command(
         "s3",
         "cp",
         str(image_path),
-        f"s3://{bucket}/images/{relative.as_posix()}",
+        f"s3://{bucket}/{prefix}/{relative.as_posix()}",
         "--checksum-algorithm",
         "SHA256",
     ]
@@ -170,7 +175,9 @@ def deleted_image_identities(path: Path) -> set[tuple[str, str]]:
         return identities
 
 
-def list_s3_image_keys(bucket: str, profile: str, region: str) -> set[str]:
+def list_s3_keys(
+    bucket: str, prefix: str, profile: str, region: str
+) -> set[str]:
     keys: set[str] = set()
     tokens: set[str] = set()
     token = None
@@ -182,7 +189,7 @@ def list_s3_image_keys(bucket: str, profile: str, region: str) -> set[str]:
             "--bucket",
             bucket,
             "--prefix",
-            "images/",
+            f"{prefix}/",
             "--no-paginate",
             "--output",
             "json",
@@ -208,9 +215,9 @@ def list_s3_image_keys(bucket: str, profile: str, region: str) -> set[str]:
             if not isinstance(item, dict):
                 raise RuntimeError("Invalid S3 image inventory response")
             key = item.get("Key")
-            if not isinstance(key, str) or not key.startswith("images/"):
+            if not isinstance(key, str) or not key.startswith(f"{prefix}/"):
                 raise RuntimeError("Invalid S3 image inventory response")
-            if key != "images/":
+            if key != f"{prefix}/":
                 keys.add(key)
         if listing["IsTruncated"] is False:
             return keys
@@ -218,6 +225,14 @@ def list_s3_image_keys(bucket: str, profile: str, region: str) -> set[str]:
         if not isinstance(token, str) or not token or token in tokens:
             raise RuntimeError("Invalid S3 continuation token")
         tokens.add(token)
+
+
+def list_s3_image_keys(bucket: str, profile: str, region: str) -> set[str]:
+    return list_s3_keys(bucket, "images", profile, region)
+
+
+def list_s3_thumbnail_keys(bucket: str, profile: str, region: str) -> set[str]:
+    return list_s3_keys(bucket, "thumbnails", profile, region)
 
 
 def local_tombstone_paths(
@@ -259,11 +274,43 @@ def delete_tombstoned_images(
 ) -> bool:
     if not identities:
         return False
-    keys = list_s3_image_keys(bucket, profile, region)
-    matching_keys: list[str] = []
-    for key in keys:
+    matching_keys = []
+    for key in list_s3_image_keys(bucket, profile, region):
         parts = key.removeprefix("images/").split("/")
         if len(parts) == 3 and (parts[1], parts[2]) in identities:
+            matching_keys.append(key)
+    matching_thumbnails = []
+    for key in list_s3_thumbnail_keys(bucket, profile, region):
+        parts = key.removeprefix("thumbnails/").split("/")
+        if (
+            len(parts) == 3
+            and (parts[1], parts[2].removesuffix(".webp")) in identities
+        ):
+            matching_thumbnails.append(key)
+    for key in sorted((*matching_keys, *matching_thumbnails)):
+        command = ["aws", "s3", "rm", f"s3://{bucket}/{key}"]
+        if dry_run:
+            command.append("--dryrun")
+        run_aws(command, profile, region)
+    return bool(matching_keys or matching_thumbnails)
+
+
+def delete_ineligible_thumbnails(
+    bucket: str,
+    profile: str,
+    region: str,
+    identities: set[tuple[str, str]],
+    dry_run: bool,
+) -> bool:
+    if not identities:
+        return False
+    matching_keys = []
+    for key in list_s3_thumbnail_keys(bucket, profile, region):
+        parts = key.removeprefix("thumbnails/").split("/")
+        if (
+            len(parts) == 3
+            and (parts[1], parts[2].removesuffix(".webp")) in identities
+        ):
             matching_keys.append(key)
     for key in sorted(matching_keys):
         command = ["aws", "s3", "rm", f"s3://{bucket}/{key}"]
@@ -271,6 +318,25 @@ def delete_tombstoned_images(
             command.append("--dryrun")
         run_aws(command, profile, region)
     return bool(matching_keys)
+
+
+def delete_thumbnail_paths(
+    bucket: str,
+    profile: str,
+    region: str,
+    relative_paths: set[str],
+    dry_run: bool,
+) -> bool:
+    for path in sorted(relative_paths):
+        relative = Path(path)
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            raise ValueError(f"thumbnail path must stay beneath its root: {path}")
+        key = (Path("thumbnails") / relative.parent / f"{relative.name}.webp").as_posix()
+        command = ["aws", "s3", "rm", f"s3://{bucket}/{key}"]
+        if dry_run:
+            command.append("--dryrun")
+        run_aws(command, profile, region)
+    return bool(relative_paths)
 
 
 def wait_for_invalidation(
@@ -313,6 +379,9 @@ def publish_images(
     force_upload: str | None,
     progress: bool = False,
 ) -> None:
+    source = Path(source)
+    thumbnails = source.parent / "thumbnails"
+    manifest = source.parent / "logs" / "thumbnails-manifest.json"
     if direction == "download" and force_upload is not None:
         raise ValueError("--direction download and --force-upload cannot be used together")
     if dry_run and force_upload is not None:
@@ -333,29 +402,111 @@ def publish_images(
     local_paths = local_tombstone_paths(source, deleted_identities)
     # Images the Remove irrelevant button will delete are not uploaded. Downloads
     # still fetch everything.
+    irrelevant_identities = (
+        irrelevant_image_keys(source.parent / "labels" / "human_labels.csv")
+        if direction == "upload"
+        else set()
+    )
     irrelevant_paths = (
-        local_tombstone_paths(
-            source,
-            irrelevant_image_keys(source.parent / "labels" / "human_labels.csv"),
-        )
+        local_tombstone_paths(source, irrelevant_identities)
         if direction == "upload" and force_upload is None
         else []
     )
     force_upload_command = None
+    forced_relative = None
+    forced_thumbnail_eligible = False
     if force_upload is not None:
-        relative = Path(force_upload)
-        if len(relative.parts) == 3 and (
-            relative.parent.name,
-            relative.name,
+        forced_relative = Path(force_upload)
+        if len(forced_relative.parts) == 3 and (
+            forced_relative.parent.name,
+            forced_relative.name,
         ) in deleted_identities:
             raise ValueError("--force-upload cannot target a deleted image")
         force_upload_command = build_force_upload_command(
             source, bucket, force_upload
         )
+        forced_thumbnail_eligible = (
+            len(forced_relative.parts) == 3
+            and (forced_relative.parent.name, forced_relative.name)
+            not in irrelevant_identities
+        )
+    excluded_thumbnail_paths = {
+        path.relative_to(source).as_posix()
+        for path in (*local_paths, *irrelevant_paths)
+    }
+    forced_thumbnail_paths = set()
+    if forced_relative is not None:
+        forced_key = forced_relative.as_posix()
+        if forced_thumbnail_eligible:
+            forced_thumbnail_paths.add(forced_key)
+        else:
+            excluded_thumbnail_paths.add(forced_key)
+    generation_report = None
+    if direction == "upload":
+        generation_report = generate_thumbnails(
+            source,
+            thumbnails,
+            manifest,
+            dry_run=dry_run,
+            force_paths=forced_thumbnail_paths,
+            excluded_paths=excluded_thumbnail_paths,
+        )
+        print(
+            f"Thumbnail generation {'dry run' if dry_run else 'complete'}: "
+            f"{generation_report.generated} generated, "
+            f"{generation_report.reused} reused, "
+            f"{generation_report.planned} planned, "
+            f"{generation_report.removed} removed."
+        )
+        for key, error in sorted(generation_report.failed.items()):
+            print(f"Thumbnail generation failed for {key}: {error}")
     remove_local_tombstones(local_paths, dry_run)
     deleted_images_found = delete_tombstoned_images(
         bucket, profile, region, deleted_identities, dry_run
     )
+    irrelevant_thumbnail_identities = (
+        irrelevant_identities - deleted_identities
+        if force_upload is None
+        else set()
+    )
+    delete_ineligible_thumbnails(
+        bucket,
+        profile,
+        region,
+        irrelevant_thumbnail_identities,
+        dry_run,
+    )
+    failed_thumbnail_paths = (
+        set(generation_report.failed)
+        if generation_report is not None
+        else set()
+    )
+    delete_thumbnail_paths(
+        bucket,
+        profile,
+        region,
+        failed_thumbnail_paths
+        | (
+            {forced_relative.as_posix()}
+            if forced_relative is not None and not forced_thumbnail_eligible
+            else set()
+        ),
+        dry_run,
+    )
+
+    force_thumbnail_command = None
+    if (
+        forced_relative is not None
+        and forced_thumbnail_eligible
+        and generation_report is not None
+        and forced_relative.as_posix() not in generation_report.failed
+    ):
+        force_thumbnail_command = build_force_upload_command(
+            thumbnails,
+            bucket,
+            f"{forced_relative.as_posix()}.webp",
+            prefix="thumbnails",
+        )
 
     if force_upload_command is not None:
         transfer_command = force_upload_command
@@ -376,8 +527,31 @@ def publish_images(
             progress,
             excluded_paths,
         )
-    
+
     run_aws(transfer_command, profile, region, stream_output=progress)
+    if force_thumbnail_command is not None:
+        run_aws(force_thumbnail_command, profile, region)
+    if (
+        direction == "upload"
+        and force_upload_command is None
+        and thumbnails.is_dir()
+    ):
+        excluded_thumbnail_paths.update(failed_thumbnail_paths)
+        thumbnail_excludes = tuple(
+            glob.escape(f"{path}.webp")
+            for path in sorted(excluded_thumbnail_paths)
+        )
+        thumbnail_sync_command = build_sync_command(
+            thumbnails,
+            bucket,
+            "upload",
+            delete_extraneous,
+            dry_run,
+            progress,
+            thumbnail_excludes,
+            prefix="thumbnails",
+        )
+        run_aws(thumbnail_sync_command, profile, region, stream_output=progress)
 
     if not dry_run and (direction == "upload" or deleted_images_found):
         result = run_aws(
@@ -402,6 +576,10 @@ def publish_images(
                     "CloudFront invalidation response has no ID"
                 ) from error
             wait_for_invalidation(distribution_id, invalidation_id, profile, region)
+    if generation_report is not None and generation_report.failed:
+        raise RuntimeError(
+            f"{len(generation_report.failed)} thumbnail(s) could not be generated"
+        )
 
 
 def main() -> int:

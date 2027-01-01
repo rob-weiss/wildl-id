@@ -32,6 +32,7 @@ x-web-base: &web-base
 x-web-environment: &web-environment
   PYTHONPATH: /app
   WILDL_ID_IMAGE_BASE_URL: ${WILDL_ID_IMAGE_BASE_URL:-}
+  WILDL_ID_THUMBNAIL_BASE_URL: ${WILDL_ID_THUMBNAIL_BASE_URL:-}
   WILDL_ID_HOST_STATUS: ${WILDL_ID_HOST_STATUS:-}
   WILDL_ID_MAIL_LOG_DIR: ${WILDL_ID_MAIL_LOG_DIR:-}
 
@@ -47,6 +48,7 @@ services:
       - ./labels:/app/labels:rw
       - ./labels/labels_MegaDetectorV6_MDV6-yolov10-e_classified/images:/app/labels/labels_MegaDetectorV6_MDV6-yolov10-e_classified/images:rw
       - ./images:/app/images:rw
+      - ./thumbnails:/app/thumbnails:ro
       - ./logs:/app/logs:rw
       - ./models:/app/models:ro
       - ./config:/app/config:ro
@@ -64,6 +66,7 @@ services:
       - ./labels:/app/labels:ro
       - ./labels/labels_MegaDetectorV6_MDV6-yolov10-e_classified/images:/app/labels/labels_MegaDetectorV6_MDV6-yolov10-e_classified/images:ro
       - ./images:/app/images:ro
+      - ./thumbnails:/app/thumbnails:ro
       - ./logs:/app/logs:ro
       - ./models:/app/models:ro
       - ./config/ballistics.json:/app/config/ballistics.json:ro

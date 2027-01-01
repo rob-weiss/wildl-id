@@ -550,7 +550,8 @@ class ImageSourceTests(unittest.TestCase):
     def setUp(self):
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
-        self.images_dir = Path(temporary_directory.name)
+        self.images_dir = Path(temporary_directory.name) / "images"
+        self.images_dir.mkdir()
 
     def test_prefers_local_image(self):
         local_path = self.images_dir / "2025" / "Madenhäule" / "fox 1.jpg"
@@ -612,6 +613,84 @@ class ImageSourceTests(unittest.TestCase):
                 row, {}, self.images_dir, "https://cdn.example.test/images"
             ),
             ("https://cdn.example.test/images/2025/Douglasien/fox.jpg", None),
+        )
+
+    def test_gallery_cards_use_cloud_thumbnails_and_keep_original_viewer_sources(self):
+        local_path = self.images_dir / "2024" / "Madenhäule" / "fox 1.jpg"
+        local_thumbnail = (
+            self.images_dir.parent / "thumbnails"
+            / "2024" / "Madenhäule" / "fox 1.jpg.webp"
+        )
+        local_thumbnail.parent.mkdir(parents=True)
+        local_thumbnail.write_bytes(b"preview")
+        row = make_row("fox 1.jpg", "fox", "2025-03-01T00:00:00", location="Madenhäule")
+
+        items = gallery.gallery_available_items(
+            [row],
+            {("Madenhäule", "fox 1.jpg"): local_path},
+            self.images_dir,
+            "https://cdn.example.test/images",
+            self.images_dir.parent / "thumbnails",
+            "https://cdn.example.test/thumbnails",
+        )
+
+        card_row, card_source = items[0]
+        self.assertEqual(
+            card_source,
+            "https://cdn.example.test/thumbnails/2024/Madenh%C3%A4ule/fox%201.jpg.webp",
+        )
+        self.assertEqual(
+            card_row.get("_thumbnail_fallbacks"),
+            (
+                "/local-thumbnails/2024/Madenh%C3%A4ule/fox%201.jpg.webp",
+                "https://cdn.example.test/images/2024/Madenh%C3%A4ule/fox%201.jpg",
+                "/local-images/2024/Madenh%C3%A4ule/fox%201.jpg",
+            ),
+        )
+        self.assertEqual(
+            card_row.get("_original_image_source"),
+            "https://cdn.example.test/images/2024/Madenh%C3%A4ule/fox%201.jpg",
+        )
+        self.assertEqual(
+            card_row.get("_original_image_fallbacks"),
+            ("/local-images/2024/Madenh%C3%A4ule/fox%201.jpg",),
+        )
+
+    def test_missing_local_thumbnail_falls_back_to_original_and_local_preview_is_used_without_cdn(self):
+        local_path = self.images_dir / "2024" / "Douglasien" / "fox.jpg"
+        local_thumbnail = (
+            self.images_dir.parent / "thumbnails" / "2024" / "Douglasien" / "fox.jpg.webp"
+        )
+        row = make_row("fox.jpg", "fox", "2025-03-01T00:00:00")
+        local_images = {("Douglasien", "fox.jpg"): local_path}
+
+        cloud_items = gallery.gallery_available_items(
+            [row],
+            local_images,
+            self.images_dir,
+            "https://cdn.example.test/images",
+            self.images_dir.parent / "thumbnails",
+            "https://cdn.example.test/thumbnails",
+        )
+        local_thumbnail.parent.mkdir(parents=True)
+        local_thumbnail.write_bytes(b"preview")
+        local_items = gallery.gallery_available_items(
+            [row],
+            local_images,
+            self.images_dir,
+            None,
+        )
+
+        self.assertEqual(
+            cloud_items[0][0].get("_thumbnail_fallbacks"),
+            (
+                "https://cdn.example.test/images/2024/Douglasien/fox.jpg",
+                "/local-images/2024/Douglasien/fox.jpg",
+            ),
+        )
+        self.assertEqual(
+            local_items[0][1],
+            "/local-thumbnails/2024/Douglasien/fox.jpg.webp",
         )
 
 

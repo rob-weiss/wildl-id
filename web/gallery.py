@@ -3,6 +3,7 @@
 import asyncio
 import calendar
 import csv
+import json
 import logging
 import math
 import re
@@ -42,6 +43,7 @@ from src.visits import (
 )
 
 LOCAL_IMAGE_ROUTE = "/local-images"
+LOCAL_THUMBNAIL_ROUTE = "/local-thumbnails"
 logger = logging.getLogger(__name__)
 PAGE_SIZE = 48
 VISIT_COLOURS = (
@@ -870,12 +872,87 @@ def gallery_image_sources(row, local_images, images_dir, base_url):
     return image_source(row, local_images, images_dir, base_url), None
 
 
-def gallery_available_items(rows, local_images, images_dir, base_url):
+def gallery_available_items(
+    rows,
+    local_images,
+    images_dir,
+    base_url,
+    thumbnails_dir=None,
+    thumbnail_base_url=None,
+):
+    images_dir = Path(images_dir)
+    thumbnails_dir = (
+        Path(thumbnails_dir)
+        if thumbnails_dir is not None
+        else images_dir.parent / "thumbnails"
+    )
+
     items = []
     for row in rows:
-        source, fallback = gallery_image_sources(row, local_images, images_dir, base_url)
-        if source:
-            items.append(({**row, "_local_image_fallback": fallback}, source))
+        local_path = local_images.get((nfc(row["location_id"]), row["image_file"]))
+        if local_path is not None:
+            relative = local_path.relative_to(images_dir)
+            local_original = (
+                f"{LOCAL_IMAGE_ROUTE}/{quote(relative.as_posix(), safe='/')}"
+            )
+            cloud_original = cloud_image_url(local_path, images_dir, base_url)
+        else:
+            taken = row_datetime(row)
+            if taken is None:
+                continue
+            relative = (
+                Path(str(taken.year)) / row["location_id"] / row["image_file"]
+            )
+            original_path = images_dir / relative
+            local_original = None
+            cloud_original = cloud_image_url(
+                original_path, images_dir, base_url
+            )
+        original_source = cloud_original or local_original
+        if original_source is None:
+            continue
+        original_fallbacks = (
+            (local_original,)
+            if cloud_original and local_original
+            else ()
+        )
+
+        thumbnail_relative = relative.parent / f"{relative.name}.webp"
+        local_thumbnail_path = thumbnails_dir / thumbnail_relative
+        local_thumbnail = (
+            f"{LOCAL_THUMBNAIL_ROUTE}/"
+            f"{quote(thumbnail_relative.as_posix(), safe='/')}"
+            if local_thumbnail_path.is_file()
+            else None
+        )
+        cloud_thumbnail = cloud_image_url(
+            local_thumbnail_path,
+            thumbnails_dir,
+            thumbnail_base_url,
+        )
+        source = cloud_thumbnail or local_thumbnail or original_source
+        fallbacks = tuple(
+            dict.fromkeys(
+                candidate
+                for candidate in (
+                    local_thumbnail if cloud_thumbnail else None,
+                    original_source,
+                    *original_fallbacks,
+                )
+                if candidate and candidate != source
+            )
+        )
+        items.append(
+            (
+                {
+                    **row,
+                    "_thumbnail_fallbacks": fallbacks,
+                    "_original_image_source": original_source,
+                    "_original_image_fallbacks": original_fallbacks,
+                },
+                source,
+            )
+        )
     return items
 
 
@@ -887,24 +964,43 @@ def enable_interactive_image_fallback():
         document.addEventListener('error', event => {
             const image = event.target;
             if (!(image instanceof HTMLImageElement)) return;
-            const container = image.closest('[data-cloud-image][data-local-image]');
-            if (!container || image.src !== new URL(container.dataset.cloudImage, document.baseURI).href) return;
-            console.warn('Cloud image failed; trying local image', image.src);
-            image.src = (window.path_prefix || '') + container.dataset.localImage;
+            const container = image.closest('[data-image-fallbacks]');
+            if (!container) return;
+            const fallbacks = JSON.parse(container.dataset.imageFallbacks);
+            if (!Array.isArray(fallbacks) || !fallbacks.length) return;
+            const next = fallbacks.shift();
+            container.dataset.imageFallbacks = JSON.stringify(fallbacks);
+            image.src = next.startsWith('http')
+                ? next
+                : (window.path_prefix || '') + next;
         }, true);
     }
     </script>
     """)
 
 
-def set_image_fallback(image, source, fallback):
-    if fallback:
-        image.props["data-cloud-image"] = source
-        image.props["data-local-image"] = fallback
+def set_image_fallback(image, fallbacks):
+    if fallbacks:
+        image.props["data-image-fallbacks"] = json.dumps(list(fallbacks))
+        image.props["data-local-image"] = fallbacks[0]
     else:
-        image.props.pop("data-cloud-image", None)
+        image.props.pop("data-image-fallbacks", None)
         image.props.pop("data-local-image", None)
     image.update()
+
+
+def set_simple_image_fallback(image, source, fallbacks):
+    remaining = list(fallbacks)
+    current_source = [source]
+
+    def use_next_fallback(_):
+        if image.source != current_source[0] or not remaining:
+            return
+        current_source[0] = remaining.pop(0)
+        image.set_source(current_source[0])
+
+    if remaining:
+        image.on("error", use_next_fallback)
 
 
 _HUMAN_ROWS_CACHE: dict[Path, tuple[tuple, list[dict]]] = {}
@@ -1246,16 +1342,11 @@ def gallery_card(
                     "w-full cursor-pointer"
                 )
             )
-            fallback = row.get("_local_image_fallback")
+            fallback = row.get("_thumbnail_fallbacks", ())
             if show_boxes:
-                set_image_fallback(image, source, fallback)
-            elif fallback:
-                def use_local_image(_):
-                    if image.source == source:
-                        logger.warning("Cloud image failed; trying local image: %s", source)
-                        image.set_source(fallback)
-
-                image.on("error", use_local_image)
+                set_image_fallback(image, fallback)
+            else:
+                set_simple_image_fallback(image, source, fallback)
             focus_image(image, row, focus)
             image.on("click", on_click)
             if count := animal_count(row):
@@ -1522,7 +1613,8 @@ def build_image_viewer(
         if index < 0 or index >= len(visible_items):
             return
         current_index = index
-        row, source = visible_items[index]
+        row, card_source = visible_items[index]
+        source = row.get("_original_image_source", card_source)
         if viewer_image is None:
             with viewer:
                 with ui.element("div").classes("max-w-full overflow-hidden").style(
@@ -1537,7 +1629,10 @@ def build_image_viewer(
                     viewer_image.on("loaded", on_image_loaded)
         elif viewer_image.source != source:
             viewer_image.set_source(source)
-        set_image_fallback(viewer_image, source, row.get("_local_image_fallback"))
+        set_image_fallback(
+            viewer_image,
+            row.get("_original_image_fallbacks", ()),
+        )
         focus_image(viewer_image, row, focus.visible)
         update_overlay()
         labels = annotation_labels(row, language)
@@ -1612,7 +1707,8 @@ def build_image_viewer(
 
 async def build_recent_gallery(
     csv_path, images_dir=None, image_base_url=None, after_heading=None, show_review=True,
-    language="en-GB", editable_labels=False,
+    language="en-GB", editable_labels=False, thumbnails_dir=None,
+    thumbnail_base_url=None,
 ):
     translate = i18n.default_catalogue().translate
     enable_interactive_image_fallback()
@@ -1844,7 +1940,14 @@ async def build_recent_gallery(
                 else translate(language, "gallery.unknown")
             )
         rows = recent_rows(with_visit_groups(recent), now=now)
-        available = gallery_available_items(rows, local_images, images_dir, image_base_url)
+        available = gallery_available_items(
+            rows,
+            local_images,
+            images_dir,
+            image_base_url,
+            thumbnails_dir,
+            thumbnail_base_url,
+        )
         return visits, counts, rows, available
 
     def source_signature():
@@ -1926,6 +2029,7 @@ async def build_recent_gallery(
 async def build_gallery_page(
     csv_path, images_dir=None, image_base_url=None, today=None, location=None,
     search=None, hours=None, language="en-GB", editable_labels=False,
+    thumbnails_dir=None, thumbnail_base_url=None,
 ):
     translate = i18n.default_catalogue().translate
     enable_interactive_image_fallback()
@@ -2178,7 +2282,12 @@ async def build_gallery_page(
                 if nfc(row["location_id"]) in gallery_filter.locations
             ]
         available = gallery_available_items(
-            matches, local_images, images_dir, image_base_url
+            matches,
+            local_images,
+            images_dir,
+            image_base_url,
+            thumbnails_dir,
+            thumbnail_base_url,
         )
         photos = {species: set() for species in species_buttons}
         for row, _ in available:

@@ -41,6 +41,41 @@ class NotificationConfigurationTests(unittest.TestCase):
                 self.assertEqual(web_app.notification_config_status(), "disabled")
 
 
+class LocalThumbnailRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def test_local_thumbnail_route_serves_files_without_write_access(self):
+        mount = next(
+            (
+                route
+                for route in web_app.app.routes
+                if getattr(route, "path", None) == "/local-thumbnails"
+            ),
+            None,
+        )
+        self.assertIsNotNone(mount, "local thumbnail route is missing")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "fox.jpg.webp").write_bytes(b"preview bytes")
+            original_directory = mount.app.directory
+            original_directories = mount.app.all_directories
+            mount.app.directory = directory
+            mount.app.all_directories = [directory]
+            try:
+                async with httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=web_app.app),
+                    base_url="http://test",
+                ) as client:
+                    response = await client.get("/local-thumbnails/fox.jpg.webp")
+                    write_response = await client.post(
+                        "/local-thumbnails/fox.jpg.webp", content=b"changed"
+                    )
+            finally:
+                mount.app.directory = original_directory
+                mount.app.all_directories = original_directories
+
+        self.assertEqual((response.status_code, response.content), (200, b"preview bytes"))
+        self.assertEqual(write_response.status_code, 405)
+
+
 class LanguagePreferenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_language_selection_is_available_by_default(self):
         async with httpx.AsyncClient(
@@ -126,6 +161,41 @@ class VisitorComposeTests(unittest.TestCase):
             [(port["host_ip"], str(port["published"])) for port in visitor["ports"]],
             [("127.0.0.1", "8081")],
         )
+
+    @unittest.skipUnless(shutil.which("docker"), "Docker Compose is required")
+    def test_both_app_modes_mount_thumbnails_read_only_and_receive_base_url(self):
+        root = Path(__file__).resolve().parents[1]
+        environment = os.environ | {
+            "HOST_UID": str(os.getuid()),
+            "HOST_GID": str(os.getgid()),
+            "WILDL_ID_THUMBNAIL_BASE_URL": "https://cdn.example.test/thumbnails",
+        }
+        result = subprocess.run(
+            ["docker", "compose", "--profile", "visitor", "config", "--format", "json"],
+            cwd=root,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        services = json.loads(result.stdout)["services"]
+
+        for service_name in ("web", "visitor"):
+            service = services[service_name]
+            thumbnail_mount = next(
+                (
+                    volume
+                    for volume in service["volumes"]
+                    if volume["target"] == "/app/thumbnails"
+                ),
+                None,
+            )
+            self.assertIsNotNone(thumbnail_mount, service_name)
+            self.assertTrue(thumbnail_mount["read_only"])
+            self.assertEqual(
+                service["environment"]["WILDL_ID_THUMBNAIL_BASE_URL"],
+                "https://cdn.example.test/thumbnails",
+            )
 
     def test_status_checks_every_language_topic(self):
         def topic(language="en-GB"):
@@ -5829,6 +5899,13 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
     async def test_home_and_gallery_prefer_cloud_with_local_fallback(self):
         taken = datetime.now() - timedelta(minutes=1)
         self.write_original_image("fox.jpg", taken)
+        local_thumbnail = (
+            self.root / "thumbnails" / str(taken.year) / "camera1" / "fox.jpg.webp"
+        )
+        local_thumbnail.parent.mkdir(parents=True)
+        Image.new("RGB", (640, 480), "brown").save(
+            local_thumbnail, format="WEBP"
+        )
         self.write_csv(
             ["location_id", "image_file", "timestamp_exif", "class"],
             [{
@@ -5839,9 +5916,21 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             }],
         )
         cloud = f"https://cdn.example.test/images/{taken.year}/camera1/fox.jpg"
+        cloud_thumbnail = (
+            f"https://cdn.example.test/thumbnails/{taken.year}/camera1/fox.jpg.webp"
+        )
         local = f"/local-images/{taken.year}/camera1/fox.jpg"
+        local_preview = (
+            f"/local-thumbnails/{taken.year}/camera1/fox.jpg.webp"
+        )
         with patch.dict(
-            os.environ, {"WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images"}
+            os.environ,
+            {
+                "WILDL_ID_IMAGE_BASE_URL": "https://cdn.example.test/images",
+                "WILDL_ID_THUMBNAIL_BASE_URL": (
+                    "https://cdn.example.test/thumbnails"
+                ),
+            },
         ):
             for visitor, path, prefix in (
                 (visitor, path, prefix)
@@ -5855,11 +5944,13 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         await user.should_see(marker=f"{prefix}-boxes")
                         image = next(
                             image for image in user.find(kind=ui.interactive_image).elements
-                            if image.source.endswith("/fox.jpg")
+                            if image.source.endswith("/fox.jpg.webp")
                         )
-                        self.assertEqual(image.source, cloud)
-                        self.assertEqual(image.props.get("data-local-image"), local)
-                        user.find(kind=ui.interactive_image, content=cloud).click()
+                        self.assertEqual(image.source, cloud_thumbnail)
+                        self.assertEqual(
+                            image.props.get("data-local-image"), local_preview
+                        )
+                        user.find(kind=ui.interactive_image, content=cloud_thumbnail).click()
                         viewer = next(iter(user.find(marker=f"{prefix}-viewer-image").elements))
                         self.assertEqual(viewer.source, cloud)
                         self.assertEqual(viewer.props.get("data-local-image"), local)
@@ -5867,8 +5958,12 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
                         user.find(marker=f"{prefix}-boxes").click()
                         plain = next(
                             image for image in user.find(kind=ui.image).elements
-                            if image.source == cloud
+                            if image.source == cloud_thumbnail
                         )
+                        user.find(kind=ui.image, content=cloud_thumbnail).trigger("error")
+                        self.assertEqual(plain.source, local_preview)
+                        user.find(kind=ui.image, content=local_preview).trigger("error")
+                        self.assertEqual(plain.source, cloud)
                         user.find(kind=ui.image, content=cloud).trigger("error")
                         self.assertEqual(plain.source, local)
 

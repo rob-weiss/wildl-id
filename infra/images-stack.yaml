@@ -78,7 +78,9 @@ Resources:
             Principal:
               Service: cloudfront.amazonaws.com
             Action: s3:GetObject
-            Resource: !Sub ${ImagesBucket.Arn}/images/*
+            Resource:
+              - !Sub ${ImagesBucket.Arn}/images/*
+              - !Sub ${ImagesBucket.Arn}/thumbnails/*
             Condition:
               StringEquals:
                 AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${ImagesDistribution}
@@ -93,3 +95,6 @@ Outputs:
   CloudFrontImageBaseUrl:
     Description: Public base URL for objects in the images prefix.
     Value: !Sub https://${ImagesDistribution.DomainName}/images
+  CloudFrontThumbnailBaseUrl:
+    Description: Public base URL for objects in the thumbnails prefix.
+    Value: !Sub https://${ImagesDistribution.DomainName}/thumbnails

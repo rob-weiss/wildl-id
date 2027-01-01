@@ -10,6 +10,8 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
+from PIL import Image
+
 from src.labelling.label_data import HUMAN_COLUMNS
 from src.labelling.species import GAME_SPECIES
 
@@ -51,6 +53,195 @@ class PublishImagesTests(unittest.TestCase):
             ]
         }
         return subprocess.CompletedProcess([], 0, json.dumps(response), "")
+
+    def test_upload_generates_and_syncs_preview_files(self):
+        image = self.images_directory / "2026" / "Wendeplatte" / "fox.jpg"
+        image.parent.mkdir(parents=True)
+        Image.new("RGB", (800, 600), "brown").save(image)
+        commands = []
+
+        def run_command(command, *_args, **_kwargs):
+            commands.append(command)
+            if command[:2] == ["aws", "cloudformation"]:
+                return self.stack_output_result()
+            return subprocess.CompletedProcess([], 0, "", "")
+
+        with patch.object(publisher, "run_aws", side_effect=run_command):
+            publish_images(
+                "wildl-id-images", "wildl-id", "eu-central-1",
+                self.images_directory, "upload", False, False, None,
+            )
+
+        preview = (
+            self.images_directory.parent / "thumbnails"
+            / "2026" / "Wendeplatte" / "fox.jpg.webp"
+        )
+        sync_commands = [command for command in commands if command[:3] == ["aws", "s3", "sync"]]
+        self.assertTrue(preview.is_file())
+        self.assertEqual(len(sync_commands), 2)
+        self.assertIn("s3://wildl-id-images-test/images/", sync_commands[0])
+        self.assertIn("s3://wildl-id-images-test/thumbnails/", sync_commands[1])
+
+    def test_publisher_dry_run_reports_preview_work_without_writing_files(self):
+        image = self.images_directory / "2026" / "Wendeplatte" / "fox.jpg"
+        image.parent.mkdir(parents=True)
+        Image.new("RGB", (800, 600), "brown").save(image)
+        commands = []
+
+        def run_command(command, *_args, **_kwargs):
+            commands.append(command)
+            if command[:2] == ["aws", "cloudformation"]:
+                return self.stack_output_result()
+            return subprocess.CompletedProcess([], 0, "dryrun", "")
+
+        output = StringIO()
+        with patch.object(publisher, "run_aws", side_effect=run_command):
+            with redirect_stdout(output):
+                publish_images(
+                    "wildl-id-images", "wildl-id", "eu-central-1",
+                    self.images_directory, "upload", False, True, None,
+                )
+
+        self.assertFalse((self.images_directory.parent / "thumbnails").exists())
+        self.assertIn("1 planned", output.getvalue())
+        self.assertFalse(
+            any("s3://wildl-id-images-test/thumbnails/" in command for command in commands)
+        )
+
+    def test_force_upload_also_regenerates_and_uploads_its_preview(self):
+        image = self.images_directory / "2026" / "Wendeplatte" / "fox.jpg"
+        image.parent.mkdir(parents=True)
+        Image.new("RGB", (800, 600), "brown").save(image)
+        commands = []
+
+        def run_command(command, *_args, **_kwargs):
+            commands.append(command)
+            if command[:2] == ["aws", "cloudformation"]:
+                return self.stack_output_result()
+            return subprocess.CompletedProcess([], 0, "", "")
+
+        with patch.object(publisher, "run_aws", side_effect=run_command):
+            publish_images(
+                "wildl-id-images", "wildl-id", "eu-central-1",
+                self.images_directory, "upload", False, False,
+                "2026/Wendeplatte/fox.jpg",
+            )
+
+        preview = (
+            self.images_directory.parent / "thumbnails"
+            / "2026" / "Wendeplatte" / "fox.jpg.webp"
+        )
+        self.assertTrue(preview.is_file())
+        self.assertTrue(
+            any(
+                command[:3] == ["aws", "s3", "cp"]
+                and command[4] == (
+                    "s3://wildl-id-images-test/thumbnails/2026/Wendeplatte/fox.jpg.webp"
+                )
+                for command in commands
+            )
+        )
+
+    def test_deleted_source_preview_is_removed_before_thumbnail_sync(self):
+        self.deleted_images_path.write_text(
+            "location_id,image_file\nWendeplatte,fox.jpg\n",
+            encoding="utf-8",
+        )
+        preview = (
+            self.images_directory.parent / "thumbnails"
+            / "2025" / "Wendeplatte" / "fox.jpg.webp"
+        )
+        preview.parent.mkdir(parents=True)
+        Image.new("RGB", (40, 30), "brown").save(preview, format="WEBP")
+        listings = {
+            "images/": ["images/2025/Wendeplatte/fox.jpg"],
+            "thumbnails/": ["thumbnails/2025/Wendeplatte/fox.jpg.webp"],
+        }
+        commands = []
+
+        def run_command(command, *_args, **_kwargs):
+            commands.append(command)
+            if command[:2] == ["aws", "cloudformation"]:
+                return self.stack_output_result()
+            if command[:3] == ["aws", "s3api", "list-objects-v2"]:
+                prefix = command[command.index("--prefix") + 1]
+                contents = [{"Key": key} for key in listings[prefix]]
+                return subprocess.CompletedProcess(
+                    [],
+                    0,
+                    json.dumps({
+                        "IsTruncated": False,
+                        "KeyCount": len(contents),
+                        "Contents": contents,
+                    }),
+                    "",
+                )
+            if command[:3] == ["aws", "s3", "sync"] and "thumbnails/" in command[4]:
+                self.assertFalse(preview.exists())
+            return subprocess.CompletedProcess([], 0, "", "")
+
+        with patch.object(publisher, "run_aws", side_effect=run_command):
+            publish_images(
+                "wildl-id-images", "wildl-id", "eu-central-1",
+                self.images_directory, "upload", False, False, None,
+            )
+
+        self.assertFalse(preview.exists())
+        self.assertTrue(
+            any(
+                command[:3] == ["aws", "s3", "rm"]
+                and command[3]
+                == "s3://wildl-id-images-test/thumbnails/2025/Wendeplatte/fox.jpg.webp"
+                for command in commands
+            )
+        )
+
+    def test_irrelevant_image_removes_local_and_cloud_thumbnail_only(self):
+        image = self.images_directory / "2026" / "Wendeplatte" / "fox.jpg"
+        image.parent.mkdir(parents=True)
+        Image.new("RGB", (800, 600), "brown").save(image)
+        thumbnails_dir = self.images_directory.parent / "thumbnails"
+        preview = thumbnails_dir / "2026" / "Wendeplatte" / "fox.jpg.webp"
+        preview.parent.mkdir(parents=True)
+        Image.new("RGB", (640, 480), "brown").save(preview, format="WEBP")
+        human_labels = self.deleted_images_path.parent / "human_labels.csv"
+        human_labels.write_text(
+            ",".join(HUMAN_COLUMNS) + "\n"
+            f"Wendeplatte,fox.jpg,,none\n",
+            encoding="utf-8",
+        )
+        commands = []
+
+        def run_command(command, *_args, **_kwargs):
+            commands.append(command)
+            if command[:2] == ["aws", "cloudformation"]:
+                return self.stack_output_result()
+            if command[:3] == ["aws", "s3api", "list-objects-v2"]:
+                listing = {
+                    "IsTruncated": False,
+                    "KeyCount": 1,
+                    "Contents": [
+                        {"Key": "thumbnails/2026/Wendeplatte/fox.jpg.webp"}
+                    ],
+                }
+                return subprocess.CompletedProcess([], 0, json.dumps(listing), "")
+            return subprocess.CompletedProcess([], 0, "", "")
+
+        with patch.object(publisher, "run_aws", side_effect=run_command):
+            publish_images(
+                "wildl-id-images", "wildl-id", "eu-central-1",
+                self.images_directory, "upload", False, False, None,
+            )
+
+        self.assertTrue(image.exists())
+        self.assertFalse(preview.exists())
+        self.assertIn(
+            [
+                "aws", "s3", "rm",
+                "s3://wildl-id-images-test/thumbnails/2026/Wendeplatte/fox.jpg.webp",
+            ],
+            commands,
+        )
 
     def test_keyring_credential_process_returns_aws_json(self):
         helper = self.images_directory.parent / "secret-tool"
@@ -152,12 +343,22 @@ class PublishImagesTests(unittest.TestCase):
                 {"Key": "images/2025/Wendeplatte/image_0015527.jpg"},
             ],
         }
+        thumbnail_listing = {
+            "IsTruncated": False,
+            "KeyCount": 2,
+            "Contents": [
+                {"Key": "thumbnails/2025/Wendeplatte/image_0015526.jpg.webp"},
+                {"Key": "thumbnails/2025/Wendeplatte/image_0015527.jpg.webp"},
+            ],
+        }
         run.side_effect = [
             self.stack_output_result({
                 "ImagesBucketName": "image-bucket",
                 "CloudFrontDistributionId": "E123EXAMPLE",
             }),
             subprocess.CompletedProcess([], 0, json.dumps(listing), ""),
+            subprocess.CompletedProcess([], 0, json.dumps(thumbnail_listing), ""),
+            subprocess.CompletedProcess([], 0, "", ""),
             subprocess.CompletedProcess([], 0, "", ""),
             subprocess.CompletedProcess([], 0, "", ""),
             subprocess.CompletedProcess([], 0, "", ""),
@@ -184,7 +385,13 @@ class PublishImagesTests(unittest.TestCase):
                     "s3",
                     "rm",
                     "s3://image-bucket/images/2025/Wendeplatte/image_0015526.jpg",
-                ]
+                ],
+                [
+                    "aws",
+                    "s3",
+                    "rm",
+                    "s3://image-bucket/thumbnails/2025/Wendeplatte/image_0015526.jpg.webp",
+                ],
             ],
         )
 
@@ -210,9 +417,18 @@ class PublishImagesTests(unittest.TestCase):
                 {"Key": "images/2025/Wendeplatte/image_0015526.jpg"},
             ],
         }
+        thumbnail_listing = {
+            "IsTruncated": False,
+            "KeyCount": 1,
+            "Contents": [
+                {"Key": "thumbnails/2025/Wendeplatte/image_0015526.jpg.webp"},
+            ],
+        }
         run.side_effect = [
             self.stack_output_result(),
             subprocess.CompletedProcess([], 0, json.dumps(listing), ""),
+            subprocess.CompletedProcess([], 0, json.dumps(thumbnail_listing), ""),
+            subprocess.CompletedProcess([], 0, "dryrun: delete", ""),
             subprocess.CompletedProcess([], 0, "dryrun: delete", ""),
             subprocess.CompletedProcess([], 0, "dryrun: upload", ""),
         ]
@@ -232,8 +448,8 @@ class PublishImagesTests(unittest.TestCase):
         remove_commands = [
             command for command in commands if command[:3] == ["aws", "s3", "rm"]
         ]
-        self.assertEqual(len(remove_commands), 1)
-        self.assertEqual(remove_commands[0][-1], "--dryrun")
+        self.assertEqual(len(remove_commands), 2)
+        self.assertTrue(all(command[-1] == "--dryrun" for command in remove_commands))
         sync_command = next(
             command for command in commands if command[:3] == ["aws", "s3", "sync"]
         )
@@ -257,7 +473,7 @@ class PublishImagesTests(unittest.TestCase):
         )
         tombstoned.parent.mkdir(parents=True)
         tombstoned.write_bytes(b"deleted")
-        retained.write_bytes(b"keep")
+        Image.new("RGB", (100, 60), "blue").save(retained)
         self.deleted_images_path.write_text(
             "location_id,image_file\n"
             "Wendeplatte,image_0015526.jpg\n",
@@ -280,7 +496,14 @@ class PublishImagesTests(unittest.TestCase):
             if command[:3] == ["aws", "s3", "sync"]:
                 self.assertFalse(tombstoned.exists())
             if command[:3] == ["aws", "s3api", "list-objects-v2"]:
-                return subprocess.CompletedProcess([], 0, json.dumps(listing), "")
+                prefix = command[command.index("--prefix") + 1]
+                contents = listing["Contents"] if prefix == "images/" else []
+                response = {
+                    "IsTruncated": False,
+                    "KeyCount": len(contents),
+                    "Contents": contents,
+                }
+                return subprocess.CompletedProcess([], 0, json.dumps(response), "")
             return subprocess.CompletedProcess([], 0, "", "")
 
         run.side_effect = run_command
@@ -310,8 +533,20 @@ class PublishImagesTests(unittest.TestCase):
         for name in ("image_keep.jpg", "image_none.jpg", "image_unlabelled.jpg"):
             path = self.images_directory / "2026" / "Wendeplatte" / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"image")
-        run.return_value = self.stack_output_result()
+            Image.new("RGB", (100, 60), "blue").save(path)
+
+        def run_command(command, *_args, **_kwargs):
+            if command[:2] == ["aws", "cloudformation"]:
+                return self.stack_output_result()
+            if command[:3] == ["aws", "s3api", "list-objects-v2"]:
+                return subprocess.CompletedProcess(
+                    [], 0,
+                    json.dumps({"IsTruncated": False, "KeyCount": 0, "Contents": []}),
+                    "",
+                )
+            return subprocess.CompletedProcess([], 0, "", "")
+
+        run.side_effect = run_command
 
         publish_images(
             "wildl-id-images", "wildl-id", "eu-central-1", self.images_directory,
@@ -327,6 +562,7 @@ class PublishImagesTests(unittest.TestCase):
         self.assertTrue((self.images_directory / "2026/Wendeplatte/image_none.jpg").exists())
 
         run.reset_mock()
+        run.side_effect = None
         run.return_value = self.stack_output_result()
         publish_images(
             "wildl-id-images", "wildl-id", "eu-central-1", self.images_directory,

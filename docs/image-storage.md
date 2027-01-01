@@ -72,7 +72,7 @@ aws cloudformation deploy \
   --no-cli-pager
 ```
 
-Read the generated bucket name, distribution ID, and image URL:
+Read the generated bucket name, distribution ID, and image URLs:
 
 ```bash
 aws cloudformation describe-stacks \
@@ -84,36 +84,59 @@ aws cloudformation describe-stacks \
   --no-cli-pager
 ```
 
-Set `WILDL_ID_IMAGE_BASE_URL` to the `CloudFrontImageBaseUrl` output. For local Compose use, store that public URL in the ignored root `.env` file, not credentials:
+Set `WILDL_ID_IMAGE_BASE_URL` and `WILDL_ID_THUMBNAIL_BASE_URL` to the
+`CloudFrontImageBaseUrl` and `CloudFrontThumbnailBaseUrl` outputs. For local
+Compose use, store those public URLs in the ignored root `.env` file, not
+credentials:
 
 ```dotenv
 WILDL_ID_IMAGE_BASE_URL=https://YOUR_DISTRIBUTION.cloudfront.net/images
+WILDL_ID_THUMBNAIL_BASE_URL=https://YOUR_DISTRIBUTION.cloudfront.net/thumbnails
 ```
 
-Rebuild and restart the web container:
+With `WILDL_ID_THUMBNAIL_BASE_URL` set, Home and Gallery request CloudFront
+thumbnails first, then local thumbnails, then originals. Without that setting,
+they use local thumbnails without a failed CloudFront request. Opening a card
+still loads the original. Both app containers mount local thumbnails read-only.
+
+Rebuild and restart both app containers:
 
 ```bash
-HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up -d --build web
+python3 linux/start.py </dev/null
 ```
 
-Home and Gallery request CloudFront images first and try local originals when a
-cloud request fails. New images can remain local-only until publication; the
-daily publish normally runs at 03:00. Review continues to use local images for
-display and processing. CloudFront can serve stale cached images until a
-successful publish invalidates them.
+New images can remain local-only until publication; the daily publish normally
+runs at 03:00. Review continues to use local originals for display and
+processing. CloudFront can serve stale cached images until a successful
+publish invalidates them.
 
 ## Publish Changes
 
-First inspect the local mirror plan. This dry-run performs no S3 writes, deletions, or CloudFront invalidations:
+Preview the one-time local thumbnail backfill without writing files:
+
+```bash
+uv run --locked python -m src.labelling.thumbnails --dry-run
+```
+
+Generate missing and stale local previews. This writes only under the ignored
+`thumbnails/` directory and does not change originals:
+
+```bash
+uv run --locked python -m src.labelling.thumbnails
+```
+
+Inspect the planned original and thumbnail transfers. The dry run performs no
+S3 writes, deletions, or CloudFront invalidations:
 
 ```bash
 uv run --locked python src/labelling/publish_images.py --dry-run
 ```
 
-The real command uploads files below `images/` to the bucket's `images/`
-prefix. It updates changed objects and removes S3 copies of images recorded in
-`labels/deleted_images.csv`. It also removes any local remnants of those
-deleted images. Other S3-only objects remain untouched:
+Review the counts, transfer sizes, exclusions, and deletions before the first
+real publish. The publisher generates missing or stale previews during upload,
+syncs originals to `images/` and previews to `thumbnails/`, and removes
+previews for tombstoned or irrelevant images. It also removes local remnants
+of tombstoned originals. Other S3-only objects remain untouched:
 
 ```bash
 uv run --locked python src/labelling/publish_images.py
@@ -201,6 +224,8 @@ uv run --locked python src/labelling/publish_images.py \
   --force-upload 2026/Grenzweg/image_0000001.jpg
 ```
 
+The force-upload path also regenerates and uploads that image's preview.
+
 ## Restore an Image Version
 
 S3 versioning retains overwritten and deleted object versions for 30 days. List versions for the object and choose a previous object version, not a delete marker:
@@ -234,6 +259,11 @@ Versions older than 30 days expire and cannot be restored. Do not delete the Clo
 
 ## Public Access and Costs
 
-CloudFront URLs work for anyone who obtains them; they are public links, not access control. CloudFront is public, while S3 blocks direct public access and grants reads only to this distribution. Check EXIF GPS metadata and sensitive camera locations before the first publish. The publisher does not strip metadata.
+CloudFront URLs work for anyone who obtains them; they are public links, not
+access control. CloudFront is public, while S3 blocks direct public access and
+grants reads only to this distribution. Original photographs retain their
+metadata. Preview derivatives strip EXIF and XMP metadata, but cannot hide
+sensitive content visible in image pixels. Check images and camera locations
+before the first publish.
 
 Costs depend on stored image volume, retained versions, requests, data transfer, and CloudFront invalidations. The distribution uses `PriceClass_100`; no custom domain or DNS records are required. Review AWS billing after the first publish and as usage grows.
