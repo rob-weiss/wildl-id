@@ -2752,8 +2752,8 @@
     "de": "Flugbahnen nach Abschusswinkel (mit Luftwiderstand)"
   },
   "ballistics.plot.angle": {
-    "en-GB": "{angle}° (impact at {distance} m)",
-    "de": "{angle}° (Aufschlag bei {distance} m)"
+    "en-GB": "{angle}° (impact at {distance} m, {energy} J)",
+    "de": "{angle}° (Aufschlag bei {distance} m, {energy} J)"
   },
   "ballistics.plot.ground": {
     "en-GB": "Ground",
@@ -2768,8 +2768,8 @@
     "de": "Höhe (m)"
   },
   "ballistics.plot.max_impact": {
-    "en-GB": "Max. impact distance: {distance} m (at {angle}°)",
-    "de": "Max. Aufschlagentfernung: {distance} m (bei {angle}°)"
+    "en-GB": "Max. impact distance: {distance} m (at {angle}°)\nImpact energy: {energy} J",
+    "de": "Max. Aufschlagentfernung: {distance} m (bei {angle}°)\nAufschlagenergie: {energy} J"
   },
   "ballistics.seat_height": {
     "en-GB": "Seat height (m)",

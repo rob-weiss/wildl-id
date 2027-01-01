@@ -249,6 +249,11 @@ class TestBallisticsTrajectory(unittest.TestCase):
             self.assertAlmostEqual(t.heights_m[-1], 0.0, places=6)
             self.assertTrue(np.all(t.heights_m >= 0.0))
             self.assertAlmostEqual(t.impact_distance_m, t.distances_m[-1])
+        muzzle_energy = ballistics.compute_trajectory(cartridge).e0_j
+        for t in trajectories:
+            # Drag slows the bullet far below muzzle energy, but it still lands with some
+            self.assertGreater(t.impact_energy_j, 1.0)
+            self.assertLess(t.impact_energy_j, 0.5 * muzzle_energy)
 
         apexes = [t.apex_height_m for t in trajectories]
         self.assertEqual(apexes, sorted(apexes))
@@ -277,10 +282,13 @@ class TestBallisticsTrajectory(unittest.TestCase):
             f"(at {farthest.angle_deg:.0f}°)",
             svg,
         )
+        self.assertIn(f"Impact energy: {farthest.impact_energy_j:.0f} J", svg)
+        self.assertIn(f"m, {farthest.impact_energy_j:.0f} J)", svg)
 
         german = ballistics.generate_ballistics_plot_svg(cartridge, result, language="de")
         self.assertIn("Flugbahnen nach Abschusswinkel", german)
         self.assertIn("Max. Aufschlagentfernung:", german)
+        self.assertIn("Aufschlagenergie:", german)
         self.assertIn("Höhe (m)", german)
         self.assertNotIn("Height (m)", german)
 

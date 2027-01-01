@@ -200,6 +200,7 @@ class AngleTrajectory:
     heights_m: np.ndarray
     impact_distance_m: float
     apex_height_m: float
+    impact_energy_j: float
 
 
 ANGLE_TRAJECTORY_DEGREES = tuple(range(10, 81, 10))
@@ -453,8 +454,8 @@ def fire_to_ground(
     launch_height_m: float,
     max_range_m: float,
     step_m: float,
-) -> tuple[np.ndarray, np.ndarray, float]:
-    """Fire from (0, launch height); return x, y (m) and impact angle (deg) at y = 0."""
+) -> tuple[np.ndarray, np.ndarray, float, float]:
+    """Fire from (0, launch height); return x, y (m), impact angle (deg) and energy (J) at y = 0."""
     shot = pbc.Shot(
         weapon=pbc.Weapon(), ammo=ammo, relative_angle=Angular.Degree(angle_deg)
     )
@@ -467,16 +468,21 @@ def fire_to_ground(
     xs = np.array([r.distance >> Distance.Meter for r in hit.records])
     ys = np.array([r.height >> Distance.Meter for r in hit.records]) + launch_height_m
     slopes = np.array([r.angle >> Angular.Degree for r in hit.records])
+    energies = np.array([r.energy >> Energy.Joule for r in hit.records])
     impact_angle = float(slopes[-1])
+    impact_energy = float(energies[-1])
     below = np.flatnonzero(ys <= 0.0)
     if below.size and below[0] > 0:
         i = int(below[0])
         fraction = ys[i - 1] / (ys[i - 1] - ys[i])
         impact = float(xs[i - 1] + fraction * (xs[i] - xs[i - 1]))
         impact_angle = float(slopes[i - 1] + fraction * (slopes[i] - slopes[i - 1]))
+        impact_energy = float(
+            energies[i - 1] + fraction * (energies[i] - energies[i - 1])
+        )
         xs = np.append(xs[:i], impact)
         ys = np.append(ys[:i], 0.0)
-    return xs, ys, impact_angle
+    return xs, ys, impact_angle, impact_energy
 
 
 @functools.lru_cache(maxsize=32)
@@ -490,7 +496,9 @@ def compute_angle_trajectories(
     ammo = cartridge_ammo(cartridge)
     trajectories = []
     for angle in angles_deg:
-        xs, ys, _ = fire_to_ground(calc, ammo, angle, launch_height_m, 50_000, 10)
+        xs, ys, _, energy = fire_to_ground(
+            calc, ammo, angle, launch_height_m, 50_000, 10
+        )
         trajectories.append(
             AngleTrajectory(
                 angle_deg=float(angle),
@@ -498,6 +506,7 @@ def compute_angle_trajectories(
                 heights_m=ys,
                 impact_distance_m=float(xs[-1]),
                 apex_height_m=float(ys.max()),
+                impact_energy_j=energy,
             )
         )
     return tuple(trajectories)
@@ -520,7 +529,7 @@ def compute_seat_shots(
         else:
             max_range = 5_000.0
         step = max_range / 60.0 if angle < 0 else 2.0
-        xs, ys, impact_angle = fire_to_ground(
+        xs, ys, impact_angle, _ = fire_to_ground(
             calc, ammo, angle, seat_height_m, max_range, step
         )
         shots.append(
@@ -765,6 +774,7 @@ def generate_ballistics_plot_svg(
                     "ballistics.plot.angle",
                     angle=f"{trajectory.angle_deg:.0f}",
                     distance=f"{trajectory.impact_distance_m:.0f}",
+                    energy=f"{trajectory.impact_energy_j:.0f}",
                 ),
             )
             ax5.plot(trajectory.impact_distance_m, 0.0, "v", color=color, ms=6)
@@ -794,6 +804,7 @@ def generate_ballistics_plot_svg(
                 "ballistics.plot.max_impact",
                 distance=f"{max_range:.0f}",
                 angle=f"{farthest.angle_deg:.0f}",
+                energy=f"{farthest.impact_energy_j:.0f}",
             ),
             (max_range, 0.0),
             xytext=(0.98, 0.95),
