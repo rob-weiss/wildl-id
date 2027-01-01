@@ -449,7 +449,8 @@ deleted image numbers so new photos cannot inherit those records.
 Model files remain read-only. The app does not mount `data/`, credentials, or the
 Docker socket. Browser review offers **Unseen**, **Latest model incorrect**, and
 **Roe deer without sex**. The last lists every roe deer image that has no human
-sex decision; choose ♂, ♀ or unknown to remove an image from it.
+sex decision; choose ♂, ♀ or unknown to remove an image from it. A button next
+to the mode list shows how many are left and opens this mode.
 
 On the Pi, Status reads a host-published systemd snapshot and the mail job's
 shared logs. The Linux startup command configures the publisher and Compose
