@@ -15,8 +15,14 @@
   gallery view. Visitors can only read it.
 - Thumbnails and the large view show `male` or `female`, never `unknown`.
 
+## Phase 2
+
+- The gallery and plot filters select by effective sex.
+- A statistics chart counts female and male visits per month.
+- A training script fits a sex head on the frozen species backbone, using only
+  human decisions. It refuses to run below 100 reviewed images per sex.
+
 ## Out of scope
 
-Sex filter, statistics, model training, other species, the remaining roe deer.
-New images stay `unknown`; training a local model on reviewed labels is a later
-feature.
+Other species and the remaining roe deer. New images stay `unknown`; automatic
+prediction waits until a trained head has proven accurate enough.

@@ -449,6 +449,37 @@ class FilteredPlotTests(unittest.TestCase):
             generate(self.csv_path, "badgers", "daily-yearly", self.output_directory)
 
 
+class SexVisitPlotTests(unittest.TestCase):
+    def setUp(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        self.root = Path(temporary_directory.name)
+        self.csv_path = self.root / "labels.csv"
+        self.csv_path.write_text(
+            "location_id,image_file,timestamp_exif,class,sex\n"
+            # One visit with three images of both sexes, then a later one.
+            "camera,a.jpg,2025-05-01T06:00:00,roe deer,female\n"
+            "camera,b.jpg,2025-05-01T06:01:00,roe deer,female\n"
+            "camera,c.jpg,2025-05-01T06:02:00,roe deer,male\n"
+            "camera,d.jpg,2025-06-01T06:00:00,roe deer,female\n"
+            "camera,e.jpg,2025-06-02T06:00:00,roe deer,unknown\n",
+            encoding="utf-8",
+        )
+
+    def test_each_visit_counts_once_per_known_sex(self):
+        counts = visualisations.sex_visit_counts(self.csv_path, "")
+        self.assertEqual(
+            counts.to_dict("index"),
+            {"2025-05": {"female": 1, "male": 1}, "2025-06": {"female": 1, "male": 0}},
+        )
+        paths = visualisations.generate_filtered_plot_svgs(
+            self.csv_path, "roe deer in 2025", "sex-visits", self.root / "plots"
+        )
+        self.assertTrue(paths[0].is_file())
+        with self.assertRaisesRegex(ValueError, "known sex"):
+            visualisations.sex_visit_counts(self.csv_path, "June 2nd 2025")
+
+
 class FilteredPlotRunStoreTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         temporary_directory = tempfile.TemporaryDirectory()

@@ -87,6 +87,21 @@ The Review label shows a known sex after the species. An automatic finding reads
 chooses the other sex. Below the image, Review
 lists every non-empty CSV value of that image under **Metadata**.
 
+Filter by sex with the **Sex** dropdown or words such as `female roe deer` or
+`männliche Rehe`. The filter-based plot **Female and male visits per month**
+counts visits with a known sex, including unreviewed predictions.
+
+A local sex model can be trained once at least 100 female and 100 male roe deer
+images have a human decision:
+
+```bash
+uv run src/labelling/train_sex.py
+```
+
+It trains a small head on the frozen species classifier, so species predictions
+do not change. It prints cross-validated accuracy and saves the head to
+`models/sex_roe_deer_<date>/`. New images are not yet labelled by it.
+
 Click an image to
 enlarge it. The viewer has previous/next controls and an image counter;
 the caption stays on one line and uses extra spacing between species, location,

@@ -8,3 +8,6 @@
 - [x] T005 Documentation in `web/README.md`
 - [x] T006 Classify about 100 roe deer images
 - [x] T007 Deploy, verify, commit, push
+- [x] T008 Sex filter in `web/gallery.py`
+- [x] T009 Female and male visits chart in `web/visualisations.py`
+- [x] T010 Sex head training in `src/labelling/train_sex.py`

@@ -85,6 +85,7 @@ FILTER_EXAMPLES = {
         "manually labelled": "Manually labelled",
         "misclassified": "Misclassified",
     },
+    "Sex": {"female": "Female", "male": "Male"},
     "Order": {
         "latest 20": "Newest 20",
         "oldest 20": "Oldest 20",
@@ -114,6 +115,12 @@ Use `not`, `no`, `except`, `excluding`, `exclude`, `without`, `other than`,
 `apart from`, or `but not` before a species or location to exclude it. Multiple
 species are alternatives; multiple locations are alternatives. Species,
 location, date, lighting, temperature, and review conditions combine together.
+
+### Sex
+
+`female` or `weiblich` and `male` or `männlich` select images by sex. A human
+decision counts over the automatic one. Only roe deer have automatic sex labels.
+Images of unknown sex match neither term.
 
 ### Dates and seasons
 
@@ -329,6 +336,12 @@ NIGHT = re.compile(
 DAY = re.compile(
     r"\b(?:during\s+the\s+day|by\s+day|in\s+daylight|daylight|daytime|bright)\b"
 )
+SEX_TERMS = {
+    **dict.fromkeys(
+        ("female", "females", "weiblich", "weibliche", "weibchen"), ("female",)
+    ),
+    **dict.fromkeys(("male", "males", "männlich", "männliche", "männchen"), ("male",)),
+}
 NEWEST_LIMIT = re.compile(r"\b(?:last|latest|newest|most\s+recent|recent)\s+(\d+)\b")
 OLDEST_LIMIT = re.compile(r"\b(?:first|oldest|earliest)\s+(\d+)\b")
 OLDEST_FIRST = re.compile(
@@ -353,6 +366,8 @@ class GalleryFilter:
     max_temperature: float | None = None
     reviewed: bool | None = None
     automatically_labelled: bool | None = None
+    sexes: set[str] = field(default_factory=set)
+    excluded_sexes: set[str] = field(default_factory=set)
     misclassified: bool = False
     oldest_first: bool = False
     limit: int | None = None
@@ -675,6 +690,9 @@ def parse_filter_prompt(prompt, labels=(), locations=(), today=None, *, strict=F
                 raise ValueError("Conflicting lighting conditions")
             result.lighting = lighting
     _extract_terms(
+        prompt, SEX_TERMS, result.sexes, result.excluded_sexes, negations
+    )
+    _extract_terms(
         prompt,
         location_terms(locations),
         result.locations,
@@ -684,6 +702,11 @@ def parse_filter_prompt(prompt, labels=(), locations=(), today=None, *, strict=F
     _extract_terms(
         prompt, label_terms(labels), result.labels, result.excluded_labels, negations
     )
+    if strict and (
+        result.sexes & result.excluded_sexes
+    ):
+        raise ValueError("Conflicting sex conditions")
+    result.sexes -= result.excluded_sexes
     if strict and (result.labels & result.excluded_labels or result.locations & result.excluded_locations):
         raise ValueError("Conflicting inclusion and exclusion conditions")
     result.labels -= result.excluded_labels
@@ -712,7 +735,7 @@ def parse_filter_prompt(prompt, labels=(), locations=(), today=None, *, strict=F
                              if start >= match.end() and not prompt.original[match.end():start].strip(" ,")}
                     species_terms = label_terms(labels)
                     place_terms = location_terms(locations)
-                    if not any(a in terms and b in terms for terms in (species_terms, place_terms)
+                    if not any(a in terms and b in terms for terms in (species_terms, place_terms, SEX_TERMS)
                                for a in left for b in right):
                         raise ValueError("Unsupported alternative conditions")
                 remaining[match.start():match.end()] = " " * (match.end() - match.start())
@@ -754,6 +777,10 @@ def filter_rows(rows, gallery_filter, now=None):
         if f.automatically_labelled is not None:
             automatic_label = str(row.get("class") or "").strip()
             if bool(automatic_label) != f.automatically_labelled:
+                continue
+        if f.sexes or f.excluded_sexes:
+            sex = label_data.effective_sex(row)
+            if f.sexes and sex not in f.sexes or sex in f.excluded_sexes:
                 continue
         if f.misclassified:
             if not label_data.needs_model_review(
@@ -809,6 +836,11 @@ def describe_filter(gallery_filter):
         parts.append(
             "excluding " + ", ".join(map(display_label, sorted(f.excluded_labels)))
         )
+    for prefix, sexes in (("", f.sexes), ("excluding ", f.excluded_sexes)):
+        if sexes:
+            parts.append(
+                prefix + ", ".join(map(label_data.sex_label, sorted(sexes)))
+            )
     if f.locations:
         parts.append("at " + ", ".join(sorted(f.locations)))
     if f.excluded_locations:
@@ -2191,6 +2223,7 @@ async def build_gallery_page(
             "Lighting",
             "Temperature",
             "Review status",
+            "Sex",
             "Order",
         )
 

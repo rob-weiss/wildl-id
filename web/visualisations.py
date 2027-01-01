@@ -17,7 +17,7 @@ import pandas as pd
 from matplotlib.ticker import FuncFormatter
 from nicegui import run
 from src import i18n
-from src.labelling.label_data import format_date, image_key
+from src.labelling.label_data import effective_sex, format_date, image_key
 from src.labelling.species import species_name
 from src.visits import VisitGrouping, export_visits, group_visits
 from src.visualisation import evaluate_labels
@@ -35,6 +35,7 @@ FILTERED_PLOT_TYPES = {
     "daily-yearly": "Daily yearly activity by species",
     "individual-timelines": "Individual species timelines",
     "visit-timelines": "Individual species timelines (visits)",
+    "sex-visits": "Female and male visits per month",
 }
 SUN_LOCATION = evaluate_labels.SUN_LOCATION
 _sunrise_sunset = evaluate_labels.sunrise_sunset
@@ -46,15 +47,7 @@ def _run_plot_generator(function, *args, **kwargs):
         return function(*args, **kwargs)
 
 
-def filtered_activity_frame(
-    csv_path: Path, prompt: str, independent_visits: bool = False
-) -> pd.DataFrame:
-    """Return timestamped rows matching the gallery's local filter syntax."""
-    rows = load_rows(csv_path)
-    grouping = group_visits(rows) if independent_visits else None
-    if grouping is not None:
-        first_images = {visit.image_keys[0] for visit in grouping.visits}
-        rows = [row for row in rows if image_key(row) in first_images]
+def _prompt_matches(rows, prompt: str) -> list:
     labels = {
         str(value).strip()
         for row in rows
@@ -68,9 +61,77 @@ def filtered_activity_frame(
 
     gallery_filter.oldest_first = False
     gallery_filter.limit = None
+    return filter_rows(rows, gallery_filter)
+
+
+def sex_visit_counts(csv_path: Path, prompt: str) -> pd.DataFrame:
+    """Count visits with a female or male per month, for the matching images.
+
+    A visit with both sexes counts once for each.
+    """
+    rows = load_rows(csv_path)
+    grouping = group_visits(rows)
+    visits = set()
+    for row in _prompt_matches(rows, prompt):
+        timestamp = row_datetime(row)
+        sex = effective_sex(row)
+        if timestamp is None or sex == "unknown":
+            continue
+        visit = grouping.image_visits[image_key(row)]
+        visits.add((visit.visit_id, sex, f"{timestamp:%Y-%m}"))
+    if not visits:
+        raise ValueError("No images with a known sex match these filters")
+    # A visit that runs past midnight at a month's end belongs to its first month.
+    first_month = {}
+    for visit_id, sex, month in visits:
+        key = (visit_id, sex)
+        first_month[key] = min(month, first_month.get(key, month))
+    frame = pd.DataFrame(
+        [(month, sex) for (_, sex), month in first_month.items()],
+        columns=["month", "sex"],
+    )
+    return (
+        frame.groupby(["month", "sex"])
+        .size()
+        .unstack(fill_value=0)
+        .reindex(columns=["female", "male"], fill_value=0)
+        .sort_index()
+    )
+
+
+def _create_sex_visits_figure(counts: pd.DataFrame, language: str = "en-GB"):
+    translate = i18n.default_catalogue().translate
+    figure, axis = plt.subplots(figsize=(max(8, len(counts) * 0.6), 6))
+    positions = np.arange(len(counts))
+    for offset, sex, color in ((-0.2, "female", "#99685f"), (0.2, "male", "#57717a")):
+        axis.bar(
+            positions + offset,
+            counts[sex],
+            width=0.4,
+            color=color,
+            label=translate(language, f"sex.{sex}"),
+        )
+    axis.set_xticks(positions, counts.index, rotation=45, ha="right")
+    axis.yaxis.get_major_locator().set_params(integer=True)
+    axis.set_title(translate(language, "chart.sex_visits_title"))
+    axis.set_ylabel(translate(language, "chart.visits"))
+    axis.legend()
+    return figure
+
+
+def filtered_activity_frame(
+    csv_path: Path, prompt: str, independent_visits: bool = False
+) -> pd.DataFrame:
+    """Return timestamped rows matching the gallery's local filter syntax."""
+    rows = load_rows(csv_path)
+    grouping = group_visits(rows) if independent_visits else None
+    if grouping is not None:
+        first_images = {visit.image_keys[0] for visit in grouping.visits}
+        rows = [row for row in rows if image_key(row) in first_images]
+    matches = _prompt_matches(rows, prompt)
     records = []
     seen = set()
-    for row in filter_rows(rows, gallery_filter):
+    for row in matches:
         timestamp = row_datetime(row)
         if timestamp is not None:
             record = {
@@ -410,9 +471,12 @@ def generate_filtered_plot_svgs(
     if plot_type not in FILTERED_PLOT_TYPES:
         raise ValueError(f"Unknown filtered plot type: {plot_type}")
     independent_visits = plot_type == "visit-timelines"
-    frame = filtered_activity_frame(
-        csv_path, prompt, independent_visits=independent_visits
-    )
+    if plot_type == "sex-visits":
+        counts = sex_visit_counts(csv_path, prompt)
+    else:
+        frame = filtered_activity_frame(
+            csv_path, prompt, independent_visits=independent_visits
+        )
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     for old_plot in output_dir.glob("*.svg"):
@@ -432,6 +496,14 @@ def generate_filtered_plot_svgs(
             finally:
                 plt.close(figure)
             paths.append(path)
+    elif plot_type == "sex-visits":
+        figure = _create_sex_visits_figure(counts, language)
+        path = output_dir / "10_male_female_visits.svg"
+        try:
+            _save_svg(figure, path)
+        finally:
+            plt.close(figure)
+        paths = [path]
     else:
         figure = _create_individual_timelines_figure(frame, language)
         path = output_dir / (

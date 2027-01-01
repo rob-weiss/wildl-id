@@ -893,6 +893,10 @@
     "de": "{species}: Tages- und Jahresverlauf",
     "swabian": "{species}: Tages- und Jahresverlauf"
   },
+  "chart.sex_visits_title": {
+    "en-GB": "Female and male visits per month",
+    "de": "Besuche von Weibchen und Männchen pro Monat"
+  },
   "chart.species_distribution_counts": {
     "en-GB": "Species Distribution - Counts (Log Scale)",
     "de": "Artenverteilung – Anzahl (logarithmisch)",

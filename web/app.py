@@ -1713,7 +1713,9 @@ def visualisations_page() -> None:
     ui.label(
         "Enter filter terms as in the gallery to select the images. Daily/yearly "
         "charts create one plot per matching species; individual timelines "
-        "compare all matching species. Sort order and result limits are ignored."
+        "compare all matching species. The female and male chart counts visits "
+        "with a known sex, including predictions you have not reviewed. "
+        "Sort order and result limits are ignored."
     ).classes("text-sm text-gray-600")
     with ui.row().classes("w-full items-center gap-2"):
         plot_filter = (

@@ -546,6 +546,32 @@ class SmartFilterTests(unittest.TestCase):
         self.assertIn("16. Oct 26 – 30. Oct 26", description)
 
 
+class SexFilterTests(unittest.TestCase):
+    TAKEN = "2025-05-01T06:00:00"
+    ROWS = [
+        {**make_row("doe.jpg", "roe deer", TAKEN), "sex": "female"},
+        {**make_row("buck.jpg", "roe deer", TAKEN), "sex": "female", "manual_sex": "male"},
+        {**make_row("roe.jpg", "roe deer", TAKEN), "sex": "unknown"},
+        make_row("fox.jpg", "fox", TAKEN),
+    ]
+
+    def test_filters_by_the_effective_sex(self):
+        cases = {
+            "female roe deer": {"doe.jpg"},
+            "männliche Rehe": {"buck.jpg"},
+            "male and female": {"doe.jpg", "buck.jpg"},
+            "not male": {"doe.jpg", "roe.jpg", "fox.jpg"},
+        }
+        for prompt, expected in cases.items():
+            with self.subTest(prompt=prompt):
+                self.assertEqual(
+                    set(names(filter_rows(self.ROWS, parse(prompt)))), expected
+                )
+        self.assertIn("♀ female", describe_filter(parse("female")))
+        strict = parse_filter_prompt("female roe deer", LABELS, strict=True)
+        self.assertEqual(strict.sexes, {"female"})
+
+
 class ImageSourceTests(unittest.TestCase):
     def setUp(self):
         temporary_directory = tempfile.TemporaryDirectory()
