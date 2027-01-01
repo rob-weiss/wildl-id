@@ -198,12 +198,13 @@ class AngleTrajectory:
     angle_deg: float
     distances_m: np.ndarray
     heights_m: np.ndarray
+    energies_j: np.ndarray
     impact_distance_m: float
     apex_height_m: float
     impact_energy_j: float
 
 
-ANGLE_TRAJECTORY_DEGREES = tuple(range(10, 81, 10))
+ANGLE_TRAJECTORY_DEGREES = tuple(range(0, 81, 10))
 ANGLE_TRAJECTORY_LAUNCH_HEIGHT_M = 1.0
 
 
@@ -454,8 +455,8 @@ def fire_to_ground(
     launch_height_m: float,
     max_range_m: float,
     step_m: float,
-) -> tuple[np.ndarray, np.ndarray, float, float]:
-    """Fire from (0, launch height); return x, y (m), impact angle (deg) and energy (J) at y = 0."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """Fire from (0, launch height) to y = 0; return x, y (m), energy (J) and impact angle (deg)."""
     shot = pbc.Shot(
         weapon=pbc.Weapon(), ammo=ammo, relative_angle=Angular.Degree(angle_deg)
     )
@@ -470,19 +471,17 @@ def fire_to_ground(
     slopes = np.array([r.angle >> Angular.Degree for r in hit.records])
     energies = np.array([r.energy >> Energy.Joule for r in hit.records])
     impact_angle = float(slopes[-1])
-    impact_energy = float(energies[-1])
     below = np.flatnonzero(ys <= 0.0)
     if below.size and below[0] > 0:
         i = int(below[0])
         fraction = ys[i - 1] / (ys[i - 1] - ys[i])
         impact = float(xs[i - 1] + fraction * (xs[i] - xs[i - 1]))
         impact_angle = float(slopes[i - 1] + fraction * (slopes[i] - slopes[i - 1]))
-        impact_energy = float(
-            energies[i - 1] + fraction * (energies[i] - energies[i - 1])
-        )
+        impact_energy = energies[i - 1] + fraction * (energies[i] - energies[i - 1])
         xs = np.append(xs[:i], impact)
         ys = np.append(ys[:i], 0.0)
-    return xs, ys, impact_angle, impact_energy
+        energies = np.append(energies[:i], impact_energy)
+    return xs, ys, energies, impact_angle
 
 
 @functools.lru_cache(maxsize=32)
@@ -496,7 +495,7 @@ def compute_angle_trajectories(
     ammo = cartridge_ammo(cartridge)
     trajectories = []
     for angle in angles_deg:
-        xs, ys, _, energy = fire_to_ground(
+        xs, ys, energies, _ = fire_to_ground(
             calc, ammo, angle, launch_height_m, 50_000, 10
         )
         trajectories.append(
@@ -504,9 +503,10 @@ def compute_angle_trajectories(
                 angle_deg=float(angle),
                 distances_m=xs,
                 heights_m=ys,
+                energies_j=energies,
                 impact_distance_m=float(xs[-1]),
                 apex_height_m=float(ys.max()),
-                impact_energy_j=energy,
+                impact_energy_j=float(energies[-1]),
             )
         )
     return tuple(trajectories)
@@ -529,7 +529,7 @@ def compute_seat_shots(
         else:
             max_range = 5_000.0
         step = max_range / 60.0 if angle < 0 else 2.0
-        xs, ys, impact_angle, _ = fire_to_ground(
+        xs, ys, _, impact_angle = fire_to_ground(
             calc, ammo, angle, seat_height_m, max_range, step
         )
         shots.append(
@@ -649,7 +649,9 @@ def generate_ballistics_plot_svg(
     """Generate multi-panel ballistic curves matching the reference design."""
     translate = i18n.default_catalogue().translate
     with plt.rc_context({"svg.fonttype": "none"}):
-        fig, (ax1, ax2, ax3, ax4, ax5) = plt.subplots(5, 1, figsize=(10, 17))
+        fig, (ax1, ax2, ax3, ax4, ax5, ax6) = plt.subplots(6, 1, figsize=(10, 21))
+        ax6.sharex(ax5)
+        ax5.tick_params(labelbottom=False)
 
         for ax in (ax1, ax2, ax3, ax4):
             if ax is not ax1:
@@ -778,6 +780,11 @@ def generate_ballistics_plot_svg(
                 ),
             )
             ax5.plot(trajectory.impact_distance_m, 0.0, "v", color=color, ms=6)
+            ax6.plot(trajectory.distances_m, trajectory.energies_j, color=color, lw=1.8)
+            ax6.plot(
+                trajectory.impact_distance_m, trajectory.impact_energy_j, "v",
+                color=color, ms=6,
+            )
         ax5.axhline(
             0, color="saddlebrown", linewidth=1.2,
             label=translate(language, "ballistics.plot.ground"),
@@ -821,11 +828,25 @@ def generate_ballistics_plot_svg(
             fontsize=12,
             fontweight="bold",
         )
-        ax5.set_xlabel(translate(language, "ballistics.plot.distance_axis"), fontsize=12)
         ax5.set_ylabel(translate(language, "ballistics.plot.height_axis"), fontsize=11)
         ax5.grid(True, linestyle=":", alpha=0.6)
-        ax5.legend(
-            loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=4, fontsize=9
+
+        # Plot 6: Energy along the same trajectories, log scale keeps the tail readable
+        ax6.set_yscale("log")
+        ax6.set_title(
+            translate(language, "ballistics.plot.angles_energy_title"),
+            fontsize=12,
+            fontweight="bold",
+        )
+        ax6.set_xlabel(translate(language, "ballistics.plot.distance_axis"), fontsize=12)
+        ax6.set_ylabel(
+            translate(language, "ballistics.plot.energy_log_axis"), fontsize=11
+        )
+        ax6.grid(True, which="both", linestyle=":", alpha=0.6)
+        handles, labels = ax5.get_legend_handles_labels()
+        ax6.legend(
+            handles, labels,
+            loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=3, fontsize=9,
         )
 
         return figure_to_responsive_svg(fig)

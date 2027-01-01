@@ -242,7 +242,7 @@ class TestBallisticsTrajectory(unittest.TestCase):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
         trajectories = ballistics.compute_angle_trajectories(cartridge)
 
-        self.assertEqual([t.angle_deg for t in trajectories], list(range(10, 81, 10)))
+        self.assertEqual([t.angle_deg for t in trajectories], list(range(0, 81, 10)))
         for t in trajectories:
             self.assertAlmostEqual(t.distances_m[0], 0.0, places=6)
             self.assertAlmostEqual(t.heights_m[0], 1.0, places=6)
@@ -251,9 +251,16 @@ class TestBallisticsTrajectory(unittest.TestCase):
             self.assertAlmostEqual(t.impact_distance_m, t.distances_m[-1])
         muzzle_energy = ballistics.compute_trajectory(cartridge).e0_j
         for t in trajectories:
+            self.assertEqual(len(t.energies_j), len(t.distances_m))
+            self.assertAlmostEqual(t.energies_j[0], muzzle_energy, delta=1.0)
+            self.assertAlmostEqual(t.energies_j[-1], t.impact_energy_j)
             # Drag slows the bullet far below muzzle energy, but it still lands with some
             self.assertGreater(t.impact_energy_j, 1.0)
-            self.assertLess(t.impact_energy_j, 0.5 * muzzle_energy)
+            if t.angle_deg >= 10:
+                self.assertLess(t.impact_energy_j, 0.5 * muzzle_energy)
+        # A horizontal shot from 1 m lands within a few hundred metres
+        self.assertGreater(trajectories[0].impact_distance_m, 100.0)
+        self.assertLess(trajectories[0].impact_distance_m, 1000.0)
 
         apexes = [t.apex_height_m for t in trajectories]
         self.assertEqual(apexes, sorted(apexes))
@@ -262,7 +269,7 @@ class TestBallisticsTrajectory(unittest.TestCase):
         best = trajectories[int(np.argmax(ranges))].angle_deg
         self.assertGreaterEqual(best, 20.0)
         self.assertLess(best, 45.0)
-        self.assertGreater(ranges[2], 1000.0)
+        self.assertGreater(ranges[3], 1000.0)
 
     def test_angle_trajectory_panel_labels_are_localised(self):
         cartridge = ballistics.DEFAULT_CARTRIDGES[0]
@@ -271,8 +278,10 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Trajectories by launch angle", svg)
         self.assertIn("Height (m)", svg)
         self.assertIn("Launch point (1 m)", svg)
-        for angle in range(10, 81, 10):
+        for angle in range(0, 81, 10):
             self.assertIn(f"{angle}° (impact at", svg)
+        self.assertIn("Energy along trajectories by launch angle", svg)
+        self.assertIn("Energy (J, logarithmic)", svg)
         farthest = max(
             ballistics.compute_angle_trajectories(cartridge),
             key=lambda t: t.impact_distance_m,
@@ -289,6 +298,7 @@ class TestBallisticsTrajectory(unittest.TestCase):
         self.assertIn("Flugbahnen nach Abschusswinkel", german)
         self.assertIn("Max. Aufschlagentfernung:", german)
         self.assertIn("Aufschlagenergie:", german)
+        self.assertIn("Energie entlang der Flugbahnen", german)
         self.assertIn("Höhe (m)", german)
         self.assertNotIn("Height (m)", german)
 

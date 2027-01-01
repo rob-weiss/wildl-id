@@ -2767,6 +2767,14 @@
     "en-GB": "Height (m)",
     "de": "Höhe (m)"
   },
+  "ballistics.plot.angles_energy_title": {
+    "en-GB": "Energy along trajectories by launch angle",
+    "de": "Energie entlang der Flugbahnen nach Abschusswinkel"
+  },
+  "ballistics.plot.energy_log_axis": {
+    "en-GB": "Energy (J, logarithmic)",
+    "de": "Energie (J, logarithmisch)"
+  },
   "ballistics.plot.max_impact": {
     "en-GB": "Max. impact distance: {distance} m (at {angle}°)\nImpact energy: {energy} J",
     "de": "Max. Aufschlagentfernung: {distance} m (bei {angle}°)\nAufschlagenergie: {energy} J"
