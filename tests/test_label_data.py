@@ -429,6 +429,7 @@ class LabelDataTests(unittest.TestCase):
         )
 
     def test_reviewer_skips_unchanged_saves_and_bounds_its_backups(self):
+        from src.labelling import review_labels
         from src.labelling.review_labels import LabelReview
 
         self.write(
@@ -448,9 +449,11 @@ class LabelDataTests(unittest.TestCase):
         self.assertEqual(self.human.read_bytes(), original)
         self.assertEqual(list(self.human.parent.glob("*.bak")), [])
         review.set_mode("All")
-        for label in ("cat", "hare", "dog", "badger", "marten", "bird", "crow"):
-            review.position = 0
-            review.choose(label)
+        # Back up every save here so the pruning to five backups is exercised.
+        with patch.object(review_labels, "BACKUP_EVERY_SAVES", 1):
+            for label in ("cat", "hare", "dog", "badger", "marten", "bird", "crow"):
+                review.position = 0
+                review.choose(label)
         self.assertEqual(len(list(self.human.parent.glob("*.bak"))), 5)
         self.assertEqual(label_data.read_records(self.human)[0]["manual_label"], "crow")
 
