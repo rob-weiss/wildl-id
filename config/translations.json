@@ -194,6 +194,12 @@
     "swabian": "Aufmerksamkeit nötig: {items}",
     "ravensberg": "Mott man ankuiken: {items}"
   },
+  "status.open_page": {
+    "en-GB": "Open status page",
+    "de": "Statusseite öffnen",
+    "swabian": "Statusseite aufmachen",
+    "ravensberg": "Statusseite opene"
+  },
   "status.see_details": {
     "en-GB": "See details below.",
     "de": "Details siehe unten.",

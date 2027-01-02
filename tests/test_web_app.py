@@ -2401,19 +2401,27 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertGreater(recent_heading.id, logo.id)
 
-    async def test_home_shows_status_summary_above_latest_notifications(self):
+    async def test_home_shows_status_summary_only_when_red_with_status_link(self):
         with (
             patch.object(web_app, "notification_config_status", return_value="ready"),
             patch.object(web_app, "notification_topic", return_value=("private", "ready")),
             patch.object(web_app.notification_log, "latest_status", return_value=None),
         ):
             async with self.app_user("/") as user:
-                summary = next(iter(user.find(marker="status-summary").elements))
+                await user.should_not_see("Everything is working")
+                await user.should_not_see(marker="status-summary")
                 latest = next(
                     iter(user.find(kind=ui.label, content="Latest notifications").elements)
                 )
-                self.assertIn("bg-green-100", summary.classes)
-                self.assertLess(summary.id, latest.id)
+                self.assertIsNotNone(latest)
+                self.job_status.service_state = "failed; last result: exit-code (exit 1)"
+                await web_app.status_summary.refresh()
+                await user.should_see("Failures need attention")
+                summary = next(iter(user.find(marker="status-summary").elements))
+                self.assertIn("bg-red-100", summary.classes)
+                await user.should_see("Open status page")
+                link = next(iter(user.find(kind=ui.link, content="Open status page").elements))
+                self.assertEqual(link.props["href"], "/status")
 
     async def test_predictions_page_plots_all_landing_page_species(self):
         import pandas as pd

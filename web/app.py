@@ -563,7 +563,7 @@ async def home_page() -> None:
                 "text-base text-gray-700 max-w-xl"
             )
         if not VISITOR_MODE:
-            status_summary(language)
+            status_summary(language, red_only=True, link_to_status=True)
         progress_refresh = await build_recent_gallery(
             DEFAULT_CSV,
             image_base_url=os.environ.get("WILDL_ID_IMAGE_BASE_URL"),
@@ -1510,7 +1510,12 @@ def service_status_checks() -> list[tuple[str, str]]:
 
 
 @ui.refreshable
-def status_summary(language: str = i18n.DEFAULT_LANGUAGE) -> None:
+def status_summary(
+    language: str = i18n.DEFAULT_LANGUAGE,
+    *,
+    red_only: bool = False,
+    link_to_status: bool = False,
+) -> None:
     translate = TRANSLATIONS.translate
     checks = service_status_checks()
     mail = background.mail_job_status()
@@ -1553,6 +1558,8 @@ def status_summary(language: str = i18n.DEFAULT_LANGUAGE) -> None:
         message, color, icon = translate(language, "status.summary_warning"), "yellow", "warning"
     else:
         message, color, icon = translate(language, "status.summary_healthy"), "green", "check_circle"
+    if red_only and color != "red":
+        return
     with ui.card().classes(
         f"w-full gap-2 bg-{color}-100 text-{color}-900"
     ).props('role="status" aria-live="polite"').mark("status-summary"):
@@ -1563,6 +1570,8 @@ def status_summary(language: str = i18n.DEFAULT_LANGUAGE) -> None:
             labels = ", ".join(attention_items)
             ui.label(translate(language, "status.needs_attention", items=labels)).classes("text-sm")
             ui.label(translate(language, "status.see_details")).classes("text-sm")
+        if link_to_status:
+            ui.link(translate(language, "status.open_page"), "/status").classes("text-sm")
 
 
 @ui.refreshable
