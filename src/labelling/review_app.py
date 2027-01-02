@@ -36,6 +36,8 @@ from .review_labels import (
 from .species import GAME_SPECIES, LABEL_EMOJIS, emoji_font_css, species_emoji, species_name
 
 IMAGES_DIR = Path(__file__).resolve().parents[2] / "images"
+# Upcoming queue positions (relative to the current one) fetched in the background.
+PREFETCH_AHEAD = (1, 2)
 # Keys that never collide with the letter and digit species shortcuts.
 SEX_KEYS = (",", ".", "-")
 
@@ -226,6 +228,9 @@ class ReviewApp:
         self.image_size = None
         self.display_size = None
         self.zoom_scale = 1
+        self.overlay_inputs = None
+        self.loaded_image_path = None
+        self.prefetched_urls = {}
         self.drag_start = None
         self.box_history = []
         self.label_buttons = []
@@ -366,6 +371,8 @@ class ReviewApp:
                             .style("width: 100%; height: 100%; cursor: inherit")
                         )
                     self.empty_message = ui.label().classes("text-gray-700")
+                    # Hidden holder for <link rel="prefetch"> hints to upcoming images.
+                    self.prefetch_holder = ui.element("div").style("display: none")
                     self.metadata_heading = ui.label(self.text("metadata")).classes(
                         "font-medium mt-2"
                     )
@@ -474,6 +481,7 @@ class ReviewApp:
         if not self.review.pending:
             self.current_index = None
             self.current_image_path = None
+            self.loaded_image_path = None
             self.image.set_visibility(False)
             self.viewer.set_visibility(False)
             self.empty_message.set_text(self.text("no_matching"))
@@ -489,6 +497,7 @@ class ReviewApp:
         if self.review.position >= len(self.review.pending):
             self.current_index = None
             self.current_image_path = None
+            self.loaded_image_path = None
             self.image.set_visibility(False)
             self.viewer.set_visibility(False)
             self.empty_message.set_text(self.text("all_checked"))
@@ -550,17 +559,12 @@ class ReviewApp:
                 with Image.open(self.current_image_path) as source:
                     self.image_size = source.size
                 self.viewer._props["imageSize"] = list(self.image_size)
-                self.image.set_source(self.current_image_path)
-                self.image.set_content(
-                    box_overlay_svg(
-                        row,
-                        self.image_size,
-                        prediction,
-                        self.display_size,
-                        self.zoom_scale,
-                        language=self.language,
-                    )
-                )
+                if self.current_image_path != self.loaded_image_path:
+                    self.image.set_source(self.current_image_path)
+                    self.loaded_image_path = self.current_image_path
+                self.overlay_inputs = (row, prediction)
+                self.update_overlay()
+                self.prefetch_upcoming()
                 self.image.set_visibility(True)
                 self.viewer.set_visibility(True)
             except (OSError, ValueError) as error:
@@ -629,7 +633,42 @@ class ReviewApp:
             return
         self.display_size = display_size
         self.zoom_scale = zoom_scale
-        self.refresh()
+        # Only the overlay depends on the viewport; the image and queue do not.
+        self.update_overlay()
+
+    def update_overlay(self):
+        """Redraw the box overlay for the shown image at the current viewport size."""
+        if self.overlay_inputs is None or self.current_index is None:
+            return
+        row, prediction = self.overlay_inputs
+        self.image.set_content(
+            box_overlay_svg(
+                row,
+                self.image_size,
+                prediction,
+                self.display_size,
+                self.zoom_scale,
+                language=self.language,
+            )
+        )
+
+    def prefetch_upcoming(self):
+        """Hint the browser to cache the next images so the next review is instant."""
+        self.prefetch_holder.clear()
+        with self.prefetch_holder:
+            for offset in PREFETCH_AHEAD:
+                position = self.review.position + offset
+                if position >= len(self.review.pending):
+                    break
+                row = self.review.rows[self.review.pending[position]]
+                path = self.image_path_for(row)
+                if path is None:
+                    continue
+                if path not in self.prefetched_urls:
+                    self.prefetched_urls[path] = app.add_static_file(local_file=path)
+                ui.element("link").props(
+                    f'rel=prefetch as=image href="{self.prefetched_urls[path]}"'
+                )
 
     def toggle_subject_focus(self):
         self.focus_subject = not self.focus_subject

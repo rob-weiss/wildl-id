@@ -27,6 +27,8 @@ except ImportError:
     from species import normalize_species
 
 DEFAULT_CSV = label_data.DEFAULT_HUMAN_CSV
+# Backups copy the whole CSV, so write one per session start and then per batch.
+BACKUP_EVERY_SAVES = 50
 MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
 MODE_OPTIONS = (
     "Unseen",
@@ -232,6 +234,7 @@ def box_from_drag(start, end, image_size):
 class LabelReview:
     def __init__(self, csv_path, images_dir=None):
         self.csv_path = Path(csv_path)
+        self._saves_since_backup = None
         self.human_only = self.csv_path.name == "human_labels.csv"
         repo_dir = (
             self.csv_path.parent.parent
@@ -433,6 +436,15 @@ class LabelReview:
                 0,
             )
 
+    def _backup_before_save(self):
+        if (
+            self._saves_since_backup is None
+            or self._saves_since_backup >= BACKUP_EVERY_SAVES
+        ):
+            label_data.backup_csv(self.csv_path, "review")
+            self._saves_since_backup = 0
+        self._saves_since_backup += 1
+
     def save(self):
         if self.csv_path.read_bytes() != self.original_bytes:
             raise RuntimeError(
@@ -480,7 +492,7 @@ class LabelReview:
                         "Close and reopen it before saving."
                     )
             if human_changed:
-                label_data.backup_csv(self.csv_path, "review")
+                self._backup_before_save()
                 label_data.write_records(
                     self.csv_path, annotations, label_data.HUMAN_COLUMNS
                 )
@@ -522,7 +534,7 @@ class LabelReview:
             return
         if self.rows == label_data.read_records(self.csv_path):
             return
-        label_data.backup_csv(self.csv_path, "review")
+        self._backup_before_save()
         temporary_path = None
         try:
             with tempfile.NamedTemporaryFile(

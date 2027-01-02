@@ -20,6 +20,7 @@ from PIL import Image
 
 review_module = import_module("src.labelling.review_labels")
 LabelReview = review_module.LabelReview
+BACKUP_EVERY_SAVES = review_module.BACKUP_EVERY_SAVES
 review_app_module = import_module("src.labelling.review_app")
 empty_images_module = import_module("src.labelling.remove_empty_images")
 
@@ -600,6 +601,15 @@ class LabelReviewTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp_dir.cleanup()
+
+    def test_review_backups_are_taken_once_per_batch_of_saves(self):
+        review = LabelReview(self.csv_path)
+
+        with patch("src.labelling.review_labels.label_data.backup_csv") as backup:
+            for _ in range(BACKUP_EVERY_SAVES + 1):
+                review._backup_before_save()
+
+        self.assertEqual(backup.call_count, 2)
 
     def test_unseen_is_default_mode(self):
         review = LabelReview(self.csv_path)
@@ -1936,12 +1946,16 @@ class LabelReviewTests(unittest.TestCase):
     def test_browser_updates_overlay_when_display_size_changes(self):
         app = review_app_module.ReviewApp(self.csv_path)
         event = SimpleNamespace(args={"width": 800, "height": 600})
-        with patch.object(app, "refresh") as refresh:
+        with (
+            patch.object(app, "refresh") as refresh,
+            patch.object(app, "update_overlay") as update_overlay,
+        ):
             app.on_image_resize(event)
             self.assertEqual(app.display_size, (800, 600))
-            refresh.assert_called_once()
+            update_overlay.assert_called_once()
+            refresh.assert_not_called()
             app.on_image_resize(event)
-            refresh.assert_called_once()
+            update_overlay.assert_called_once()
 
     def test_box_overlay_wraps_long_annotation_without_shrinking_text(self):
         row = {
